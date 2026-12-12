@@ -2,11 +2,14 @@
   "name": "@open-recommender/open-recommender",
   "private": true,
   "scripts": {
-    "lint": "oxlint --type-aware --type-check --deny-warnings --no-error-on-unmatched-pattern --report-unused-disable-directives-severity error . && oxfmt --check . && knip && bash scripts/lint.sh",
+    "lint": "oxlint --type-aware --type-check --deny-warnings --no-error-on-unmatched-pattern --report-unused-disable-directives-severity error . && oxfmt --check . && knip && pnpm run lint:design && bash scripts/lint.sh",
+    "lint:design": "node scripts/lint-design.mjs",
     "format": "oxfmt --write .",
     "audit:deps": "pnpm audit signatures && pnpm audit"
   },
   "devDependencies": {
+    "@google/design.md": "0.5.0",
+    "@types/node": "^26.6.12",
     "knip": "6.55.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
