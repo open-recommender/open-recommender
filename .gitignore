@@ -1,0 +1,24 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Local data
+*.sqlite
+*.sqlite3
+*.db
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+.wrangler/
+
+# Dependencies and build output
+node_modules/
+target/
+dist/
+coverage/
+.tools/
+.DS_Store
