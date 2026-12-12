@@ -22,7 +22,9 @@
     "jsx": "react-jsx",
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-    "erasableSyntaxOnly": true
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
   },
   "exclude": [
     ".agents",
@@ -31,6 +33,9 @@
     "**/target",
     "**/.wrangler",
     "**/coverage",
-    "**/.tools"
+    "**/.tools",
+    "**/.astro",
+    "site",
+    "sdk"
   ]
 }

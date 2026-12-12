@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<title>OpenRecommender — Rank</title>
+<rect x="0" y="0" width="100" height="100" rx="0" fill="#10131A"/>
+<g transform="translate(5.9 2.4) scale(.96)"><path d="M17 17H56A24 24 0 0 1 67.8 61.9L82 82H61.5L39.2 50H56A8 8 0 0 0 56 34H17A8.5 8.5 0 1 1 17 17Z" fill="#BAFA63" fill-rule="evenodd"/>
+<rect x="8.5" y="41" width="25" height="17" rx="8.5" fill="#F6F8FA"/>
+<circle cx="17" cy="73.5" r="8.5" fill="#F6F8FA"/>
+</g>
+
+</svg>

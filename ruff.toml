@@ -1,0 +1,25 @@
+target-version = "py310"
+line-length = 100
+
+[lint]
+# Preserve the original punctuation in KuaiRand category names.
+allowed-confusables = ["（", "）"]
+
+select = [
+  "E4",
+  "E7",
+  "E9",
+  "F",
+  "I",
+  "UP",
+  "B",
+  "C4",
+  "SIM",
+  "PIE",
+  "PERF",
+  "RUF",
+  "T10",
+  "RET",
+  "PTH",
+  "S",
+]

@@ -1,0 +1,118 @@
+# Predicting the next watch
+
+The frozen Python experiment, native Rust engine and WebAssembly engine agreed on all ten IDs in order for every eligible viewer, with and without the demo filter. The small samples also matched. That is 54,820 ranking comparisons across 14 model runs, including repeated viewers.
+
+| Original evaluation                         | Hits out of 19,183 | Hit@10 | NDCG@10 | Distinct IDs |
+| ------------------------------------------- | -----------------: | -----: | ------: | -----------: |
+| Seven-day popularity                        |              1,150 |  5.99% | 0.03067 |           21 |
+| One-day popularity                          |              1,139 |  5.94% | 0.02632 |           20 |
+| Last-item transition                        |                838 |  4.37% | 0.02277 |        3,647 |
+| PCTM approximation                          |              1,448 |  7.55% | 0.03921 |        1,659 |
+| Demo filter, at least five viewers per link |              1,469 |  7.66% | 0.04000 |          823 |
+
+The filter yielded 21 more hits overall and roughly halved exposure breadth. The API uses unfiltered links after opt-in. A service with sparse watch histories may do better with popularity.
+
+## Reproduce locally
+
+Build the [engine](../engine/README.md) and install uv. Run these commands from the repository root. The experiment uses Python only for offline reference calculations. Native Rust and Wasm train independently on the same inputs. A model difference or ranking mismatch fails the run. No viewer histories are committed.
+
+```sh
+mkdir -p .tools
+curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
+cargo build --release --locked
+pnpm build:engine
+pnpm benchmark .tools/KuaiRand-Pure.tar.gz
+```
+
+The script verifies the input SHA-256 and [reference metrics](expected.json), then writes `benchmarks/dist/results.json`. To rebuild the optional local demo, also download the first 1,120,001 bytes of the [category file](https://zenodo.org/records/18159199). Its hash is checked separately.
+
+```sh
+curl -fL --range 0-1120000 --max-filesize 1120001 https://zenodo.org/records/18159199/files/kuairand_video_categories.csv -o .tools/categories.part
+pnpm benchmark .tools/KuaiRand-Pure.tar.gz .tools/categories.part
+cp benchmarks/dist/demo.json site/public/demo.json
+pnpm build:site
+```
+
+The site copies the optional aggregate into its static build when present. Remove the local demo file before building a fictional-only site. Review the data license and privacy risk before distributing an aggregate.
+
+## Frozen protocol
+
+Use the ordinary KuaiRand-Pure feed logs and retain positive-duration, non-random long views. Deduplicate identical timestamp, viewer and video tuples. Remove every ambiguous multi-video timestamp for that viewer. All dates are UTC+8.
+
+Train on April 8–21, 2022. The training set has 353,332 watches from 24,826 viewers across 6,513 videos. Freeze the model on April 22. Use only the first observed qualifying watch through May 5. Of 20,448 viewers, exclude 1,190 without history, 68 with unknown targets and seven repeat targets. Never substitute a later answer. Exclude watched videos from all methods.
+
+The [PCTM approximation](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py) accumulates forward links with weight 1/d at distances 1–20. Keep the strongest 100 targets per source. Compute log(1 + count × catalog size / 150). The newest seven watches receive 80% of the weight with decay 0.6. Spread the remainder uniformly over up to 13 older watches. With seven or fewer watches normalize the decaying weights to one. Ties use SHA-256 of the external ID. Popularity fills gaps. Demo links require five different viewers after truncation. Display labels and durations do not enter scoring.
+
+## Size sensitivity
+
+Select a training-only catalog by seeded hash order, capped at 500 or 3,000 IDs. Then sample whole viewer histories within that catalog in seeded order up to the watch budget. Keep the same first test target and report exclusions. Compare NDCG@10 within a row. The baseline is the strongest simple method observed on that sample. These are exploratory results. Intervals use 2,000 paired viewer resamples conditional on the chosen baseline. The final column measures relative change from removing the candidate cap to applying it.
+
+| Watches / seed | Videos | Eligible | Baseline | Baseline score | Personal score | 95% interval for difference | Cap effect |
+| -------------- | -----: | -------: | -------- | -------------: | -------------: | --------------------------: | ---------: |
+| 5,000 / 42     |    394 |      177 | 1 day    |        0.14374 |        0.14755 |        −0.04079 to +0.05075 |      0.00% |
+| 5,000 / 73     |    385 |      132 | 7 days   |        0.15129 |        0.16987 |        −0.02174 to +0.06108 |      0.00% |
+| 5,000 / 123    |    376 |      167 | 1 day    |        0.19700 |        0.14065 |        −0.10541 to −0.00859 |      0.00% |
+| 50,000 / 42    |  2,553 |    2,509 | 1 day    |        0.03484 |        0.03827 |        −0.00349 to +0.01034 |     −1.32% |
+| 50,000 / 73    |  2,535 |    2,674 | 7 days   |        0.05049 |        0.06579 |        +0.00852 to +0.02262 |     +1.17% |
+| 50,000 / 123   |  2,559 |    2,568 | 7 days   |        0.03973 |        0.04947 |        +0.00359 to +0.01604 |     −4.34% |
+
+The 100-candidate cap missed the proposed 2% loss budget in one 50,000-watch sample. Reassess it on an independent time period before enabling personalization by default. Existing feed rankings shaped the observed short-video histories. This test cannot establish click or play uplift on a live service.
+
+## History length and candidate width
+
+**Keep personalization opt-in.** At 5,000 watches, seven-day popularity beat every personalized setting on mean NDCG@10. At 50,000 watches, the current 20-watch, 100-candidate policy improved mean NDCG@10, but each seed’s paired interval included zero. Its worst loss against uncapped scoring was 3.23%.
+
+After building both engines, run the separate offline experiment.
+
+```sh
+uv run --no-project --script benchmarks/sensitivity.py .tools/KuaiRand-Pure.tar.gz
+```
+
+Use only the original training period. Train through April 15 and choose the simple baseline with the highest mean NDCG@10 on April 16–18 for each budget. Freeze that choice, then resample and refit through April 18. Score the first qualifying watch per viewer on April 19–21 with the same eligibility rules. Seeds 42, 73 and 123 have equal weight and may overlap. This is exploratory validation within a previously studied period.
+
+| Watches | Frozen baseline      | Eligible per seed     | Baseline NDCG / Hit / coverage | 20 × 100 NDCG / Hit / coverage |
+| ------- | -------------------- | --------------------- | ------------------------------ | ------------------------------ |
+| 5,000   | Last-item transition | 90 / 89 / 100         | 0.09383 / 19.77% / 38.52%      | 0.12382 / 24.26% / 38.00%      |
+| 50,000  | One-day popularity   | 1,416 / 1,544 / 1,437 | 0.04214 / 7.71% / 0.66%        | 0.05038 / 9.68% / 28.53%       |
+
+All metrics use the top ten. Coverage measures distinct recommended IDs divided by the sampled training catalog. The four width columns show mean NDCG@10. Width limits the candidate list **per source** before scoring. The last column reports the worst relative change at width 100 versus all candidates at the same history length.
+
+| Watches | Recent |      32 |      64 |     100 |     All | Worst at 100 |
+| ------- | -----: | ------: | ------: | ------: | ------: | -----------: |
+| 5,000   |      5 | 0.12645 | 0.12382 | 0.12382 | 0.12382 |        0.00% |
+| 5,000   |     20 | 0.12522 | 0.12382 | 0.12382 | 0.12382 |        0.00% |
+| 5,000   |     50 | 0.12522 | 0.12382 | 0.12382 | 0.12382 |        0.00% |
+| 50,000  |      5 | 0.04523 | 0.04641 | 0.04776 | 0.04723 |       −1.69% |
+| 50,000  |     20 | 0.04726 | 0.04929 | 0.05038 | 0.04992 |       −3.23% |
+| 50,000  |     50 | 0.04732 | 0.04945 | 0.05033 | 0.05014 |       −3.15% |
+
+Vary only the scoring history. Keep the training distance at 20 and exclude all previously watched videos. The 5- and 50-watch settings use the Python reference. At 20 watches, Python, Rust and Wasm agreed on all 18,704 rankings across four widths. The longest eligible histories were eight watches in the smaller samples and 43 in the larger ones.
+
+The proposed screen requires ≥5% relative NDCG gain over the frozen baseline, a positive lower bound from 2,000 paired viewer resamples (95% interval) and ≤2% loss from capping. At 20 × 100, two of three small samples and none of the larger samples passed. Seven-day popularity scored 0.12731 in the smaller samples, showing how the strongest baseline changed between periods. Intervals are per seed and unadjusted for multiple comparisons.
+
+Across all 10,067 first watches per sample, including excluded viewers, the 20 × 100 policy supplied at least one personalized item for 11.8–12.4% of requests at 5,000 watches and 30.6–32.0% at 50,000. Popularity filled all remaining slots. Eighteen targets were absent even from the unsampled training catalog. The synthetic sampling creates many cold starts. See `benchmarks/dist/sensitivity.json` for exclusions, cold starts, history groups, fallback counts, intervals and all candidate comparisons.
+
+## Final day before a weekly refresh
+
+After building both engines, run this separate replay. It prints one aggregate per day and a pooled result.
+
+```sh
+uv run --no-project --script benchmarks/replay.py .tools/KuaiRand-Pure.tar.gz
+```
+
+Each date simulates the last day of a weekly cycle. At midnight UTC+8, compare a fresh model with one trained six days earlier. Both use the preceding 14 days at their own training time. Update seven-day popularity at midnight for the baseline and both models' fallback. Keep the catalog fixed to videos observed before midnight. Score each viewer's watches in order, then append each watch immediately, including skipped targets. Use their latest 20 watches to score and exclude all their previous watches since April 8.
+
+| 2022            | Eligible | Viewers | Popular NDCG@10 |   Fresh | Six days old | Relative change |
+| --------------- | -------: | ------: | --------------: | ------: | -----------: | --------------: |
+| Apr 28          |    3,893 |   3,200 |         0.02740 | 0.03367 |      0.03447 |          +2.37% |
+| May 1           |    6,368 |   4,457 |         0.02800 | 0.04378 |      0.04530 |          +3.47% |
+| May 5           |    3,911 |   3,075 |         0.03000 | 0.03266 |      0.03534 |          +8.18% |
+| Pooled by watch |   14,172 |   8,766 |         0.02839 | 0.03793 |      0.03957 |          +4.32% |
+
+Of 14,415 watches, skip 212 without history, 24 outside the catalog and seven repeats, in that order. 3,477 predictions used an earlier watch from the same day. Popularity, fresh and older models hit 811, 1,063 and 1,069 targets in the top ten respectively. Native Rust and Wasm agreed on all 28,344 rankings. Each contained ten distinct, unseen IDs.
+
+We observed no NDCG decline on these dates. The older snapshots also had more training data on every date, including 353,332 versus 140,786 watches on April 28. This confounds model age with sample size. Viewers can recur, the windows overlap the frozen experiment and the archive limits training to short windows. Test the refresh schedule on an independent period before choosing a cadence.
+
+## Attribution
+
+Chongming Gao et al., [KuaiRand](https://kuairand.com/), CIKM 2022, [DOI](https://doi.org/10.1145/3511808.3557624), [archive](https://zenodo.org/records/10439422) and [additional labels](https://zenodo.org/records/18159199). We filtered watches, translated categories and aggregated relationships. We apply the archive's [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) to these derived results and demo data. The record metadata and bundled license differ. Verify terms before redistribution. No raw watches or videos are included.

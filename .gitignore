@@ -22,3 +22,10 @@ dist/
 coverage/
 .tools/
 .DS_Store
+
+# Offline experiments and customer imports
+__pycache__/
+*.pyc
+*.jsonl
+KuaiRand*.tar.gz
+categories.part

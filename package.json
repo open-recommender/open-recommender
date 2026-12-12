@@ -1,11 +1,33 @@
 {
   "name": "@open-recommender/open-recommender",
   "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./api/app.ts",
+    "./store": "./api/store.ts",
+    "./engine": "./runtime/engine.ts",
+    "./engine.wasm": "./engine/dist/engine_bg.wasm"
+  },
   "scripts": {
     "lint": "oxlint --type-aware --type-check --deny-warnings --no-error-on-unmatched-pattern --report-unused-disable-directives-severity error . && oxfmt --check . && knip && pnpm run lint:design && bash scripts/lint.sh",
     "lint:design": "node scripts/lint-design.mjs",
     "format": "oxfmt --write .",
-    "audit:deps": "pnpm audit signatures && pnpm audit"
+    "audit:deps": "pnpm audit signatures && pnpm audit",
+    "build:engine": "sh scripts/build-engine.sh",
+    "build:sdk": "pnpm --filter @open-recommender/sdk build",
+    "build:site": "pnpm --filter @open-recommender/site build",
+    "build": "pnpm build:engine && pnpm build:sdk && pnpm build:site",
+    "test": "node --test \"api/**/*.test.ts\" \"tests/**/*.test.ts\" \"site/src/**/*.test.ts\"",
+    "check": "tsc --noEmit && tsc --noEmit -p sdk && tsc --noEmit -p site",
+    "start": "node server.ts",
+    "benchmark": "uv run --no-project --script benchmarks/evaluate.py",
+    "import": "node scripts/import.ts",
+    "test:docker": "bash scripts/docker-test.sh",
+    "compare": "node scripts/compare.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "5.0.2"
   },
   "devDependencies": {
     "@google/design.md": "0.5.0",
@@ -14,12 +36,29 @@
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=26.15.0 <27"
   },
   "packageManager": "pnpm@12.29.0",
   "knip": {
     "ignoreFiles": [
       ".agents/**"
-    ]
+    ],
+    "ignoreBinaries": [
+      "uv"
+    ],
+    "workspaces": {
+      ".": {
+        "entry": [
+          "benchmarks/compare.ts",
+          "scripts/*.ts",
+          "tests/*.test.ts",
+          "api/*.test.ts"
+        ]
+      }
+    }
   }
 }

@@ -1,0 +1,365 @@
+openapi: 3.1.1
+info:
+  title: OpenRecommender
+  version: 0.1.0
+  description: |
+    Each server-side bearer token identifies one project and one access scope.
+    Use HTTPS outside localhost. Keep both keys out of browsers.
+    All responses are private and carry a unique requestId. JSON payloads are
+    limited to 8192 bytes on /v1 and 1048576 bytes on /admin.
+servers:
+  - url: http://127.0.0.1:8787
+security:
+  - ApiKey: []
+paths:
+  /v1/events:
+    post:
+      operationId: track
+      summary: Record a qualified watch
+      description: |
+        Send a fresh eventId for every playback. Retry with the same ID, viewer,
+        item and instant for 28 days. Replace the example time with the watch time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Watch' }
+            example:
+              eventId: playback-42
+              userId: viewer-1
+              itemId: film-A
+              watchedAt: '2026-12-13T00:00:00Z'
+      responses:
+        '201':
+          description: Committed a new watch. The next recommendation excludes it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchReceipt' }
+        '200':
+          description: Already recorded. The duplicate flag is true and usage is unchanged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WatchReceipt' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Quota' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/recommendations:
+    post:
+      operationId: recommend
+      summary: Return ranked, unique IDs for unseen, active items
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          description: |
+            Reuse for 24 hours with the same user and limit to count usage once.
+            Results reflect the latest history and blocks, including on retries.
+          schema:
+            type: string
+            pattern: '^[\x21-\x2b\x2d-\x7e]{1,128}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Query' }
+            example: { userId: viewer-1, limit: 10 }
+      responses:
+        '200':
+          description: Fewer than limit items, including zero, is a valid result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ranking' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Quota' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/seed:
+    put:
+      operationId: replaceSeed
+      summary: Replace the ordered fallback list or clear it with an empty array
+      security: [{ AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 1000
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/Id' }
+            example: { items: [film-A, film-B] }
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Quota' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/items/block:
+    post:
+      operationId: blockItem
+      summary: Exclude an item immediately and reject new watches for it
+      security: [{ AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemId]
+              properties:
+                itemId: { $ref: '#/components/schemas/Id' }
+            example: { itemId: film-B }
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Quota' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/users/delete:
+    post:
+      operationId: deleteUser
+      summary: Delete a viewer's history and invalidate affected rankings
+      description: |
+        Reject new watches and recommendations for this viewer during the
+        replay protection window. Previously charged usage remains unchanged.
+      security: [{ AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId]
+              properties:
+                userId: { $ref: '#/components/schemas/Id' }
+            example: { userId: viewer-1 }
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/train:
+    post:
+      operationId: train
+      summary: Enable personalization and rebuild the model from retained watches
+      security: [{ AdminKey: [] }]
+      responses:
+        '200':
+          description: Training finished. No model is available without qualifying transitions.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requestId, modelVersion]
+                properties:
+                  requestId: { $ref: '#/components/schemas/RequestId' }
+                  modelVersion: { $ref: '#/components/schemas/Version' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/model:
+    delete:
+      operationId: disableModel
+      summary: Disable personalization while keeping watches and fallback lists
+      security: [{ AdminKey: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Done' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /admin/status:
+    get:
+      operationId: getStatus
+      summary: Read model state, monthly usage in UTC and current catalog size
+      security: [{ AdminKey: [] }]
+      responses:
+        '200':
+          description: Current project status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Status' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    ApiKey:
+      type: http
+      scheme: bearer
+      description: Project server key for /v1 requests.
+    AdminKey:
+      type: http
+      scheme: bearer
+      description: Separate management key. Required for /admin requests.
+  schemas:
+    Id:
+      type: string
+      description: Case-sensitive opaque identifier, 1 to 128 UTF-8 bytes, excluding NUL.
+      minLength: 1
+      maxLength: 128
+      pattern: '^[^\u0000]+$'
+    RequestId:
+      type: string
+      format: uuid
+    Version:
+      type: [string, 'null']
+      description: The current model version or null if no model was available.
+    Watch:
+      type: object
+      additionalProperties: false
+      required: [eventId, userId, itemId, watchedAt]
+      properties:
+        eventId: { $ref: '#/components/schemas/Id' }
+        userId: { $ref: '#/components/schemas/Id' }
+        itemId: { $ref: '#/components/schemas/Id' }
+        watchedAt:
+          type: string
+          format: date-time
+          description: |
+            RFC 3339 timestamp with a time zone, compared at millisecond precision.
+            New events must be newer than 28 days and at most 5 minutes ahead.
+            Future times within this tolerance are ordered at receipt time.
+    Query:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId: { $ref: '#/components/schemas/Id' }
+        limit: { type: integer, minimum: 1, maximum: 50, default: 10 }
+    WatchReceipt:
+      type: object
+      additionalProperties: false
+      required: [requestId, duplicate]
+      properties:
+        requestId: { $ref: '#/components/schemas/RequestId' }
+        duplicate: { type: boolean }
+    Ranking:
+      type: object
+      additionalProperties: false
+      required: [requestId, items, strategy, modelVersion]
+      properties:
+        requestId: { $ref: '#/components/schemas/RequestId' }
+        items:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Id' }
+        strategy:
+          type: string
+          enum: [personalized, popular, seed, empty]
+          description: Source of the first item, or empty if no item was eligible.
+        modelVersion: { $ref: '#/components/schemas/Version' }
+    Status:
+      type: object
+      additionalProperties: false
+      required: [requestId, personalized, modelVersion, trainedAt, usage]
+      properties:
+        requestId: { $ref: '#/components/schemas/RequestId' }
+        personalized:
+          type: boolean
+          description: Personalization is enabled. A model may still be unavailable.
+        modelVersion: { $ref: '#/components/schemas/Version' }
+        trainedAt: { type: [string, 'null'], format: date-time }
+        usage:
+          type: object
+          additionalProperties: false
+          required: [events, recommendations, items]
+          properties:
+            events: { type: integer, minimum: 0 }
+            recommendations: { type: integer, minimum: 0 }
+            items: { type: integer, minimum: 0 }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [requestId, code]
+      properties:
+        requestId: { $ref: '#/components/schemas/RequestId' }
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - invalid_timestamp
+            - unauthorized
+            - forbidden
+            - user_deleted
+            - item_blocked
+            - not_found
+            - idempotency_conflict
+            - payload_too_large
+            - quota_exceeded
+            - unavailable
+        resetAt:
+          type: string
+          format: date-time
+          description: Next UTC month boundary when monthly usage is exhausted.
+  responses:
+    Done:
+      description: Change applied
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [requestId]
+            properties:
+              requestId: { $ref: '#/components/schemas/RequestId' }
+    Invalid:
+      description: Invalid JSON, fields, media type, timestamp or key format
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid bearer token
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Wrong key scope, deleted viewer or blocked item
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: The event ID or idempotency key was reused with different inputs
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooLarge:
+      description: Request body exceeds the route's byte limit
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Quota:
+      description: A configured usage or catalog limit was reached
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: The service could not safely complete the request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

@@ -1,0 +1,44 @@
+---
+import Layout from '../components/Layout.astro'
+import Results from '../components/Results.tsx'
+import Credit from '../components/Credit.astro'
+---
+<Layout title="Offline benchmark" description="A reproducible next-watch test on KuaiRand-Pure, including coverage, ranking quality and the cost of filtering rare transitions.">
+  <div class="intro">
+    <h1>Predicting the next watch</h1>
+    <p>Personalization put the next video in the top ten for 1,448 of 19,183 returning viewers. That’s 298 more correct predictions than seven-day popularity.</p>
+  </div>
+  <Results/>
+  <article class="prose">
+    <p>Hit@10 is the share of viewers whose next video appeared in the list. NDCG@10 rewards hits closer to the top. Distinct videos counts how many of the 6,513 training videos appeared across all recommendations.</p>
+    <h2>What changed with the demo filter?</h2>
+    <p>We kept links supported by at least five distinct viewers. This added 21 hits, but the list of distinct videos shrank from 1,659 to 823. The extra hits alone don’t justify applying that filter to every service.</p>
+    <p>The filtered model beat seven-day popularity by 1.66 percentage points on Hit@10. Its NDCG@10 gain was 0.00933, with a 95% paired bootstrap interval of 0.00780–0.01096 over 2,000 viewer resamples.</p>
+    <h2>Does it work with less data?</h2>
+    <p>We repeated the test with three fixed samples per training budget. At 50,000 watches, personalization beat the best simple baseline on NDCG@10 in all three samples. At 5,000 watches the result varied. In one sample of 167 returning viewers, 24-hour popularity scored 0.19700 against 0.14065 for personalization.</p>
+    <p>Each sample retains a different subset of viewers and videos. Compare methods within the same sample. For a small project, start with popularity and check the difference on your own history before switching.</p>
+    <h2>Who was in the test?</h2>
+    <ol>
+      <li>We used regular-feed KuaiRand-Pure records with positive duration and a long view. We removed inserted random exposures, duplicate watches and timestamps with ambiguous order.</li>
+      <li>Training used 353,332 watches from 24,826 viewers on April 8–21, 2022. We froze the model on April 22 at midnight UTC+8.</li>
+      <li>For 20,448 viewers active from April 22 through May 5, we kept the first qualifying watch. We excluded 1,190 new viewers, 68 targets unseen in training and 7 repeats. We never substituted a later watch.</li>
+      <li>We predicted ten unseen videos per remaining viewer from the same cutoff. Category names and durations did not affect ranking.</li>
+    </ol>
+    <p>This offline test measures prediction on a subset of previously recommended short videos. Existing feeds shaped what viewers saw. It cannot establish a lift in plays, clicks or watch time on another service.</p>
+    <details>
+      <summary>How scoring works</summary>
+      <p>Our approximation of <a href="https://github.com/spotify-research/sequential-capacity-probes">PCTM</a> adds 1/d for each forward pair within 20 watched items, where d is distance. We keep the top 100 links per source, then compute log(1 + count × 6513 / 150).</p>
+      <p>The latest seven watches receive 80% of the weight with 0.6 decay. Up to 13 older watches split the remainder. For shorter histories, the recent watches share all the weight. Ties use the SHA-256 of the video ID. Popular videos fill remaining slots after excluding watches. The demo filter applies after truncation.</p>
+    </details>
+    <details>
+      <summary>Reproduce the experiment</summary>
+      <p>Start with <a href="/docs/">the build prerequisites</a>, uv and the original <a href="https://zenodo.org/records/10439422">KuaiRand-Pure.tar.gz</a> archive. Run these commands from the repository root. Both the native Rust and WebAssembly engines reproduced the reference ordering for all 19,183 viewers, with and without the demo filter.</p>
+      <pre><code>pnpm build:engine
+cargo build --release --locked
+pnpm benchmark /path/to/KuaiRand-Pure.tar.gz</code></pre>
+      <p>Archive SHA-256 <code>c814bf6f3624c0cfae83c57de3df26b2ed206e5c57bab4c4dcbfabbabe20cbf0</code></p>
+    </details>
+    <h2>Data and attribution</h2>
+    <Credit/>
+  </article>
+</Layout>

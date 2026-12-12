@@ -1,0 +1,180 @@
+@import 'tailwindcss' source('../');
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  color-scheme: light dark;
+  --ink: #10131a;
+  --paper: #f6f8fa;
+  --primary: #bafa63;
+  --primary-foreground: var(--ink);
+  --background: light-dark(var(--paper), var(--ink));
+  --foreground: light-dark(var(--ink), var(--paper));
+  --card: light-dark(white, #191e27);
+  --card-foreground: var(--foreground);
+  --muted: light-dark(#e8edf0, #222831);
+  --muted-foreground: light-dark(#515d69, #adb9c4);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --border: light-dark(#d5dce2, #343c46);
+  --input: var(--border);
+  --ring: light-dark(#225fa8, #84bffd);
+  --destructive: light-dark(#ac301d, #ff9488);
+  --radius: 0.5rem;
+}
+@theme inline {
+  --font-sans: system-ui, sans-serif;
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+}
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    font-size: 100%;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    scroll-padding-top: 1rem;
+  }
+  body {
+    line-height: 1.5;
+    margin: 0;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 4px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 660;
+    line-height: 1.12;
+    letter-spacing: -0.028em;
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.25rem);
+  }
+  h2 {
+    font-size: clamp(1.3rem, 2.5vw, 1.7rem);
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  a[aria-current='page'] {
+    font-weight: 630;
+    color: var(--foreground);
+    text-decoration: underline;
+    text-underline-offset: 0.55em;
+  }
+  p {
+    max-width: 72ch;
+    text-wrap: pretty;
+  }
+  code {
+    font-size: 0.92em;
+  }
+  pre {
+    overflow: auto;
+    font-size: 0.92rem;
+    line-height: 1.75;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0s !important;
+      animation: none !important;
+    }
+  }
+}
+@layer components {
+  .frame {
+    width: min(100% - 3rem, 70rem);
+    margin-inline: auto;
+  }
+  .intro {
+    padding-block: clamp(2.25rem, 5vw, 4.35rem) 2rem;
+  }
+  .intro > p {
+    margin-top: 1rem;
+    font-size: clamp(1rem, 1.6vw, 1.125rem);
+    color: var(--muted-foreground);
+  }
+  .prose {
+    max-width: 78ch;
+  }
+  .prose h2 {
+    margin-top: 2.5rem;
+    font-size: 1.35rem;
+  }
+  .prose p,
+  .prose li {
+    margin-top: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .prose ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  .prose a {
+    text-decoration: underline;
+    color: var(--foreground);
+  }
+  .prose code {
+    word-break: break-word;
+  }
+  .prose pre {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 1rem 1.3rem;
+    margin-block: 1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+  .prose pre code {
+    word-break: normal;
+  }
+  .prose summary {
+    cursor: pointer;
+    font-weight: 620;
+  }
+  .prose details {
+    margin-top: 1.4rem;
+  }
+  .prose details[open] {
+    margin-bottom: 1.4rem;
+  }
+  @media (max-width: 38rem) {
+    .frame {
+      width: calc(100% - 2rem);
+    }
+  }
+}

@@ -1,19 +1,94 @@
 # OpenRecommender
 
-A lightweight, open-source recommendation engine for apps with a watch history.
+Recommend the next video from watch history. Send a watch, then request a ranked list of unseen IDs. No ratings, metadata or GPU required.
 
-The goal is to let developers record what someone watches and request a ranked list of what to watch next. A viewer's latest activity should influence the next request, even between model updates.
+```ts
+import { OpenRecommender } from '@open-recommender/sdk'
 
-## Project status
+const reco = new OpenRecommender({ baseUrl, apiKey })
+await reco.track('viewer-42', 'film-A')
+const ids = await reco.recommend('viewer-42', { limit: 10 })
+```
 
-OpenRecommender is in the design stage. There is no installable release or hosted API yet.
+**Development preview.** Build from source. The server and SDK run locally. There is no published package or hosted API yet.
 
-## Design goals
+[Quickstart](site/src/content/docs/docs/index.md) · [REST reference](site/src/content/docs/docs/api.md) · [OpenAPI](openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
 
-- Start with watch history and content IDs. No ratings or content metadata required.
-- Keep the engine small enough to self-host without a GPU.
-- Verify core ranking rules, including result limits and duplicate removal, before release.
+## Run with Docker
+
+Run these commands at the repository root with Docker on amd64 or arm64. Docker builds the Rust engine and installs the server dependencies. The first build needs network access. You do not need a local Node.js, pnpm or Rust installation.
+
+```sh
+docker build -t open-recommender:local .
+generate_recommender_key() {
+  docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
+}
+export API_KEY=$(generate_recommender_key)
+export ADMIN_KEY=$(generate_recommender_key)
+docker run --rm -d --name open-recommender \
+  -p 127.0.0.1:8787:8787 -v recommender:/data \
+  -e API_KEY -e ADMIN_KEY open-recommender:local
+```
+
+Keep both keys private. Follow the [quickstart](site/src/content/docs/docs/index.md#seed-a-starter-list) to record a watch and request recommendations with curl. The TypeScript SDK is optional. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
+
+## Develop locally
+
+Use Node 26.15, pnpm 12.29, stable Rust with rustup, and OpenSSL.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build:engine
+export API_KEY=$(openssl rand -hex 32)
+export ADMIN_KEY=$(openssl rand -hex 32)
+pnpm start
+```
+
+The development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
+
+Each successful watch affects the next request. Ranking uses up to 20 recent watches and excludes all watched items from the retained 28 days. New projects use a starter list and seven-day popularity. The hourly maintenance pass refreshes popularity.
+
+- `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares next-watch predictions before you opt in. It uses a temporary local database.
+- `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.
+- `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing watches.
+- `pnpm --filter @open-recommender/site dev` serves the demo and docs. The default demo uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
+- `pnpm build:sdk` builds the server-side TypeScript SDK in `sdk/dist`.
+
+## Backup and restore
+
+With the Docker instance above, take an online snapshot and restore it to a separate file for verification.
+
+```sh
+docker exec open-recommender node scripts/snapshot.ts backup /data/backup.sqlite
+docker run --rm -v recommender:/data -e DB_PATH=/data/restored.sqlite \
+  open-recommender:local node scripts/snapshot.ts restore /data/backup.sqlite
+```
+
+Keep an encrypted copy outside the volume. For a local development server, run the same commands on the host.
+
+```sh
+node scripts/snapshot.ts backup /safe/path/backup.sqlite
+DB_PATH=/new/path/restored.sqlite node scripts/snapshot.ts restore /safe/path/backup.sqlite
+```
+
+Use a fresh path for each operation. The snapshot contains private data and project secrets. Protect it, apply deletion requests made after the backup, and verify the restored database in isolation before switching `DB_PATH`. Rotating the environment keys requires a restart.
+
+## Check changes
+
+```sh
+cargo test --locked --workspace
+pnpm build
+pnpm check
+pnpm test
+pnpm lint
+docker build -t open-recommender:local .
+pnpm test:docker
+```
+
+Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable instance on loopback and checks ingestion, training, watch exclusion, restart and restoration. See [formal verification](engine/README.md) for the exact bounds on the ranking proof.
 
 ## License
 
-[Apache License 2.0](LICENSE)
+Apache 2.0 for the software. KuaiRand data and derived experiment results have [separate terms](benchmarks/README.md).

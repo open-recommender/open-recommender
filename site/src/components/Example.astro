@@ -1,0 +1,48 @@
+<figure>
+  <svg viewBox="0 0 500 236" role="img" aria-label="Illustration of a watched video connected to three ranked video IDs">
+    <defs>
+      <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+        <circle cx="8" cy="8" r="1" fill="#303642"/>
+      </pattern>
+      <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="125" x2="335">
+        <stop stop-color="#95a7bc" /><stop offset="1" stop-color="#f3f4f6"/>
+      </linearGradient>
+    </defs>
+    <rect width="500" height="236" fill="url(#dots)"/>
+    <g fill="none" stroke="url(#fade)" stroke-width="1.7">
+      <path d="M152 118 H315 Q335 118 335 98 V74 Q335 53 356 53 H371"/>
+      <path d="M300 118 H371 M315 118 Q335 118 335 138 V162 Q335 183 356 183 H371"/>
+    </g>
+    <g fill="#1c222d" stroke="#424957">
+      <rect x="30" y="96" width="123" height="44" rx="8"/>
+      {['17','09','53'].map((_,i)=><rect x="371" y={31+i*65} width="99" height="44" rx="8"/>)}
+    </g>
+    <path d="M49 110 V126 L61 118Z" fill="#f6f8fa" stroke="#f6f8fa" stroke-width="2" stroke-linejoin="round"/>
+    <g font-family="ui-monospace, monospace" font-size="14" fill="currentColor">
+      <text x="75" y="123">film-42</text>
+      {['17','09','53'].map((id,i)=><text x="390" y={58+i*65}>film-{id}</text>)}
+    </g>
+    <rect x="211" y="79" width="78" height="78" fill="#10131a" stroke="#4c5461" rx="18"/>
+    <image x="225" y="93" width="50" height="50" href="/logo.svg"/>
+    {[153,211,289].map(x=><circle cx={x} cy="118" r="3" fill="#cfd9e7"/>)}
+    {[53,118,183].map(y=><circle cx="371" cy={y} r="3" fill="#f6f8fa"/>)}
+  </svg>
+  <figcaption>
+    <span>TypeScript</span><span>Example</span>
+  </figcaption>
+  <pre><code><span>await</span> reco.track(<b>'u7'</b>, <b>'film-42'</b>)
+<span>const</span> ids = <span>await</span> reco.recommend(<b>'u7'</b>)</code></pre>
+</figure>
+<style>
+figure{background:var(--ink);color:var(--paper);border:1px solid #333c4b;border-radius:1rem;overflow:hidden;min-width:0}
+svg{width:100%;height:auto;display:block}
+figcaption{display:flex;justify-content:space-between;padding:1.2rem 1.8rem .65rem;font:500 .82rem var(--font-mono);color:#b5c1d0;border-top:1px solid #333c4b}
+figcaption span+span{color:#99a8bd}
+pre{padding:0 1.8rem 1.6rem;font-size:clamp(.93rem,1.25vw,1.125rem);line-height:1.9}
+code span{color:#a9ccfa}
+code b{color:#f5d7af;font-weight:450}
+@media (max-width:34rem){
+  pre{font-size:clamp(.72rem,3.48vw,.9rem);padding:0 .9rem 1rem}
+  figcaption{padding:.8rem .9rem .45rem;font-size:.75rem}
+}
+</style>

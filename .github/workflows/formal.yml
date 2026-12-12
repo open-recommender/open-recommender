@@ -1,7 +1,7 @@
 name: Formal verification
 on:
   push:
-    branches: [main]
+    branches: [main, 'verify/**']
   pull_request:
   workflow_dispatch:
 
@@ -26,19 +26,18 @@ jobs:
         with:
           kani-version: '=0.68.0'
           command: kani
-          args: 'proofs/ranking.rs --harness ranking_contract'
-      - name: Verify Anneal proofs when present
-        if: hashFiles('**/proof/*.lean') != ''
+          args: 'proofs/ranking.rs --exact --harness ranking_contract'
+      - name: Verify the production eligibility predicate
         shell: bash
         run: |
           set -euo pipefail
+          test -s engine/proof-request.json
+          test -s engine/proof/Spec.lean
+          test -s engine/proof/Proof.lean
           cargo install --locked cargo-anneal --version '=0.2.0-alpha.18'
           cargo anneal setup </dev/null
-          shopt -s globstar nullglob
-          for proof in **/proof/; do
-            test -f "${proof}Spec.lean"
-            test -f "${proof}Proof.lean"
-            receipt=$(mktemp)
-            cargo anneal verify --manifest-path "${proof}../Cargo.toml" --proof-dir "$proof" --receipt-out "$receipt"
-            jq -e '.schema_version == 3 and .taint_reasons == [] and (.status == "crate_verified" or .status == "selected_unit_verified")' "$receipt"
-          done
+          receipt="$RUNNER_TEMP/eligibility-receipt.json"
+          cargo anneal verify --request engine/proof-request.json --receipt-out "$receipt"
+          bash scripts/check-receipt.sh "$receipt"
+          sha256sum "$receipt" engine/src/{eligibility,selection}.rs engine/proof-request.json engine/proof/*.lean proofs/ranking.rs
+          jq '{scope, request_sha256, capture_sha256, specification_manifest_sha256, assumptions, deferred}' "$receipt"

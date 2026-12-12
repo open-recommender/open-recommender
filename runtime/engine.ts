@@ -1,0 +1,84 @@
+import { initSync, rank, train } from '../engine/dist/engine.js'
+
+export type Row = [string, [string, number][]]
+export type Strategy = 'personalized' | 'popular' | 'seed' | 'empty'
+export interface Engine {
+  train(input: { histories: string[][]; minSupport: number; width: number }): { rows: Row[] }
+  rank(input: {
+    history: string[]
+    rows: Row[]
+    popular: string[]
+    seed: string[]
+    excluded: string[]
+    limit: number
+  }): { items: string[]; strategy: Strategy }
+}
+
+function validRow(row: unknown): row is Row {
+  if (!Array.isArray(row)) return false
+  const key: unknown = row[0]
+  const list: unknown = row[1]
+  return (
+    row.length === 2 &&
+    typeof key === 'string' &&
+    Array.isArray(list) &&
+    list.every((entry: unknown) => {
+      if (!Array.isArray(entry)) return false
+      const item: unknown = entry[0]
+      const score: unknown = entry[1]
+      return (
+        entry.length === 2 &&
+        typeof item === 'string' &&
+        typeof score === 'number' &&
+        Number.isFinite(score) &&
+        score > 0
+      )
+    })
+  )
+}
+
+function validStrategy(value: unknown): value is Strategy {
+  return value === 'personalized' || value === 'popular' || value === 'seed' || value === 'empty'
+}
+
+function isIdList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string')
+}
+
+const engine: Engine = {
+  train(input) {
+    const result: unknown = JSON.parse(train(JSON.stringify(input)))
+    if (
+      typeof result === 'object' &&
+      result !== null &&
+      'rows' in result &&
+      Array.isArray(result.rows) &&
+      result.rows.every(validRow)
+    ) {
+      return { rows: result.rows }
+    }
+    throw new Error('Engine returned an invalid model')
+  },
+  rank(input) {
+    const result: unknown = JSON.parse(rank(JSON.stringify(input)))
+    if (
+      typeof result === 'object' &&
+      result !== null &&
+      'items' in result &&
+      'strategy' in result &&
+      validStrategy(result.strategy) &&
+      isIdList(result.items) &&
+      result.items.length <= input.limit
+    ) {
+      return { items: result.items, strategy: result.strategy }
+    }
+    throw new Error('Engine returned an invalid ranking')
+  },
+}
+
+// Workers supply a compiled module. Browser and Node callers can pass bytes.
+// The module contains only pure synchronous operations. Never hold project state here.
+export function loadEngine(source: WebAssembly.Module | BufferSource): Engine {
+  initSync({ module: source })
+  return engine
+}

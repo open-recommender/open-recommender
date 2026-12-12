@@ -1,33 +1,36 @@
-// Bounded contract model. The input contains four candidates in score order.
+// Exercise the production selection loop on a symbolic score-ordered stream.
+// The caller's membership query is instantiated with two symbolic exclusions.
+#[path = "../engine/src/eligibility.rs"]
+mod eligibility;
+#[path = "../engine/src/selection.rs"]
+mod selection;
+
 #[kani::proof]
 #[kani::unwind(6)]
 fn ranking_contract() {
-    let candidates: [u8; 4] = kani::any();
-    let watched: u8 = kani::any();
-    let limit: u8 = kani::any();
-    let mut result = [0u8; 4];
-    let mut count = 0;
+    let candidates: [u16; 4] = kani::any();
+    let excluded: [u16; 2] = kani::any();
+    let limit = usize::from(kani::any::<u8>());
+    let mut buffer = [0u16; 4];
+    let result = selection::select(candidates, &mut buffer[..limit.min(4)], |id| {
+        excluded[0] == id || excluded[1] == id
+    });
 
-    for id in candidates {
-        if count == usize::from(limit) {
-            break;
+    // Compute each item's unique rank from the input prefix, independently
+    // of the output. Exact prefix equality implies eligibility and uniqueness.
+    let mut eligible = 0;
+    for i in 0..4 {
+        let id = candidates[i];
+        let mut first = true;
+        for j in 0..i {
+            first &= id != candidates[j];
         }
-        if id != watched && !result[..count].contains(&id) {
-            result[count] = id;
-            count += 1;
+        if first && id != excluded[0] && id != excluded[1] {
+            if eligible < limit {
+                assert_eq!(result[eligible], id);
+            }
+            eligible += 1;
         }
     }
-
-    assert!(count <= usize::from(limit));
-    for i in 0..count {
-        assert_ne!(result[i], watched);
-        assert!(!result[..i].contains(&result[i]));
-    }
-    // Each eligible candidate must be returned unless the limit was reached.
-    for id in candidates {
-        assert!(id == watched || result[..count].contains(&id) || count == usize::from(limit));
-    }
-    if limit > 0 && candidates[0] != watched {
-        assert_eq!(result[0], candidates[0]);
-    }
+    assert_eq!(result.len(), limit.min(eligible));
 }

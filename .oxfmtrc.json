@@ -10,6 +10,8 @@
     "**/.wrangler/**",
     "**/.tools/**",
     "**/target/**",
-    "**/pnpm-lock.yaml"
+    "**/pnpm-lock.yaml",
+    "**/.astro/**",
+    "site/public/demo.json"
   ]
 }

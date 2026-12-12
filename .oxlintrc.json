@@ -97,6 +97,33 @@
     "**/coverage/**",
     "**/.wrangler/**",
     "**/.tools/**",
-    "**/target/**"
+    "**/target/**",
+    "**/.astro/**",
+    "site/public/demo.json"
+  ],
+  "overrides": [
+    {
+      "files": ["site/**/*.tsx", "site/**/*.ts", "dashboard/**/*.tsx", "site/**/*.astro"],
+      "rules": {
+        "react/react-in-jsx-scope": "off",
+        "import/no-unassigned-import": [
+          "error",
+          {
+            "allow": ["**/*.css"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["api/database.ts", "api/model.ts", "api/sqlite.ts"],
+      "rules": {
+        "no-unused-expressions": [
+          "error",
+          {
+            "allowTaggedTemplates": true
+          }
+        ]
+      }
+    }
   ]
 }

@@ -1,0 +1,43 @@
+FROM --platform=$BUILDPLATFORM rust:1.100.1-alpine@sha256:5c7584b1eeb97b488e5124358520a0d1b00925a0a54c53b00d1175b1947430ef AS engine
+WORKDIR /app
+RUN set -eu; \
+    arch="$(apk --print-arch)"; \
+    case "$arch" in \
+      x86_64) sha=9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f ;; \
+      aarch64) sha=99ffc93ce80081b91632e2b539b782821a8f3439ab0fddc645287462b2f55d3d ;; \
+      *) echo "Unsupported build architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    release="wasm-bindgen-0.2.130-${arch}-unknown-linux-musl"; \
+    wget -q "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$release.tar.gz"; \
+    echo "$sha  $release.tar.gz" | sha256sum -c -; \
+    tar -xzf "$release.tar.gz" -C /usr/local/bin --strip-components=1 "$release/wasm-bindgen"; \
+    rustup target add wasm32-unknown-unknown
+COPY Cargo.toml Cargo.lock ./
+COPY engine/Cargo.toml ./engine/
+COPY engine/src/ ./engine/src/
+COPY scripts/build-engine.sh ./scripts/
+RUN sh scripts/build-engine.sh
+
+FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS base
+FROM base AS dependencies
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY site/package.json ./site/
+COPY sdk/package.json ./sdk/
+RUN npm install --global --ignore-scripts --no-fund --no-audit pnpm@12.29.0 \
+    && pnpm --filter @open-recommender/open-recommender install --prod --frozen-lockfile --ignore-scripts
+
+FROM base
+WORKDIR /app
+RUN mkdir -p /data && chown node:node /data
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY package.json server.ts LICENSE ./
+COPY api/ ./api/
+COPY runtime/ ./runtime/
+COPY --from=engine /app/engine/dist/engine.js /app/engine/dist/engine_bg.wasm ./engine/dist/
+COPY scripts/snapshot.ts ./scripts/
+ENV HOST=0.0.0.0 DB_PATH=/data/recommender.sqlite
+USER node
+VOLUME ["/data"]
+EXPOSE 8787
+CMD ["node","server.ts"]

@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { serve } from '@hono/node-server'
+import { createApp } from '../api/app.ts'
+import { openSqlite } from '../api/sqlite.ts'
+import { loadEngine } from '../runtime/engine.ts'
+
+const script = fileURLToPath(new URL('../scripts/import.ts', import.meta.url))
+const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)))
+const watchedAt = new Date(Date.now() - 5000).toISOString()
+function row(eventId: string, itemId = eventId, time = watchedAt) {
+  return JSON.stringify({ eventId, itemId, watchedAt: time, userId: 'private-viewer' })
+}
+const a = row('a')
+const b = row('b')
+
+async function setup(t: TestContext, loseResponses = false) {
+  const folder = mkdtempSync(join(tmpdir(), 'import-'))
+  const file = join(folder, 'history.jsonl')
+  const store = openSqlite({ path: ':memory:', engine })
+  const apiKey = crypto.randomUUID()
+  const adminKey = crypto.randomUUID()
+  const app = createApp({ store, apiKey, adminKey })
+  const calls: string[] = []
+  const server = serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) => {
+      calls.push(new URL(request.url).pathname)
+      const response = await app.fetch(request)
+      if (loseResponses && calls.length === 1) writeFileSync(file, row('changed'))
+      if (loseResponses && [2, 3].includes(calls.length)) return new Response(null, { status: 503 })
+      return response
+    },
+  })
+  t.after(() => {
+    server.close()
+    store.close()
+    rmSync(folder, { recursive: true, force: true })
+  })
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  const baseUrl = `http://127.0.0.1:${address.port}`
+
+  function run(lines: string[], args: string[] = [], extra: Record<string, string> = {}) {
+    writeFileSync(file, lines.join('\r\n') + '\r\n')
+    const env = { API_KEY: apiKey, BASE_URL: baseUrl, ...extra }
+    return new Promise<{ failed: boolean; stdout: string; stderr: string }>((resolve) => {
+      execFile(process.execPath, [script, file, ...args], { env }, (error, stdout, stderr) => {
+        resolve({ failed: Boolean(error), stdout, stderr })
+      })
+    })
+  }
+  return { run, calls, store, adminKey }
+}
+
+await test('invalid input, conflicts across the resume line and missing training keys send nothing', async (t) => {
+  const { run, calls, adminKey } = await setup(t)
+  const train = { TRAIN: '1', ADMIN_KEY: adminKey }
+  const results = [
+    await run([a, 'private-invalid'], [], train),
+    await run(['private-invalid', b], ['2']),
+    await run([a, b, row('a', 'private-other')], ['2']),
+    await run([a, row('b', 'b', '2001-01-01T00:00:00Z')]),
+    await run([a], ['0']),
+    await run([a], ['2']),
+    await run([a], [], { TRAIN: '1' }),
+    await run([a], [], { TRAIN: '1', ADMIN_KEY: 'private-invalid\nkey' }),
+  ]
+  for (const result of results) {
+    assert.ok(result.failed)
+    assert.doesNotMatch(result.stderr + result.stdout, /private-/u)
+  }
+  assert.deepEqual(calls, [])
+})
+
+await test('training checks access first and exact duplicates are counted once', async (t) => {
+  const { run, calls, store, adminKey } = await setup(t)
+  assert.ok((await run([a], [], { TRAIN: '1', ADMIN_KEY: 'wrong' })).failed)
+  assert.deepEqual(calls, ['/admin/status'])
+  const result = await run([a, b, b], ['2'], { TRAIN: '1', ADMIN_KEY: adminKey })
+  assert.equal(result.failed, false, result.stderr)
+  assert.match(result.stdout, /1 new events, 1 duplicates/u)
+  assert.deepEqual(calls.slice(1), ['/admin/status', '/v1/events', '/admin/train'])
+  assert.equal(store.status(Date.now()).usage.events, 1)
+})
+
+await test('uncertain writes retry the validated snapshot and resume only with the matching checksum', async (t) => {
+  const { run, calls, store } = await setup(t, true)
+  const lines = [a, b, row('c')]
+  const digest = createHash('sha256')
+    .update(lines.join('\r\n') + '\r\n')
+    .digest('hex')
+  const first = await run(lines)
+  assert.ok(first.failed)
+  assert.match(first.stderr, /Resume at line 2/u)
+  assert.ok(first.stderr.includes(digest))
+  assert.equal(store.status(Date.now()).usage.events, 2)
+  const resume = ['2', digest]
+  assert.ok((await run([row('changed'), b, row('c')], resume)).failed)
+  assert.equal(calls.length, 3)
+  const retried = await run(lines, resume)
+  assert.equal(retried.failed, false, retried.stderr)
+  assert.match(retried.stdout, /1 new events, 1 duplicates/u)
+  assert.equal(calls.length, 5)
+  assert.equal(store.status(Date.now()).usage.events, 3)
+})

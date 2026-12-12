@@ -1,0 +1,43 @@
+---
+import { ArrowUpRight } from 'lucide-react'
+import { Separator } from './ui/separator.tsx'
+import '../styles/site.css'
+
+interface Props { title: string; description: string }
+const {title, description} = Astro.props
+const path = Astro.url.pathname.replace(/\/$/,'')
+const links = [{label:'Demo',href:'/demo'}, {label:'Benchmarks',href:'/benchmarks'}, {label:'Docs',href:'/docs'}]
+const repo = 'https://github.com/open-recommender/open-recommender'
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · OpenRecommender</title>
+    <meta name="description" content={description}/>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  </head>
+  <body class="flex min-h-svh flex-col">
+    <a href="#main" class="sr-only focus:not-sr-only">Skip to content</a>
+    <header class="frame flex flex-wrap items-center justify-between gap-x-6 gap-y-5 py-6 md:py-7">
+      <a class="flex items-center gap-2.5 text-xl font-bold tracking-tighter hover:no-underline" href="/">
+        <img width="34" height="34" class="rounded-lg" alt="" src="/logo.svg" />
+        OpenRecommender
+      </a>
+      <nav aria-label="Main" class="flex w-full justify-between gap-x-3 text-sm text-muted-foreground sm:w-auto sm:gap-x-7 md:gap-x-9">
+        {links.map(({label,href})=><a href={href+'/'} aria-current={path===href?'page':undefined}>{label}</a>)}
+        <a href={repo} class="inline-flex items-center gap-1 text-foreground">GitHub <ArrowUpRight size={15} aria-hidden="true"/></a>
+      </nav>
+    </header>
+    <Separator/>
+    <main class="frame flex-1" id="main"><slot/></main>
+    <footer class="frame mt-14">
+      <Separator/>
+      <div class="flex flex-wrap items-center justify-between gap-3 py-6 text-sm text-muted-foreground">
+        <a href="/">OpenRecommender</a>
+        <a href={repo+'/blob/main/LICENSE'}>Source code · Apache 2.0</a>
+      </div>
+    </footer>
+  </body>
+</html>
