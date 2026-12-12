@@ -1,4 +1,4 @@
 - Write simple, readable code.
 - Follow each library's official guidance.
-- Fix root causes in the design, then enforce rules with lint and cover remaining gaps with tests.
-- Formally verify ranking limits, uniqueness, and eligibility before release.
+- Prefer structural fixes over workarounds. Enforce with lint first, then tests.
+- Formally verify critical logic.
