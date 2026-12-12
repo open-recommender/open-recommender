@@ -1,0 +1,15 @@
+{
+  "singleQuote": true,
+  "semi": false,
+  "printWidth": 100,
+  "ignorePatterns": [
+    "**/.agents/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.wrangler/**",
+    "**/.tools/**",
+    "**/target/**",
+    "**/pnpm-lock.yaml"
+  ]
+}
