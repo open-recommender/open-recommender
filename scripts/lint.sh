@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-oxlint --type-aware --type-check --deny-warnings --no-error-on-unmatched-pattern \
-  --report-unused-disable-directives-severity error .
-oxfmt --check .
 git ls-files -z --cached --others --exclude-standard -- '*.sh' ':!.agents/**' | xargs -0 -r shellcheck
 
 lint_rust() {
@@ -12,7 +9,10 @@ lint_rust() {
   cargo clippy --manifest-path "$manifest" --locked --workspace --all-targets --all-features -- \
     -D warnings -D clippy::pedantic -D clippy::undocumented_unsafe_blocks \
     -D clippy::dbg_macro -D clippy::todo -D clippy::unimplemented \
+    -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic \
+    -D clippy::unnecessary_safety_comment -D clippy::unnecessary_safety_doc \
     -D clippy::mem_forget -D clippy::exit -D unsafe_op_in_unsafe_fn
+  cargo deny --manifest-path "$manifest" --workspace --all-features --locked check advisories bans sources
 }
 
 if [[ -f Cargo.toml ]]; then

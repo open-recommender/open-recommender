@@ -5,11 +5,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   formal:
+    name: formal
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -22,3 +27,18 @@ jobs:
           kani-version: '=0.68.0'
           command: kani
           args: 'proofs/ranking.rs --harness ranking_contract'
+      - name: Verify Anneal proofs when present
+        if: hashFiles('**/proof/*.lean') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo install --locked cargo-anneal --version '=0.2.0-alpha.18'
+          cargo anneal setup </dev/null
+          shopt -s globstar nullglob
+          for proof in **/proof/; do
+            test -f "${proof}Spec.lean"
+            test -f "${proof}Proof.lean"
+            receipt=$(mktemp)
+            cargo anneal verify --manifest-path "${proof}../Cargo.toml" --proof-dir "$proof" --receipt-out "$receipt"
+            jq -e '.schema_version == 3 and .taint_reasons == [] and (.status == "crate_verified" or .status == "selected_unit_verified")' "$receipt"
+          done

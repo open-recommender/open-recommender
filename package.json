@@ -2,14 +2,21 @@
   "name": "@open-recommender/open-recommender",
   "private": true,
   "scripts": {
-    "lint": "bash scripts/lint.sh",
-    "format": "oxfmt --write ."
+    "lint": "oxlint --type-aware --type-check --deny-warnings --no-error-on-unmatched-pattern --report-unused-disable-directives-severity error . && oxfmt --check . && knip && bash scripts/lint.sh",
+    "format": "oxfmt --write .",
+    "audit:deps": "pnpm audit signatures && pnpm audit"
   },
   "devDependencies": {
+    "knip": "6.55.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2"
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.29.0",
+  "knip": {
+    "ignoreFiles": [
+      ".agents/**"
+    ]
+  }
 }
