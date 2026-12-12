@@ -2,3 +2,4 @@
 - Follow each library's official guidance.
 - Prefer structural fixes over workarounds. Enforce with lint first, then tests.
 - Formally verify critical logic.
+- Follow [DESIGN.md](DESIGN.md) for UI changes.
