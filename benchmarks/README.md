@@ -75,6 +75,14 @@ Each sample starts with the same 8,105 first requests. The full fit covers 26,01
 
 Viewer history also matters. In the full fit, PCTM scored 0.04774 versus 0.03589 for viewers with 1–5 watches and 0.04663 versus 0.03638 with 6–20. At 21 or more watches the baseline scored slightly higher, 0.03085 versus 0.02963. These subgroups are descriptive. Restricting the small catalogs leaves many targets outside them. For example, among the 839 personalized requests at 5,000 watches with seed 42, just 69 had an eligible answer. Nine hits correspond to 13.04% of eligible viewers and 1.07% of all returning viewers.
 
+### Compare your own history
+
+[`pnpm compare`](../site/src/content/docs/docs/data.mdx) runs the serving code twice on the same local SQLite snapshot. The baseline is always seven-day popularity. It makes one prediction per viewer at the cutoff and reports the first watch at or after it, including repeat watches and unseen targets. Use `allRequests` to count empty lists and cold starts. The top-level scores use only returning viewers with a new target in the training catalog.
+
+For example, replaying the 431,008-watch sample above gives 598 hits for PCTM and 377 for seven-day popularity among 7,947 eligible viewers. The 502 baseline hits in the table use **one-day** popularity. With seven-day popularity, PCTM puts the answer higher for 484 viewers, lower for 282, and earns equal credit for 7,181, including shared misses. Across all 8,105 first requests the two systems hit 609 and 388 times. Both use seven-day popularity for the 141 cold viewers.
+
+The local paired interval resamples eligible viewers 2,000 times in UTF-8 ID order using xorshift32 seeded with 422 and rejection sampling. It linearly interpolates the 2.5th and 97.5th percentiles of the mean NDCG@10 differences. The [frozen study](holdout.md) uses NumPy's generator, so the interval endpoints can differ. These comparisons measure next-watch prediction from past behavior. They cannot establish a change in actual plays.
+
 ### Does model age matter at equal volume?
 
 On each of May 6, 7 and 8 we compared fresh and six-day-old fits with the same training viewers and watch count per viewer. The pairs used 396,365, 403,092 and 400,371 watches per fit respectively. We predicted the first watch of each day with the same current history for both models. Each viewer gets one vote by averaging over their active days, including misses and cold starts. Mean NDCG@10 was 0.03987 for the fresh model and 0.03713 for the older one, down 6.88%. The paired 95% interval for older minus fresh was −0.00418 to −0.00127. The underlying videos and their popularity still changed. These three dates cannot establish the best refresh interval or an increase in live plays.

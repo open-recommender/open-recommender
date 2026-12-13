@@ -54,7 +54,7 @@ Each successful watch affects the next request. After opt-in, returning viewers 
 
 Back up existing databases before upgrading. Opening a v1 file migrates it to v2, preserves watches, usage and opt-in, and retires the old truncated model. Run `POST /admin/train` or let maintenance rebuild an opted-in project. A viewer who has watched the entire training catalogue can get an empty list.
 
-- `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares next-watch predictions before you opt in. It uses a temporary local database.
+- `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares PCTM with seven-day popularity in memory. Check `allRequests` for cold starts and empty lists, then `paired` for how many viewers each method served better. The [data guide](https://open-recommender.github.io/open-recommender/data/) includes a sample file.
 - `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.
 - `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing watches.
 - `pnpm --filter @open-recommender/site dev` serves the demo and docs at `/demo/` and `/docs/`. Korean pages start at `/ko/demo/` and `/ko/docs/`. The default build uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.

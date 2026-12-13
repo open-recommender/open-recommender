@@ -52,21 +52,34 @@ pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
   first three watches train the model.
 </Cutoff>
 
-In the JSON report, expect `evaluation.eligible` to be `1`, `modelAvailable` to be `true` and both strategies to have `hits: 1`. Both find `film-C` because `u7` already watched the only other video, `film-A`. Only `pctm` has `personalized: 1` because it learned the sequence from `u9`.
+In the JSON report, `evaluation.eligible` is `1`, `modelAvailable` is `true` and both methods have `hits: 1`. Both find `film-C` because `u7` already watched the only other video, `film-A`. Only `pctm` has `personalized: 1` because it learned the sequence from `u9`. In `paired`, `same` is `1`, `ndcgDelta` is `0` and `difference95` is `null`.
 
 ### Read the report
 
-The first watch at or after the cutoff is the target. A viewer is ineligible if they have no history in the preceding 28 days, the target is absent from the training catalog or they already watched it. A later watch never replaces an ineligible target.
+The first watch at or after the cutoff is each viewer’s target, even if the viewer watched that video before. A later watch never replaces it. The top-level `popular` and `pctm` scores cover only eligible viewers. The report checks for no watches in the preceding 28 days (`coldUser`), a target absent from training (`unknownItem`) and a target already watched (`repeat`), in that order. It counts only the first reason that applies. `evaluation.outsideCatalog` counts every target absent from training, including cold viewers’ targets.
 
-| Field                 | Interpretation                                                                                   |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `evaluation.eligible` | Number of viewers whose next watch can be scored. With zero eligible viewers the rates are null. |
-| `hitAt10`             | Fraction of eligible viewers whose next video appears in the first ten results.                  |
-| `ndcgAt10`            | Average rank score. A first-place hit scores 1. A miss scores 0.                                 |
-| `coverageAt10`        | Fraction of the training catalog shown at least once.                                            |
-| `personalized`        | Number of lists with at least one model recommendation.                                          |
+`allRequests.users` counts everyone with a target. `allRequests.popular` and `allRequests.pctm` report the same scores and counts for the full group. A cold viewer can get a seven-day popularity list when one is available. Targets missing from the training catalog and targets the viewer already watched count as misses. For example, one hit among two eligible viewers gives a 50% hit rate. If one more viewer has a target outside the catalog, the overall rate is one hit out of three, about 33%.
 
-If `modelAvailable` is `false`, no training watches qualified and neither method can be evaluated. Check for watches in the 28 days before the cutoff. Repeat the comparison with your own file at several cutoffs. Keep popularity if the gains are inconsistent.
+| Field                 | Interpretation                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `evaluation.eligible` | Number of eligible viewers. Their rates are `null` when this count is zero.                 |
+| `hits`                | Number of viewers whose target appears in the first ten results.                            |
+| `hitAt10`             | Fraction of viewers whose target appears in the first ten results.                          |
+| `ndcgAt10`            | Average rank score. A first-place hit scores 1, lower hits score less and a miss scores 0.  |
+| `coverageAt10`        | Fraction of the training catalog shown at least once. With no training items, it is `null`. |
+| `personalized`        | Number of lists with at least one model recommendation.                                     |
+| `fromPopularity`      | Number of lists with at least one video from seven-day popularity.                          |
+| `empty`               | Number of lists with zero videos.                                                           |
+
+### Compare the same viewers
+
+`history` shows how the scores vary with the amount of viewing history. It includes only groups with eligible viewers. The groups `1-5`, `6-20` and `21+` count training watches, including repeat watches. Each group gives its viewer count (`eligible`) and both average rank scores (`popularNdcgAt10` and `pctmNdcgAt10`).
+
+`paired` compares NDCG@10 for the same eligible viewers. `better`, `same` and `worse` count viewers whose PCTM score is higher, equal or lower than their popularity score. `ndcgDelta` is the average PCTM score minus the average popularity score. It is `null` with zero eligible viewers. `relativeGain` is the PCTM average divided by the popularity average, minus 1. It is `null` if the popularity average is zero or missing.
+
+`difference95` gives the lower and upper bounds of the middle 95% of resampled score differences. It uses 2,000 repeatable draws, keeping each viewer’s two scores together and allowing viewers to be picked more than once. It is `null` with fewer than two eligible viewers or when all paired differences are equal.
+
+`modelAvailable: false` means there were no qualifying training watches. Try several cutoffs before deciding. A score difference can include zero in its 95% interval, so a higher average alone can be misleading.
 
 <details>
 <summary>Why the eligible viewer count matters</summary>
