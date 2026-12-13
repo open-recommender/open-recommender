@@ -2,8 +2,10 @@
 set -euo pipefail
 
 container=
+backup=$(mktemp)
 server=
 cleanup() {
+  rm -f -- "$backup"
   if [[ -n $server ]]; then
     docker rm -fv "$server" >/dev/null 2>&1 || true
   fi
@@ -33,8 +35,54 @@ check_server() {
   return 1
 }
 
+start_database() {
+  local attempt
+  container=$(env -u DOCKER_DEFAULT_PLATFORM docker run --pull missing --detach -p "127.0.0.1::$port" -p 127.0.0.1::8787 "${env_args[@]}" "$image")
+  endpoint=$(docker port "$container" "$port/tcp")
+  BASE_URL="http://$(docker port "$container" 8787/tcp)"
+  for attempt in {1..90}; do
+    if [[ $scheme == postgresql ]]; then
+      if docker exec "$container" pg_isready -h 127.0.0.1 -U recommender -d recommender >/dev/null 2>&1; then
+        break
+      fi
+    elif MYSQL_PWD=$TEST_DB_PASSWORD docker exec -e MYSQL_PWD "$container" \
+      "$client" --protocol=TCP -h 127.0.0.1 -u recommender recommender -e 'SELECT 1' >/dev/null 2>&1; then
+      break
+    fi
+    if [[ $attempt == 90 ]]; then
+      printf '%s did not become ready\n' "${image%@*}" >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+# Capture the whole database while the app is stopped. Never reuse its volume.
+dump_database() {
+  if [[ $scheme == postgresql ]]; then
+    docker exec "$container" pg_dump -U recommender -Fc recommender
+  else
+    local -a dump=(mysqldump --set-gtid-purged=OFF)
+    if [[ $scheme == mariadb ]]; then
+      dump=(mariadb-dump)
+    fi
+    MYSQL_PWD=$TEST_DB_PASSWORD docker exec -e MYSQL_PWD "$container" "${dump[@]}" \
+      -u recommender --single-transaction --no-tablespaces --hex-blob \
+      --skip-add-drop-table --skip-add-locks recommender
+  fi
+}
+
+restore_database() {
+  if [[ $scheme == postgresql ]]; then
+    docker exec -i "$container" pg_restore --single-transaction -U recommender -d recommender
+  else
+    MYSQL_PWD=$TEST_DB_PASSWORD docker exec -i -e MYSQL_PWD "$container" \
+      "$client" -u recommender recommender
+  fi
+}
+
 run_database() {
-  local image scheme port client endpoint attempt BASE_URL API_KEY ADMIN_KEY DATABASE_URL
+  local image scheme port client endpoint BASE_URL API_KEY ADMIN_KEY DATABASE_URL
   local -a env_args
   local TEST_DB_PASSWORD TEST_DB_ROOT_PASSWORD POSTGRES_PASSWORD MYSQL_PASSWORD MYSQL_ROOT_PASSWORD
   TEST_DB_PASSWORD=$(openssl rand -hex 24)
@@ -70,33 +118,22 @@ run_database() {
   esac
 
   printf 'Testing %s\n' "${image%@*}"
-  container=$(env -u DOCKER_DEFAULT_PLATFORM docker run --pull missing --detach -p "127.0.0.1::$port" -p 127.0.0.1::8787 "${env_args[@]}" "$image")
-  endpoint=$(docker port "$container" "$port/tcp")
-  for attempt in {1..90}; do
-    if [[ $1 == postgres ]]; then
-      if docker exec "$container" pg_isready -h 127.0.0.1 -U recommender -d recommender >/dev/null 2>&1; then
-        break
-      fi
-    elif MYSQL_PWD=$TEST_DB_PASSWORD docker exec -e MYSQL_PWD "$container" \
-      "$client" --protocol=TCP -h 127.0.0.1 -u recommender recommender -e 'SELECT 1' >/dev/null 2>&1; then
-      break
-    fi
-    if [[ $attempt == 90 ]]; then
-      printf '%s did not become ready\n' "${image%@*}" >&2
-      return 1
-    fi
-    sleep 1
-  done
-
+  start_database
   TEST_DATABASE_URL="$scheme://recommender:$TEST_DB_PASSWORD@$endpoint/recommender" \
     node --test scripts/test-databases.ts
   DATABASE_URL="$scheme://recommender:$TEST_DB_PASSWORD@127.0.0.1:$port/recommender"
-  BASE_URL="http://$(docker port "$container" 8787/tcp)"
   API_KEY=$(openssl rand -hex 32)
   ADMIN_KEY=$(openssl rand -hex 32)
   export DATABASE_URL BASE_URL API_KEY ADMIN_KEY
   check_server write
+  dump_database >"$backup"
   check_server restart
+  docker rm -fv "$container" >/dev/null
+  container=
+
+  start_database
+  restore_database <"$backup"
+  check_server restore
   docker rm -fv "$container" >/dev/null
   container=
 }

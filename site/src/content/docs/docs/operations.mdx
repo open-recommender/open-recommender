@@ -1,6 +1,6 @@
 ---
 title: Operations
-description: Configure storage for a self-hosted server, protect its keys, and rehearse a SQLite restore.
+description: Configure storage for a self-hosted server, protect its keys, and rehearse a database restore.
 ---
 
 import LocalServer from './_LocalServer.astro'
@@ -8,7 +8,7 @@ import Flow from './_Flow.astro'
 
 A self-hosted server stores one project’s watches and model. By default it uses a SQLite file. You can configure it to use PostgreSQL, MySQL or MariaDB at startup.
 
-For a rehearsal, use Docker, curl, two free ports (8787 and 8788) and a fresh volume named `recommender`. If you already run a server, substitute its container name, image, volume and paths below.
+For the SQLite rehearsal, use Docker, curl, two free ports (8787 and 8788) and a fresh volume named `recommender`. If you already run a server, substitute its container name, image, volume and paths below.
 
 <LocalServer persistent />
 
@@ -47,7 +47,7 @@ docker run --rm -d --name open-recommender \
 
 An empty or invalid `DATABASE_URL` stops startup. The storage backend is selected at startup and changing the URL does not move existing data. Your app can keep its own database and send [watch events](../api/#record-a-watch) over HTTP or [import recent history from JSONL](../data/#import-recent-watches).
 
-Use your database provider’s backup and restore tools. `scripts/snapshot.ts` and the file restore below are for SQLite. Network database tests use PostgreSQL 18, MySQL 8.4 and MariaDB 11.8 in local Docker containers.
+The Docker integration tests (`pnpm test:databases`) cover PostgreSQL 18, MySQL 8.4 and MariaDB 11.8.
 
 ## Check the running project
 
@@ -58,9 +58,22 @@ curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
   -H "Authorization: Bearer $ADMIN_KEY"
 ```
 
-On a new server `modelVersion` and `trainedAt` are `null` and all `usage` counts are zero. For an existing project, record the version, training time and counts to compare after recovery. If they look unexpectedly empty, stop writes and check the active database settings and, for SQLite, the volume.
+On a new server `modelVersion` and `trainedAt` are `null` and all `usage` counts are zero. For an existing project, record `personalized`, `modelVersion`, `trainedAt` and `usage` to compare after recovery. If they look unexpectedly empty, stop writes and check the active database settings and, for SQLite, the volume.
 
 ## Back up and rehearse a restore
+
+:::caution[Protect your backups]
+Backups contain private records and project secrets. Encrypt backups, restrict access to backups and restored copies, and keep a backup separate from the live database. Apply your retention policy to every copy. Keep a protected record of deletion and block requests separate from the database. If you cannot account for those requests since the backup, keep the restored server offline.
+:::
+
+### PostgreSQL, MySQL and MariaDB
+
+1. Use your database provider’s backup tools to capture a consistent copy of the entire OpenRecommender database, including the schema and data in all `reco_*` tables. Record the backup time and project status. If writes continue during backup, status is an approximate baseline.
+2. Use the provider’s restore tools to load the backup into a separate, isolated instance of the same database engine and a compatible version. Restore to an empty database or let the provider create a fresh instance from the backup. Keep production clients disconnected from the recovery target.
+3. Start a private OpenRecommender server with the same application version and a `DATABASE_URL` for the restored database. Before allowing production traffic, check `GET /admin/status` against the backup records. Usage is reported for the current UTC month, and startup maintenance can refresh or expire the model. Investigate unexpected differences before continuing.
+4. On the rehearsal copy, request a recommendation for a known test viewer and verify that items already blocked in the backup are still excluded. Recommendation requests can update usage, so compare status first.
+
+### SQLite
 
 This SQLite example uses container `open-recommender`, image `open-recommender:local` and the `recommender` volume mounted at `/data`. Both destination filenames must be new.
 
@@ -83,11 +96,7 @@ docker run --rm -v recommender:/data -e DB_PATH=/data/restored.sqlite \
 
 Both commands check SQLite integrity, foreign keys and the presence of a project in a temporary copy. They publish the checked file without overwriting an existing path. The destination directory must support hard links.
 
-Keep just the single snapshot file. You can restore it from read-only storage to a fresh volume. Use the `backup` command above to capture watches that are still in the running server’s write-ahead log.
-
-:::caution[Protect your backups]
-A copy in the same volume is useful for a rehearsal. Keep an encrypted backup in a separate location for recovery from a lost volume. Snapshots contain private records and project secrets.
-:::
+The single snapshot file is enough to restore SQLite from read-only storage to a fresh volume. Use the `backup` command above to capture watches that are still in the running server’s write-ahead log.
 
 Start a second container on a different loopback port to inspect the restored database.
 
@@ -105,15 +114,20 @@ curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:
 docker stop recommender-check
 ```
 
-Before switching traffic, pause writes and account for changes since the snapshot. Reapply viewer deletions and item blocks, verify results privately, then stop the old server and start the replacement with the verified `DB_PATH`. Keep the original database protected until recovery is confirmed. Apply your retention policy to all copies.
+### Before switching traffic
+
+1. Pause production writes, including recommendation requests that update usage. If the source is healthy, take a fresh backup and repeat the restore and checks. For an older backup, identify watches and settings that changed after the backup and any data you cannot recover.
+2. Keep the replacement private until you account for every viewer deletion and item block recorded after the backup. Reapply them using the [admin routes](../api/#admin-operations) and confirm the requests succeeded. Exclude deleted viewers and blocked items from any watch replay. Preserve event IDs and original timestamps when replaying eligible watches.
+3. Restore the intended project settings. If personalization should be enabled, run `POST /admin/train` after replay to rebuild the model from eligible watches. A restored model can still reflect blocked items until retrained. If personalization should be off, use `DELETE /admin/model`. Recheck status and privately verify that deleted viewers’ requests are rejected and blocked items are absent from recommendations.
+4. Stop the old server and direct traffic to the verified replacement, using its `DATABASE_URL` or `DB_PATH`. Keep the original database protected until recovery is confirmed.
 
 ## Upgrade and roll back
 
 The first time the server opens a version 1 SQLite database, it upgrades the schema to version 2. It retains watches, usage and the personalization setting, then discards the old model. When personalization is enabled, startup maintenance retrains from retained watches. Check `GET /admin/status` for the new `modelVersion`, which tracks model updates separately from the database schema.
 
-This is a development preview. Record the working Git commit, image tag and database path before upgrading. Use a different image tag for the new build. Do not assume a newer database is compatible with the older server.
+This is a development preview. Record the working Git commit, image tag and database location before upgrading. Keep credentials in your secret manager. Use a different image tag for the new build. Do not assume a newer database is compatible with the older server.
 
-1. Back up the running database. Restore it to a separate file and start the new image on the test port with that file.
+1. Back up the running database. Restore it to a separate SQLite file or an isolated database instance as described above, then start the new image on the test port with that copy.
 2. Compare status and run a test recommendation. If either fails, keep the old instance in service.
 3. Pause writes, take a fresh snapshot and repeat the checks on a new copy. Switch traffic only after verifying the new instance. Keep the old database offline.
 4. To roll back, pause writes again. Account for new events, blocks and deletion requests since the switch before reopening the old image with its compatible database.

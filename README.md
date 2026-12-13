@@ -78,7 +78,9 @@ Back up existing databases before upgrading. Opening a v1 file migrates it to v2
 
 ## Backup and restore
 
-With the Docker instance above, take an online snapshot and restore it to a separate file for verification.
+For PostgreSQL, MySQL or MariaDB, use the engine’s backup tools or your provider’s snapshots. Restore to an isolated instance of the same engine. Follow the [recovery guide](site/src/content/docs/docs/operations.mdx) to reapply viewer deletions, item blocks and later watches before switching traffic.
+
+For SQLite, take an online snapshot from the Docker instance above and restore it to a separate file for verification.
 
 ```sh
 docker exec open-recommender node scripts/snapshot.ts backup /data/backup.sqlite
@@ -108,7 +110,9 @@ pnpm test:docker
 pnpm test:databases
 ```
 
-`pnpm test:databases` uses disposable loopback containers for PostgreSQL 18, MySQL 8.4 and MariaDB 11.8. It compares ordered PCTM results and fallback lists with SQLite and checks concurrent retries, quotas, tenant isolation, model changes and deletion. Run `pnpm test:databases postgres` for a single engine. Each run replaces the application container and checks the saved state through the SDK.
+`pnpm test:databases` uses disposable loopback containers for PostgreSQL 18, MySQL 8.4 and MariaDB 11.8. It compares ordered PCTM results and fallback lists with SQLite and checks concurrent retries, quotas, tenant isolation, model changes and deletion. Run `pnpm test:databases postgres` for a single engine.
+
+Each run backs up the database, replaces the application container, then restores the backup into a fresh database container. The same SDK checks run on the original and restored databases. They cover watch and recommendation retries, deletion and block requests, replay of later events, retraining and usage counts.
 
 To add an engine, implement the [project store](api/store.ts). The [Drizzle connections](api/network-db.ts) share [transaction rules](api/network.ts) and parameterized SQL across the network drivers. The synchronous SQLite store keeps its prepared statements. Both paths use the same [watch rules](api/policy.ts), [PCTM scoring and model validation](api/ranking.ts). Add the engine to the [database tests](scripts/test-databases.sh) and run the same [contract](scripts/test-databases.ts) before documenting support.
 
