@@ -3,6 +3,9 @@ title: API reference
 description: Track watches and get recommendations from a self-hosted OpenRecommender instance.
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components'
+import { LinkButton } from 'starlight-theme-black/components'
+
 The [quickstart](../) runs at `http://127.0.0.1:8787`. Use HTTPS remotely. Keep both keys on your server.
 
 | Routes   | Authorization header                | Body limit |
@@ -10,9 +13,17 @@ The [quickstart](../) runs at `http://127.0.0.1:8787`. Use HTTPS remotely. Keep 
 | `/v1`    | `Authorization: Bearer <API_KEY>`   | 8 KiB      |
 | `/admin` | `Authorization: Bearer <ADMIN_KEY>` | 1 MiB      |
 
-Send `Content-Type: application/json` with request bodies. Use only fields in the [OpenAPI specification](https://github.com/open-recommender/open-recommender/blob/main/openapi.yaml). Every response includes a unique `requestId`.
+Send `Content-Type: application/json` with request bodies. Every response includes a unique `requestId`. Unknown fields are rejected.
 
 IDs are case-sensitive strings of 1–128 UTF-8 bytes without NUL characters. Use pseudonymous viewer IDs. Keep names, email addresses and credentials out of events.
+
+<LinkButton
+  href="https://open-recommender.github.io/open-recommender/openapi.yaml"
+  icon="external"
+  variant="secondary"
+>
+  OpenAPI specification
+</LinkButton>
 
 ## Record a watch
 
@@ -39,9 +50,32 @@ Give each playback, including a replay, an `eventId` unique within the project.
 
 `POST /v1/recommendations`
 
+<Tabs>
+<TabItem label="JSON">
+
 ```json
 { "userId": "u7", "limit": 10 }
 ```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"u7","limit":10}'
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const items = await client.recommend('u7', { limit: 10 })
+```
+
+</TabItem>
+</Tabs>
 
 The optional `limit` accepts integers from 1 to 50 and defaults to 10. To count a request only once in 24 hours, send a unique `Idempotency-Key` header of 1–128 printable ASCII characters excluding spaces and commas. Reuse the key, viewer and limit on retries. Results can change with new watches and blocks.
 
@@ -60,7 +94,7 @@ Results exclude duplicates, blocked videos and everything the viewer watched in 
 
 `strategy` describes the first item. Related videos (`personalized`) come first, then popular videos (`popular`), then the starter list (`seed`). If nothing qualifies, `items` is `[]` and `strategy` is `empty`.
 
-In the [TypeScript SDK](../#optional-typescript-sdk), `track()` returns `{ eventId, duplicate }` and `recommend()` returns only the item IDs. Use HTTP directly for ranking details and admin operations.
+In the [TypeScript SDK](../sdk/), `track()` returns `{ eventId, duplicate }` and `recommend()` returns only the item IDs. Use HTTP directly for ranking details and admin operations.
 
 ## Admin operations
 
@@ -81,7 +115,7 @@ After deletion, the server rejects watches and recommendations for that viewer I
 
 New projects use popularity and the starter list. To build a model, at least one viewer must have two unblocked watches in the past 28 days. With less history, training still returns HTTP 200 with `modelVersion: null`.
 
-Here’s a sample `GET /admin/status` response after the [personalization example](../#verify-personalization), skipping the optional SDK step.
+Here’s a sample `GET /admin/status` response after the [personalization example](../#verify-personalization), before using the SDK.
 
 ```json
 {
@@ -98,6 +132,8 @@ Here’s a sample `GET /admin/status` response after the [personalization exampl
 The server refreshes seven-day popularity at startup, hourly and during training. With personalization enabled, changed data triggers retraining at the first maintenance check after seven days, or sooner if no model is available. Models expire after 28 days.
 
 ## Errors
+
+See [troubleshooting](../troubleshooting/) for common causes and recovery steps.
 
 Use the response `code` and `requestId` for diagnosis. The SDK retries a transient network failure or HTTP 502, 503 or 504 once. For manual retries across SDK calls, supply the original `eventId` and `watchedAt` or `idempotencyKey` and `limit` from the first call.
 

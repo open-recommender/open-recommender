@@ -1,24 +1,69 @@
 :root {
+  --sl-content-width: 45rem;
   --sl-font: system-ui, sans-serif;
-  --sl-color-bg: #10131a;
-  --sl-color-accent-high: #d5f8a8;
+  --background: #10131a;
+  --foreground: #f6f8fa;
   --sl-color-text-accent: #d5f8a8;
-  --sl-color-accent: #bafa63;
   --sl-color-accent-low: #2c4224;
 }
 :root[data-theme='light'] {
-  --sl-color-bg: #f6f8fa;
-  --sl-color-white: #10131a;
+  --background: #f6f8fa;
+  --foreground: #10131a;
+  --muted-foreground: #545b65;
   --sl-color-text-accent: #32551d;
-  --sl-color-accent: #32551d;
-  --sl-color-accent-high: #32551d;
   --sl-color-accent-low: #e0edda;
 }
+.main-pane {
+  max-width: var(--sl-content-width);
+}
 .site-title {
-  color: var(--sl-color-white);
+  display: flex;
+  color: var(--foreground);
   letter-spacing: -0.04em;
   font-weight: 690;
 }
 .site-title img {
   border-radius: 0.5rem;
+}
+nav.sidebar .entry-link[aria-current='page'],
+.sl-steps > li::before {
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-text-accent);
+}
+.sl-steps > li > .sl-heading-wrapper {
+  height: auto;
+}
+starlight-tabs [role='tab'] {
+  text-decoration: none;
+}
+starlight-tabs [role='tab'][aria-selected='true'] {
+  color: var(--sl-color-text-accent);
+  background: var(--sl-color-accent-low);
+}
+.sl-steps h3 {
+  font-weight: 600;
+}
+@media (width < 48rem) {
+  .site-title span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .pagination-links {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .page-title .page-title-header .docs-nav,
+  site-search::after,
+  site-search > button > span {
+    display: none;
+  }
+  site-search {
+    display: flex;
+  }
+  site-search > button[data-open-modal] {
+    padding: 0.5rem;
+  }
+  site-search > button[data-open-modal] svg {
+    display: block;
+  }
 }

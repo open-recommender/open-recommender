@@ -12,7 +12,7 @@ const ids = await reco.recommend('viewer-42', { limit: 10 })
 
 **Development preview.** Build from source. The server and SDK run locally. There is no published package or hosted API yet.
 
-[Quickstart](https://open-recommender.github.io/open-recommender/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
+[Quickstart](https://open-recommender.github.io/open-recommender/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
 
 ## Run with Docker
 
@@ -54,7 +54,7 @@ Each successful watch affects the next request. Ranking uses up to 20 recent wat
 - `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.
 - `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing watches.
 - `pnpm --filter @open-recommender/site dev` serves the demo and docs. The default demo uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
-- `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, OpenAPI file and static assets are published after checks on main.
+- `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, their search index, the OpenAPI file and static assets are published after checks on main.
 - `pnpm build:sdk` builds the server-side TypeScript SDK in `sdk/dist`.
 
 ## Backup and restore

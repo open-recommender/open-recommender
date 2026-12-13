@@ -1,0 +1,131 @@
+---
+title: Quickstart
+description: Recommend the next video from watch history with OpenRecommender.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+Run the server locally, record a watch and see the next two video IDs. Then train a model and check how the order changes.
+
+## Run locally
+
+Use Git, Docker and curl in one Bash or Zsh terminal. Start with port 8787 free and a fresh Docker volume named `recommender`.
+
+<Steps>
+
+1. ### Build with Docker
+
+   Clone the repository or open your existing checkout.
+
+   ```sh
+   git clone https://github.com/open-recommender/open-recommender.git
+   cd open-recommender
+   ```
+
+   Docker builds the server and WebAssembly engine on amd64 or arm64. The first build needs network access. You can leave Node.js, pnpm and Rust inside Docker.
+
+   ```sh
+   docker build -t open-recommender:local .
+   ```
+
+2. ### Start your server
+
+   Generate separate keys for your backend and admin tools. Keep both out of client code and version control.
+
+   ```sh
+   generate_recommender_key() {
+     docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
+   }
+   export API_KEY=$(generate_recommender_key)
+   export ADMIN_KEY=$(generate_recommender_key)
+   docker run --rm -d --name open-recommender \
+     -p 127.0.0.1:8787:8787 -v recommender:/data \
+     -e API_KEY -e ADMIN_KEY open-recommender:local
+
+   curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
+     -H "Authorization: Bearer $ADMIN_KEY" http://127.0.0.1:8787/admin/status
+   ```
+
+   On a fresh database, look for `"personalized":false` and `"modelVersion":null`. This example binds to localhost. Use HTTPS for remote connections.
+
+3. ### Seed a starter list
+
+   This replaces the starter list. New viewers can get recommendations before anyone has watched a video.
+
+   ```sh
+   curl -fsS -w '\n' -X PUT http://127.0.0.1:8787/admin/seed \
+     -H "Authorization: Bearer $ADMIN_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"items":["film-A","film-B","film-C"]}'
+   ```
+
+4. ### Record a watch and ask for recommendations
+
+   Record `film-A` for viewer `u7`, then request two videos.
+
+   ```sh
+   WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
+     -H "Authorization: Bearer $API_KEY" \
+     -H "Content-Type: application/json" --data @- <<JSON
+   {"eventId":"play-1","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+   JSON
+
+   curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
+     -H "Authorization: Bearer $API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"userId":"u7","limit":2}'
+   ```
+
+   The first write returns `"duplicate":false`. Expect `"items":["film-B","film-C"]` and `"strategy":"seed"` on the next request. The watch immediately removes `film-A` for `u7`.
+
+   For a retry, reuse both the event ID and the original timestamp. [Changing the timestamp returns HTTP 409](./troubleshooting/#conflicting-retries).
+
+5. ### Verify personalization
+
+   Record another viewer watching `film-A` then `film-C`. Train once and repeat the original request for `u7`. The example uses the same timestamp for both watches, so the event IDs break the tie.
+
+   ```sh
+   for item in film-A film-C; do
+     curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
+       -H "Authorization: Bearer $API_KEY" \
+       -H "Content-Type: application/json" --data @- <<JSON
+   {"eventId":"demo-$item","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
+   JSON
+   done
+
+   curl -fsS -w '\n' -X POST http://127.0.0.1:8787/admin/train \
+     -H "Authorization: Bearer $ADMIN_KEY"
+
+   curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
+     -H "Authorization: Bearer $API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"userId":"u7","limit":2}'
+   ```
+
+   Expect `"items":["film-C","film-B"]`, `"strategy":"personalized"` and `"modelVersion":"v1"`. The model learned that `film-C` followed `film-A`. The starter list fills the second slot. [See how ranking works](./ranking/). To turn off personalization and keep the watches, use [`DELETE /admin/model`](./api/#admin-operations).
+
+</Steps>
+
+## Next steps
+
+- <a id="optional-typescript-sdk" href="./sdk/">
+    Connect your backend with the TypeScript SDK
+  </a>
+- <a id="optional-comparison-on-your-own-data" href="./data/">
+    Compare personalization with popularity
+  </a>
+- <a id="import-recent-watches" href="./data/#import-recent-watches">
+    Import recent watches
+  </a>
+- <a id="if-you-get-an-empty-list" href="./troubleshooting/#empty-results">
+    Diagnose empty results
+  </a>
+
+## Stop and restart
+
+```sh
+docker stop open-recommender
+```
+
+Docker removes the container and keeps SQLite data in the named volume. Repeat the `docker run --rm -d` command under [Start your server](#start-your-server) with the same volume (`recommender` for the example). If you generate new keys, update your backend and admin tools. You can request recommendations again without replaying the watches.

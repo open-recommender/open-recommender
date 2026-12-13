@@ -2,8 +2,13 @@ import react from '@astrojs/react'
 import starlight from '@astrojs/starlight'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
+import starlightThemeBlack from 'starlight-theme-black'
 
 const pages = process.env['DOCS_ONLY'] === '1'
+
+function guide(name: string) {
+  return pages ? name : 'docs/' + name
+}
 
 export default defineConfig({
   ...(pages && {
@@ -19,7 +24,9 @@ export default defineConfig({
       logo: { src: './public/logo.svg' },
       favicon: '/logo.svg',
       customCss: ['./src/styles/docs.css'],
-      pagefind: false,
+      plugins: [starlightThemeBlack({ docs: { showMarkdownActions: false } })],
+      expressiveCode: { defaultProps: { wrap: true, overridesByLang: { sh: { frame: 'none' } } } },
+      pagefind: pages,
       social: [
         {
           icon: 'github',
@@ -28,9 +35,28 @@ export default defineConfig({
         },
       ],
       sidebar: [
-        { label: 'Quickstart', slug: pages ? '' : 'docs' },
-        { label: 'API reference', slug: pages ? 'api' : 'docs/api' },
-        { label: 'Operations', slug: pages ? 'operations' : 'docs/operations' },
+        {
+          label: 'Get started',
+          items: [
+            { label: 'Quickstart', slug: pages ? '' : 'docs' },
+            { label: 'How it works', slug: guide('ranking') },
+          ],
+        },
+        {
+          label: 'Integrate',
+          items: [
+            { label: 'TypeScript SDK', slug: guide('sdk') },
+            { label: 'API reference', slug: guide('api') },
+            { label: 'Evaluate and import', slug: guide('data') },
+          ],
+        },
+        {
+          label: 'Self-host',
+          items: [
+            { label: 'Operations', slug: guide('operations') },
+            { label: 'Troubleshooting', slug: guide('troubleshooting') },
+          ],
+        },
         ...(pages
           ? []
           : [

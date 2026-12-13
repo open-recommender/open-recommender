@@ -4,17 +4,35 @@ import { join, posix } from 'node:path'
 
 const root = 'dist/docs'
 const site = new URL('https://open-recommender.github.io/open-recommender/')
-const pages = ['index.html', 'api/index.html', 'operations/index.html', '404.html']
-const expected = [...pages, 'logo.svg', 'openapi.yaml', 'sitemap-index.xml', 'sitemap-0.xml']
+const guides = ['', 'ranking/', 'sdk/', 'api/', 'data/', 'operations/', 'troubleshooting/']
+const pages = [...guides.map((guide) => guide + 'index.html'), '404.html']
+const expected = [
+  ...pages,
+  'logo.svg',
+  'openapi.yaml',
+  'sitemap-index.xml',
+  'sitemap-0.xml',
+  'pagefind/pagefind-entry.json',
+  'pagefind/pagefind.js',
+  'pagefind/wasm.en.pagefind',
+]
+const assets = [
+  /^_astro\/[\w.-]+\.(css|js|svg)$/u,
+  /^_astro\/fonts\/[\da-f]+\.woff2$/u,
+  /^pagefind\/pagefind-(?:component-ui|modular-ui|ui|highlight|worker)\.(css|js)$/u,
+  /^pagefind\/(?:pagefind\.en_[\da-f]+\.pf_meta|wasm\.unknown\.pagefind)$/u,
+  /^pagefind\/(?:index\/en_[\da-f]+\.pf_index|fragment\/en_[\da-f]+\.pf_fragment)$/u,
+]
 const files = new Set<string>()
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
   if (entry.isDirectory()) continue
   assert.ok(entry.isFile(), 'Only regular files can be published')
   const file = posix.relative(root, join(entry.parentPath, entry.name))
-  assert.ok(expected.includes(file) || /^_astro\/[\w.-]+\.(css|js|svg)$/u.test(file), file)
+  assert.ok(expected.includes(file) || assets.some((pattern) => pattern.test(file)), file)
   files.add(file)
 }
 for (const file of expected) assert.ok(files.has(file), file)
+assert.equal([...files].filter((file) => file.endsWith('.pf_fragment')).length, guides.length)
 assert.deepEqual(readFileSync(join(root, 'openapi.yaml')), readFileSync('openapi.yaml'))
 
 // Check the generated HTML, including navigation and assets added by Starlight.

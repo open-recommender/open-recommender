@@ -11,7 +11,7 @@ cp site/astro.config.ts "$stage/"
 cp site/public/logo.svg "$stage/public/"
 cp site/src/content.config.ts "$stage/src/"
 cp site/src/styles/docs.css "$stage/src/styles/"
-cp site/src/content/docs/docs/{index,api,operations}.md "$stage/src/content/docs/"
+cp site/src/content/docs/docs/{index.mdx,ranking.md,sdk.mdx,api.mdx,data.md,operations.md,troubleshooting.md} "$stage/src/content/docs/"
 cp openapi.yaml "$stage/public/"
 (
   cd "$stage"

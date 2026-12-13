@@ -1,0 +1,92 @@
+---
+title: TypeScript SDK
+description: Install the server-side client in a separate Node.js app, track a watch and retry a request safely.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components'
+
+Use the SDK in a backend that can keep `API_KEY` private. It returns video IDs. Use the [HTTP API](../api/) for ranking details and admin operations.
+
+## Build the package
+
+The SDK is a development preview. Build a local package from the repository with Node.js 26.15 and pnpm 12.29. Keep the [quickstart server](../) running in the same shell.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+APP_DIR=$(mktemp -d)
+pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
+```
+
+## Install in your backend
+
+Try it in the temporary directory. For an existing project, copy `sdk.tgz` into the project and run just the install command.
+
+<Tabs>
+<TabItem label="npm">
+
+```sh
+cd "$APP_DIR"
+npm install ./sdk.tgz
+```
+
+</TabItem>
+<TabItem label="pnpm">
+
+```sh
+cd "$APP_DIR"
+pnpm add ./sdk.tgz
+```
+
+</TabItem>
+</Tabs>
+
+## Record a watch
+
+Save this as `watch.mts` in the app directory. It records a watch for a second viewer and prints the recommended IDs.
+
+```ts title="watch.mts"
+import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
+
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the server environment')
+
+const client = new OpenRecommender({
+  baseUrl: 'http://127.0.0.1:8787',
+  apiKey,
+})
+
+try {
+  await client.track('u8', 'film-A')
+  const items = await client.recommend('u8', { limit: 2 })
+  console.log(items)
+} catch (error) {
+  if (error instanceof RecommendationError) {
+    console.error(error.status, error.code, error.requestId)
+  }
+  throw error
+}
+```
+
+```sh
+node watch.mts
+```
+
+On the quickstart database, expect `['film-C', 'film-B']` after training or `['film-B', 'film-C']` before training. Resolve the IDs in your catalog and check access rights before displaying the videos.
+
+## Options and retries
+
+Use an HTTPS `baseUrl` for remote servers. HTTP is allowed on loopback. The constructor also accepts `timeoutMs` (5,000 per attempt by default) and an optional `fetch` implementation.
+
+| Method                           | Options                                                          | Returns                  |
+| -------------------------------- | ---------------------------------------------------------------- | ------------------------ |
+| `track(userId, itemId, options)` | `eventId` and `watchedAt` default to a UUID and the current time | `{ eventId, duplicate }` |
+| `recommend(userId, options)`     | `limit` defaults to 10. `idempotencyKey` defaults to a UUID      | `string[]`               |
+
+Both methods accept calls without options. The SDK retries a transient network failure or HTTP 502, 503 or 504 once. If a job queue can retry your work later, persist the original inputs before the first attempt.
+
+```ts
+await client.track(userId, itemId, { eventId, watchedAt })
+const items = await client.recommend(userId, { limit: 10, idempotencyKey })
+```
+
+Use a new event ID for a replay. Reusing a recommendation key can prevent double counting, but the list can change. See [retry windows](../api/#recommend-videos) and [error handling](../troubleshooting/).
