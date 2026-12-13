@@ -46,6 +46,7 @@ export default defineConfig({
           translations: { ko: '시작하기' },
           items: [
             guide('', 'Quickstart', '빠른 시작'),
+            guide('embedded', 'Embed the engine', '추천 엔진 내장하기'),
             guide('integration', 'Build an Up next row', '다음 영상 목록 만들기'),
             guide('ranking', 'How it works', '추천 원리'),
           ],

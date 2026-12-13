@@ -1,6 +1,7 @@
 packages:
   - site
   - sdk
+  - core
 minimumReleaseAgeExclude:
   - hono@5.0.2
   - lucide-react@1.91.0

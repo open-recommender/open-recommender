@@ -1,11 +1,24 @@
-use recommender_engine::Pctm;
+use recommender_engine::{Pctm, Profile};
 use serde_json::{Value, json};
 
 #[test]
 fn official_rankings_and_seen_filters() -> Result<(), String> {
     let fixture: Value = serde_json::from_str(include_str!("../../benchmarks/pctm-fixture.json"))
         .map_err(|e| e.to_string())?;
-    for profile in ["beauty", "sports", "toys", "ml1m", "ml20m"] {
+    let histories: Vec<Vec<String>> =
+        serde_json::from_value(fixture["histories"].clone()).map_err(|e| e.to_string())?;
+    let history: Vec<_> = histories[0].iter().map(String::as_str).collect();
+    for (profile, typed_profile) in [
+        ("beauty", Profile::Beauty),
+        ("sports", Profile::Sports),
+        ("toys", Profile::Toys),
+        ("ml1m", Profile::Ml1m),
+        ("ml20m", Profile::Ml20m),
+    ] {
+        let typed = Pctm::fit_histories(typed_profile, &histories).map_err(|e| e.to_string())?;
+        let typed_items = typed
+            .recommend(&history, &[], 10)
+            .map_err(|e| e.to_string())?;
         let data = json!({"profile":profile, "histories":fixture["histories"]});
         let model = Pctm::fit(&data.to_string())?;
         let mut query = json!({"history": fixture["histories"][0], "limit":10});
@@ -22,8 +35,11 @@ fn official_rankings_and_seen_filters() -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         assert_eq!(ranked.len(), 10);
         assert_eq!(ranked.len(), scores.len());
+        assert_eq!(typed_items.len(), ranked.len());
         for (i, (id, score)) in ranked.iter().enumerate() {
             assert_eq!(id, &expected[i]);
+            assert_eq!(typed_items[i].id, id);
+            assert_eq!(typed_items[i].score.to_bits(), score.to_bits());
             assert_eq!(
                 score.to_bits(),
                 scores[i].to_bits(),

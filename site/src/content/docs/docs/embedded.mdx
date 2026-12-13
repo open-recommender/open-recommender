@@ -1,0 +1,91 @@
+---
+title: Embed the recommendation engine
+description: Fit a model from watch histories and rank items inside a Node.js or Rust app.
+---
+
+Use the v0.2 engine from the `main` branch when your app already stores watch history and can run ranking in its own process. The engine fits a model in memory. Your app supplies the histories, decides when to fit a replacement model, and looks up each result's title and other details by ID.
+
+The [self-hosted server](../#run-locally) and [TypeScript HTTP SDK](../sdk/) are available as v0.1.0. Use them when you want OpenRecommender to record watches and serve recommendations over HTTP.
+
+## Node.js
+
+### Build and install the package
+
+Use Git, Node 26.15, pnpm 12.29, and stable Rust with rustup. Build the Node.js ESM package from a checkout of `main`.
+
+```sh
+git clone --branch main https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build:engine
+pnpm build:core
+npm pack ./core --ignore-scripts
+```
+
+From your app directory, install the tarball. Replace the path with the location of the file created by `npm pack`.
+
+```sh
+npm install /path/to/open-recommender-core-0.2.0.tgz
+```
+
+### Fit and rank
+
+Save the example as `recommend.mjs` and run `node recommend.mjs`. The two training histories show viewers watching `B` and `C` after `A`. The query asks for the next video for a viewer who just watched `A`.
+
+```js
+import { Recommender } from '@open-recommender/core'
+
+const model = await Recommender.fit([
+  ['A', 'B'],
+  ['A', 'C'],
+])
+try {
+  const items = model.recommend(['A'], { limit: 2, excluded: [] })
+  console.log(items) // ['C', 'B']
+
+  const scored = model.recommendWithScores(['A'], { limit: 2, excluded: [] })
+  console.log(scored) // [item ID, score] pairs in ranked order
+} finally {
+  model.dispose()
+}
+```
+
+Reuse the fitted model across queries. Call `dispose()` when you finish with it to release its Wasm resources. `recommendWithScores()` returns `[string, number][]` with the score used to rank each item. Fitting and ranking run on the calling thread once Wasm is loaded. You can use a worker thread for larger workloads.
+
+### Recommendation latency
+
+On an Apple M4 Pro with Node 26.15, a model kept in memory ranked the top 10 from 10,000 synthetic items with a 20-item history in **0.109 ms p95**. The existing engine path that reconstructs ranking state from model rows took **3.888 ms p95** for the same queries. Measurements used 1,000 paired calls after 100 warmup pairs and excluded database and network time. [Benchmark setup and raw samples](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#embedded-recommendation-latency)
+
+## Rust
+
+Add the engine from `main` to your app's `Cargo.toml`. Commit your app's `Cargo.lock` to keep the resolved source revision reproducible.
+
+```toml
+[dependencies]
+recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.2.0" }
+```
+
+```rust
+use recommender_engine::{Pctm, Profile};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let histories = [&["A", "B"][..], &["A", "C"][..]];
+    let model = Pctm::fit_histories(Profile::Ml1m, &histories)?;
+    for item in model.recommend(&["A"], &[], 2)? {
+        println!("{} {}", item.id, item.score);
+    }
+    Ok(())
+}
+```
+
+This prints `C` and then `B`, each with its score. The results borrow their IDs from the model.
+
+## Prepare watch histories
+
+- Pass item IDs from oldest to newest within each viewer's history.
+- Pass the current viewer's watch history to each query. IDs in that history are excluded from the results. Pass additional exclusions for unavailable videos or watches outside the query history.
+- Expect up to the requested limit. The model ranks eligible items from its training catalogue, so your app can choose a fallback for an empty list.
+
+[How the engine ranks items](../ranking/)

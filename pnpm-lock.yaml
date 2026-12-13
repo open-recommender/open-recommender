@@ -211,6 +211,9 @@ importers:
       '@google/design.md':
         specifier: 0.5.0
         version: 0.5.0
+      '@open-recommender/core':
+        specifier: workspace:*
+        version: link:core
       '@open-recommender/sdk':
         specifier: workspace:*
         version: link:sdk
@@ -238,6 +241,8 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+
+  core: {}
 
   sdk: {}
 

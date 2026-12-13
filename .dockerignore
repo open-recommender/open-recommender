@@ -11,6 +11,9 @@ site/*
 !site/static/
 site/static/*
 !site/static/NOTICE.txt
+!core/
+core/*
+!core/package.json
 !sdk/
 sdk/*
 !sdk/package.json

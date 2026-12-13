@@ -14,6 +14,41 @@ const ids = await reco.recommend('viewer-42', { limit: 10 })
 
 [Try the live demo](https://open-recommender.github.io/open-recommender/) · [Quickstart](https://open-recommender.github.io/open-recommender/#run-locally) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
+## Embed the engine
+
+[Run the Node example](examples/embedded.mjs) · [Reproduce inference timings](benchmarks/README.md#embedded-recommendation-latency)
+
+The v0.2 engine is available from the `main` branch. Run it inside a Node.js or Rust app using watch histories your app already stores. The v0.1.0 server and TypeScript SDK remain available from GitHub Releases for HTTP integrations.
+
+Use Node 26.15, pnpm 12.29 and stable Rust with rustup to build the Node.js ESM package from a checkout.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build:engine
+pnpm build:core
+npm pack ./core --ignore-scripts
+```
+
+Install the resulting `open-recommender-core-0.2.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.2.0.tgz`. Run this in an ESM module.
+
+```js
+import { Recommender } from '@open-recommender/core'
+
+const model = await Recommender.fit([
+  ['A', 'B'],
+  ['A', 'C'],
+])
+try {
+  console.log(model.recommend(['A'], { limit: 2, excluded: [] })) // ['C', 'B']
+} finally {
+  model.dispose()
+}
+```
+
+See the [embedded engine guide](https://open-recommender.github.io/open-recommender/embedded/) for scored results and native Rust usage.
+
 ## Run with Docker
 
 Download and verify the image for your Docker host. Set `arch=amd64` for Intel or AMD, or use `arch=arm64` for Apple Silicon and other ARM64 hosts. The commands use curl and shasum.
@@ -102,6 +137,7 @@ Back up existing databases before upgrading. Opening a v1 file migrates it to v2
 - `pnpm --filter @open-recommender/site dev` serves the demo and docs at `/demo/` and `/docs/`. Korean pages start at `/ko/demo/` and `/ko/docs/`. The default build uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
 - `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, their search index, the OpenAPI file and static assets are published after checks on main.
 - `pnpm build:sdk` builds the server-side TypeScript SDK in `sdk/dist`.
+- `bash scripts/pack-embedded.sh` builds the Node and Rust packages from a clean checkout, tests the Node tarball offline and writes both packages and checksums to `dist/embedded/<commit>/`. It publishes nothing.
 
 ## Backup and restore
 

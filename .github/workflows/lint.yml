@@ -60,6 +60,7 @@ jobs:
       - run: pnpm build:docs
       - run: pnpm check
       - run: pnpm test
+      - run: bash scripts/pack-embedded.sh
       - name: Build from an owner-only checkout
         run: |
           chmod 600 package.json server.ts api/*.ts runtime/engine.ts sdk/index.ts scripts/*.ts
