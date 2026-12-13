@@ -41,50 +41,20 @@ const videos = ko ? ['달 착륙', '김치볶음밥', '화성 탐사'] : ['Moon 
   </div>
   <figcaption aria-live="polite" aria-atomic="true">
     {stages.map(([, result, reason], i) => (
-      <div id={`reason-${i}`}><strong>{result}</strong>{reason}</div>
+      <div data-step={i} id={`reason-${i}`}><strong>{result}</strong>{reason}</div>
     ))}
   </figcaption>
 </figure>
 
 <style>
-  .choices, .scene, .history > div, .video, label {
+  .scene, .history > div, .video {
     display: flex;
     align-items: center;
     gap: .5rem;
   }
-  label {
-    position: relative;
-    flex: 1;
-    justify-content: center;
-    min-height: 2.75rem;
-    border: 1px solid var(--border);
-    border-radius: .5rem;
-    cursor: pointer;
-    font-weight: 600;
-  }
-  input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  label span {
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-  }
-  label:hover, label:has(:checked) {
-    border-color: var(--sl-color-text-accent);
-  }
-  label:has(:checked), .video:last-child {
+  .video:last-child {
     background: var(--sl-color-accent-low);
     color: var(--sl-color-text-accent);
-  }
-  label:has(:focus-visible) {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
   }
   .scene {
     gap: 8%;
@@ -104,7 +74,7 @@ const videos = ko ? ['달 착륙', '김치볶음밥', '화성 탐사'] : ['Moon 
     color: var(--muted-foreground);
     border-bottom: 1px solid var(--border);
   }
-  b, figcaption strong {
+  b {
     color: var(--foreground);
   }
   .board {
@@ -132,10 +102,6 @@ const videos = ko ? ['달 착륙', '김치볶음밥', '화성 탐사'] : ['Moon 
     width: 2rem;
     text-align: center;
   }
-  figcaption strong {
-    display: block;
-    margin-bottom: .25rem;
-  }
   @supports selector(:has(*)) {
     .video:nth-of-type(1) { --row: -100%; }
     .video:nth-of-type(2) { --row: 0%; }
@@ -154,25 +120,12 @@ const videos = ko ? ['달 착륙', '김치볶음밥', '화성 탐사'] : ['Moon 
       font-size: 0;
       &::before { content: "—"; font-size: .875rem; }
     }
-    figure:not(:has([value="0"]:checked)) #reason-0,
-    figure:not(:has([value="1"]:checked)) #reason-1,
-    figure:not(:has([value="2"]:checked)) #reason-2 {
-      display: none;
-    }
-  }
-  @supports not selector(:has(*)) {
-    .scene, .choices { display: none; }
   }
   @container (width < 28rem) {
-    .choices, label { gap: .25rem; }
     .scene { display: block; }
     .history { height: 4.5rem; margin: 0 0 1rem; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .video { transition: transform .48s cubic-bezier(.22,.68,.25,1); }
-  }
-  @media print {
-    .scene, .choices { display: none; }
-    figcaption div { display: block !important; }
   }
 </style>
