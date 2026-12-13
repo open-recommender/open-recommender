@@ -64,6 +64,10 @@ for (const page of pages) {
   const html = readFileSync(join(root, page), 'utf8')
   const lang = page.startsWith('ko/') ? 'ko' : 'en'
   assert.ok(html.includes('<html lang="' + lang + '"'), page)
+  // Each integration guide must include its own optional server setup.
+  if (/^(?:ko\/)?(?:api|sdk|operations)\/index\.html$/u.test(page)) {
+    assert.ok(html.includes('data-local-server'), page + ' needs a local server example')
+  }
   const current = new URL(page.replace(/index\.html$/u, ''), site)
   for (const [, link] of html.matchAll(/\s(?:href|src)="([^"]+)"/gu)) {
     assert.ok(link)

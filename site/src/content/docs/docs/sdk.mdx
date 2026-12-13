@@ -3,13 +3,23 @@ title: TypeScript SDK
 description: Install the server-side client in a separate Node.js app, track a watch and retry a request safely.
 ---
 
+import LocalServer from './_LocalServer.astro'
 import { TabItem, Tabs } from '@astrojs/starlight/components'
 
-Use the SDK in a backend that can keep `API_KEY` private. It returns video IDs. Use the [HTTP API](../api/) for ranking details and admin operations.
+Use the OpenRecommender TypeScript client in your backend to record a watch with `track()` and get two video IDs with `recommend()`. Keep `API_KEY` on the server.
 
 ## Build the package
 
-The SDK is a development preview. Build a local package from the repository with Node.js 26.15 and pnpm 12.29. Keep the [quickstart server](../) running in the same shell.
+This preview SDK builds from source. Use Git, Node.js 26.15 and pnpm 12.29 in one Bash or Zsh terminal. Clone the repository or start at the root of an existing checkout.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+```
+
+<LocalServer inRepo />
+
+For an existing test server, export its original `API_KEY` in this shell and set `baseUrl` below to its address. The local setup above sets the key and uses the example address.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -42,7 +52,7 @@ pnpm add ./sdk.tgz
 
 ## Record a watch
 
-Save this as `watch.mts` in the app directory. It records a watch for a second viewer and prints the recommended IDs.
+Save this as `watch.mts` in the app directory. It records viewer `u8` watching `film-A` and prints the next two IDs.
 
 ```ts title="watch.mts"
 import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
@@ -71,7 +81,7 @@ try {
 node watch.mts
 ```
 
-On the quickstart database, expect `['film-C', 'film-B']` after training or `['film-B', 'film-C']` before training. Resolve the IDs in your catalog and check access rights before displaying the videos.
+On the fresh server, expect `['film-B', 'film-C']`. The starter list contains A, B and C. Watching A excludes it immediately. Existing history and training can change the order, and `[]` means no videos qualify. Look up IDs and check access rights in your own catalog.
 
 ## Options and retries
 
@@ -84,9 +94,6 @@ Use an HTTPS `baseUrl` for remote servers. HTTP is allowed on loopback. The cons
 
 Both methods accept calls without options. The SDK retries a transient network failure or HTTP 502, 503 or 504 once. If a job queue can retry your work later, persist the original inputs before the first attempt.
 
-```ts
-await client.track(userId, itemId, { eventId, watchedAt })
-const items = await client.recommend(userId, { limit: 10, idempotencyKey })
-```
+To retry a watch, send the original `userId`, `itemId`, `eventId` and `watchedAt`. The server counts an identical event once for 28 days after receipt. Changing the payload for the same ID returns HTTP 409. Give a new playback its own event ID.
 
-Use a new event ID for a replay. Reusing a recommendation key can prevent double counting, but the list can change. See [retry windows](../api/#recommend-videos) and [error handling](../troubleshooting/).
+For recommendations, reuse `userId`, `limit` and `idempotencyKey` to count the request once in 24 hours. New watches can still change the list. The [HTTP API](../api/#recommend-videos) also returns the ranking strategy and model version.

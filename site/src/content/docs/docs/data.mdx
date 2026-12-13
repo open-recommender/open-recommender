@@ -1,15 +1,33 @@
 ---
 title: Evaluate and load watch history
-description: Compare the model with popularity in a temporary database before importing recent watches.
+description: Compare next-video predictions offline, then load recent watches into a running server.
 ---
 
 import Cutoff from './_Cutoff.astro'
 
-Start with an offline comparison. It uses an in-memory SQLite database and leaves your running server untouched. Import only when you are ready to write to a project.
+Does personalization predict the next video better than popularity? The offline comparison scores two lists of up to ten unseen videos for each viewer. It uses an in-memory SQLite database. You need a running server and keys only to save real watches in the last section.
+
+- `popular` ranks videos by total watches in the seven days before the cutoff.
+- `pctm` learns which videos tend to follow one another over 28 days. It uses each viewer’s recent watches to rank candidates, then fills gaps with popular videos.
+
+## Build the engine
+
+Use Git, Node.js 26.15.0, pnpm 12.29.0 and rustup in one Bash or Zsh terminal. The first build downloads dependencies. If you already have the repository, start in its root and skip the first two commands.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+rustup toolchain install 1.100.1 --profile minimal
+export RUSTUP_TOOLCHAIN=1.100.1
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build:engine
+```
 
 ## Prepare a watch file
 
-Use one [watch event](../api/#record-a-watch) per line, with no blank lines or surrounding array. Use pseudonymous IDs and keep the file outside version control. This small example is for checking the comparison command.
+Write one [watch event](../api/#record-a-watch) per line in JSONL, with no blank lines or enclosing array. Give each watch a unique `eventId`, use a pseudonymous `userId` and identify the video by `itemId`. Use RFC 3339 timestamps with a time zone for `watchedAt`. Keep real files out of version control.
 
 ```sh
 HISTORY_DIR=$(mktemp -d)
@@ -23,7 +41,7 @@ JSON
 
 ## Compare against popularity
 
-Use Node.js 26.15 and pnpm 12.29. Follow the [development setup](https://github.com/open-recommender/open-recommender#develop-locally) through `pnpm build:engine`. Run this command from the repository root.
+Run from the repository root. The second argument sets the cutoff between training and evaluation. These fixed dates work regardless of today’s date.
 
 ```sh
 pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
@@ -34,11 +52,11 @@ pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
   first three watches train the model.
 </Cutoff>
 
-Both strategies should find `film-C` for `u7` in this example. Look for `evaluation.eligible: 1` and `hits: 1` in both `popular` and `pctm`.
+In the JSON report, expect `evaluation.eligible` to be `1`, `modelAvailable` to be `true` and both strategies to have `hits: 1`. Both find `film-C` because `u7` already watched the only other video, `film-A`. Only `pctm` has `personalized: 1` because it learned the sequence from `u9`.
 
 ### Read the report
 
-Training uses the preceding 28 days. The comparison skips a viewer if they have no history or their first target is new to the catalog or a repeat. It never substitutes a later watch.
+The first watch at or after the cutoff is the target. A viewer is ineligible if they have no history in the preceding 28 days, the target is absent from the training catalog or they already watched it. A later watch never replaces an ineligible target.
 
 | Field                 | Interpretation                                                                                   |
 | --------------------- | ------------------------------------------------------------------------------------------------ |
@@ -48,16 +66,31 @@ Training uses the preceding 28 days. The comparison skips a viewer if they have 
 | `coverageAt10`        | Fraction of the training catalog shown at least once.                                            |
 | `personalized`        | Number of lists whose first result came from the model.                                          |
 
-Check `modelAvailable` before comparing. The `pctm` run includes popularity fallback. A small sample or a high fallback rate can hide differences. Repeat on your own history at several cutoffs and keep popularity if the gains are inconsistent. The [benchmark report](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) includes a case where popularity performed better.
+If `modelAvailable` is `false`, `pctm` can only use popularity. Even with a model, a low `personalized` count can mask differences. Repeat the comparison with your own file at several cutoffs. Keep popularity if the gains are inconsistent. The [benchmark report](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) includes a case where popularity performed better.
 
 ## Import recent watches
 
-Use your own recent file. The fixed dates above can fall outside the live server’s 28-day window. For a fresh database, stop the example and start the server with `-v recommender-live:/data`. The importer uses `http://127.0.0.1:8787` unless you set `BASE_URL`.
+This step writes to a running OpenRecommender server. Set `BASE_URL` to its address without a trailing slash. The default is `http://127.0.0.1:8787`. Use HTTPS remotely. Export the project’s `API_KEY` in your shell. Training and status checks also require a separate `ADMIN_KEY` for that project.
 
-With the project’s `API_KEY` set, run `pnpm run import history.jsonl` from the repository root. To train after a successful import, set the matching `ADMIN_KEY` and run `TRAIN=1 pnpm run import history.jsonl` instead.
+Use your own JSONL file of watches less than 28 days old, with up to 100,000 distinct event IDs. The fixed example above is for offline use. Replace the path below with your file.
 
-Each file can contain up to 100,000 distinct event IDs. The CLI checks the entire file before contacting the server and sends a snapshot of the validated rows. All watches must fall within the 28-day window. Repeated IDs with the same watch count as duplicates. Conflicting IDs stop the import.
+```sh
+pnpm run import "$HOME/private/history.jsonl"
+```
 
-Each successful write counts toward your limits and remains saved if a later request fails. To resume, append the reported one-based line and SHA-256 to the original command, for example `pnpm run import history.jsonl 42 <sha256>`. Replace `<sha256>` with the printed digest. Keep the original file byte-for-byte unchanged. Passing only the line number still works but skips the checksum comparison.
+The CLI validates the entire file before contacting the server. It reports `new events` and `duplicates`. Repeated event IDs count as duplicates when the viewer, video and timestamp match. Conflicting records stop the upload. To train immediately after a successful upload, prefix the command with `TRAIN=1`. Look for `Training completed.` in the output.
 
-After importing, [check usage and model status](../operations/#check-the-running-project). If training fails after the import, check the event count before you retry training.
+### Resume an interrupted upload
+
+Saved events still count toward usage. Append the printed line number (starting at 1) and SHA-256 digest to the original command, as in `pnpm run import "$HOME/private/history.jsonl" 42 <sha256>`. Replace `42` and `<sha256>` with the reported values. Keep the file byte-for-byte unchanged. Using only the line number skips the checksum check.
+
+### Verify the result
+
+Use curl with the admin key to check the same server.
+
+```sh
+curl -fsS -w '\n' "${BASE_URL:-http://127.0.0.1:8787}/admin/status" \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+`usage.events` counts new watches received this month in UTC. A non-null `modelVersion` means a model is available. If training alone failed, check the event count and retry [`POST /admin/train`](../api/#admin-operations) with the same admin key and no body. You can leave the uploaded watches in place.

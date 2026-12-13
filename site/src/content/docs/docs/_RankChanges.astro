@@ -1,93 +1,178 @@
 ---
 const ko = Astro.currentLocale === 'ko'
-const stages = [
-  { label: ko ? '처음' : 'Start', items: ['A', 'B'] },
-  { label: ko ? 'A 시청 후' : 'Watch A', items: ['B', 'C'] },
-  { label: ko ? '학습 후' : 'Train', items: ['C', 'B'] },
+const stages = ko ? [
+  ['처음', '1위 A · 2위 B', '아직 시청 기록이 없습니다. 운영자가 정해 둔 A, B, C 중 앞의 두 편을 보여 줍니다.'],
+  ['A 시청', '1위 B · 2위 C', '방금 본 A가 빠집니다. B가 한 칸 올라가고 빈자리에 C가 들어옵니다. 아직 학습은 하지 않았습니다.'],
+  ['학습', '1위 C · 2위 B', '다른 사람이 A 다음에 C를 본 기록으로 학습했습니다. 나도 A를 봤으니 C를 먼저 추천하고, 남은 자리는 기본 목록에서 B로 채웁니다.'],
+] : [
+  ['Start', '1. A · 2. B', 'Nobody has watched anything yet. The starter list is A, B, C. You see the first two videos.'],
+  ['Watch A', '1. B · 2. C', 'A drops out as soon as you watch it. B moves up and C fills the open spot. No training has happened yet.'],
+  ['Train', '1. C · 2. B', 'The model learned from another viewer who watched A followed by C. You watched A too, so C moves to the top. B fills the remaining spot from the starter list.'],
 ]
+const videos = ko ? ['달 착륙', '김치볶음밥', '화성 탐사'] : ['Moon landing', 'Fried rice', 'Mars mission']
 ---
 
 <figure class="guide-figure not-content">
-  <div class="ranks">
-    {stages.map(({ label, items }, index) => (
-      <div class="stage">
-        <strong>{label}</strong>
-        <ol aria-label={label} role="list">
-          {items.map((item, i) => (
-            <li class:list={[{ highlight: item === 'C' }]}>
-              <span>{i + 1}</span>{item}
-            </li>
-          ))}
-        </ol>
-        {index < 2 && (
-          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <path d={index === 0 ? 'M0 75 C45 75 55 25 100 25' : 'M0 25 C45 25 55 75 100 75'} />
-            {index === 1 && <path class="rise" d="M0 75 C45 75 55 25 100 25" />}
-          </svg>
-        )}
-      </div>
+  <div class="choices" role="radiogroup" aria-label={ko ? '추천 과정' : 'Recommendation steps'}>
+    {stages.map(([label], i) => (
+      <label>
+        <input type="radio" name="rank-step" value={i} checked={i === 0} aria-describedby={`reason-${i}`} />
+        <span>{i+1}</span>{label}
+      </label>
     ))}
   </div>
-  <figcaption><slot /></figcaption>
+  <div class="scene" aria-hidden="true">
+    <div>
+      <strong>{ko ? '시청 기록' : 'Watch history'}</strong>
+      <div class="history">
+        <div>{ko ? '나' : 'You'}<b class="mine">A</b></div>
+        <div>{ko ? '다른 사람' : 'Other viewer'}<b class="other">A → C</b></div>
+      </div>
+    </div>
+    <div>
+      <strong>{ko ? '내 추천 목록' : 'Your recommendations'}</strong>
+      <div class="board">
+        <span>1</span><span>2</span>
+        {videos.map((title, i) => (
+          <div class="video"><b>{'ABC'[i]}</b>{title}</div>
+        ))}
+      </div>
+    </div>
+  </div>
+  <figcaption aria-live="polite" aria-atomic="true">
+    {stages.map(([, result, reason], i) => (
+      <div id={`reason-${i}`}><strong>{result}</strong>{reason}</div>
+    ))}
+  </figcaption>
 </figure>
 
 <style>
-  .ranks {
-    --gap: 8cqi;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--gap);
-    text-align: center;
-  }
-  .stage {
-    position: relative;
-  }
-  ol {
-    display: grid;
-    grid-template-rows: repeat(2, 3.5rem);
-    align-items: center;
-    padding: 0;
-    margin: 0.5rem 0 0;
-    list-style: none;
-  }
-  li {
+  .choices, .scene, .history > div, .video, label {
     display: flex;
     align-items: center;
+    gap: .5rem;
+  }
+  label {
+    position: relative;
+    flex: 1;
     justify-content: center;
-    font-weight: 650;
-    height: 2.5rem;
-    background: var(--background);
+    min-height: 2.75rem;
     border: 1px solid var(--border);
     border-radius: .5rem;
-    position: relative;
+    cursor: pointer;
+    font-weight: 600;
   }
-  li span {
+  input {
     position: absolute;
-    left: 10%;
-    font-size: .75rem;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  label span {
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
-  .highlight {
-    color: var(--sl-color-text-accent);
+  label:hover, label:has(:checked) {
+    border-color: var(--sl-color-text-accent);
+  }
+  label:has(:checked), .video:last-child {
     background: var(--sl-color-accent-low);
-    border-color: currentColor;
+    color: var(--sl-color-text-accent);
   }
-  svg {
+  label:has(:focus-visible) {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+  .scene {
+    gap: 8%;
+    margin-top: 1.25rem;
+  }
+  .scene > div {
+    flex: 1;
+  }
+  .history, .board {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    height: 7.5rem;
+    margin-top: .5rem;
+  }
+  .history > div {
+    justify-content: space-between;
+    color: var(--muted-foreground);
+    border-bottom: 1px solid var(--border);
+  }
+  b, figcaption strong {
+    color: var(--foreground);
+  }
+  .board {
+    position: relative;
+    align-items: center;
+    overflow: hidden;
+  }
+  .board span {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  .video {
     position: absolute;
-    bottom: 0;
-    left: 100%;
-    width: var(--gap);
-    height: 7rem;
-    fill: none;
-    stroke: var(--muted-foreground);
+    inset: 0 0 auto 1.5rem;
+    padding: .25rem;
+    height: 50%;
+    transform: translateY(var(--row));
+    border-radius: .75rem;
+    background: var(--background);
+    border: .25rem solid var(--sl-color-bg-nav);
   }
-  path {
-    vector-effect: non-scaling-stroke;
-    stroke-width: 1.5;
+  .video b {
+    color: inherit;
+    font-size: 1rem;
+    width: 2rem;
+    text-align: center;
   }
-  .rise {
-    stroke: var(--sl-color-text-accent);
-    stroke-width: 2.5;
+  figcaption strong {
+    display: block;
+    margin-bottom: .25rem;
+  }
+  @supports selector(:has(*)) {
+    .video:nth-of-type(1) { --row: -100%; }
+    .video:nth-of-type(2) { --row: 0%; }
+    .video:nth-of-type(3) { --row: 100%; }
+    figure:has([value="0"]:checked) {
+      .video:nth-of-type(1) { --row: 0%; }
+      .video:nth-of-type(2) { --row: 100%; }
+      .video:nth-of-type(3) { --row: 200%; }
+    }
+    figure:has([value="2"]:checked) {
+      .video:nth-of-type(2) { --row: 100%; }
+      .video:nth-of-type(3) { --row: 0%; }
+    }
+    figure:has([value="0"]:checked) .mine,
+    figure:not(:has([value="2"]:checked)) .other {
+      font-size: 0;
+      &::before { content: "—"; font-size: .875rem; }
+    }
+    figure:not(:has([value="0"]:checked)) #reason-0,
+    figure:not(:has([value="1"]:checked)) #reason-1,
+    figure:not(:has([value="2"]:checked)) #reason-2 {
+      display: none;
+    }
+  }
+  @supports not selector(:has(*)) {
+    .scene, .choices { display: none; }
+  }
+  @container (width < 28rem) {
+    .choices, label { gap: .25rem; }
+    .scene { display: block; }
+    .history { height: 4.5rem; margin: 0 0 1rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .video { transition: transform .48s cubic-bezier(.22,.68,.25,1); }
+  }
+  @media print {
+    .scene, .choices { display: none; }
+    figcaption div { display: block !important; }
   }
 </style>

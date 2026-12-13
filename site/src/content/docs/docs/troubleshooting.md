@@ -1,44 +1,120 @@
 ---
 title: Troubleshooting
-description: Resolve empty recommendations, missing models, rejected watches and Docker startup problems.
+description: Diagnose a self-hosted OpenRecommender server and verify fixes for empty results, missing models, rejected requests and Docker startup failures.
 ---
 
-Start with [`GET /admin/status`](../operations/#check-the-running-project). For a failed request, keep the HTTP status, `code` and `requestId`. Remove keys and viewer data from logs and bug reports.
+Start by checking whether your OpenRecommender server can read its project. Use curl in Bash or Zsh. The example assumes a local server on port 8787. For a remote server, use its HTTPS URL.
+
+Use the shell that started the server or export the same keys from your secret manager. `API_KEY` is for `/v1` and `ADMIN_KEY` is for `/admin`. If you started without an admin key, restart with a distinct `ADMIN_KEY` and the original database.
+
+```sh
+curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8787/admin/status \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+HTTP 200 confirms admin access. Check `personalized`, `modelVersion` and `usage`. If the connection fails, check the host and port or [inspect the container](#docker-will-not-start). For an HTTP error, keep the status, `code` and `requestId`. Remove keys and viewer data from reports.
 
 ## Empty results
 
-HTTP 200 with `strategy: "empty"` means no candidate qualified. A short list is also valid.
+HTTP 200 with `"items":[]` and `"strategy":"empty"` means no candidate qualified. The server can also return fewer videos than requested.
 
-1. On a new project, [set a starter list](../#seed-a-starter-list). Seeding replaces the entire list.
-2. Request recommendations for a fresh test viewer on a test database. If they receive items, check the original viewer’s last 28 days of watches.
-3. Check whether every candidate was watched or blocked. Add an unseen, active item to the starter list or wait for popularity to refresh.
+1. Repeat `POST /v1/recommendations` with a new test `userId`. If only the original viewer gets an empty list, check their last 28 days of watches. Watched and blocked videos are excluded.
+2. If both lists are empty, add unseen, unblocked videos to the starter list or wait for the hourly popularity refresh. Send the full list you want to keep.
+
+:::caution[Use a separate test database]
+`PUT /admin/seed` replaces the entire starter list. The next two examples write test data and enable training. Keep them off your live project.
+:::
+
+If you have the `open-recommender:local` Docker image, start a disposable server with no production volume. Otherwise use a fresh test server and adjust `TEST_URL` and the keys to match.
+
+```sh
+docker run --rm -d --name recommender-test -p 127.0.0.1:8791:8787 \
+  -e API_KEY -e ADMIN_KEY open-recommender:local
+
+TEST_URL=http://127.0.0.1:8791
+curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
+  -H "Authorization: Bearer $ADMIN_KEY" "$TEST_URL/admin/status"
+```
+
+Check that the new test server reports `usage.items` as zero. In the same shell, set a starter list and request two videos.
+
+```sh
+curl -sS -w '\nHTTP %{http_code}\n' -X PUT "$TEST_URL/admin/seed" \
+  -H "Authorization: Bearer $ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"items":["film-B","film-C"]}'
+
+curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"viewer","limit":2}'
+```
+
+Both requests should return HTTP 200. Look for `"items":["film-B","film-C"]` and `"strategy":"seed"` in the second response.
 
 ## No personalized results
 
-| What you see                                  | What to check                                                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `personalized: false`                         | Training is off. [Evaluate](../data/) before enabling it with `POST /admin/train`.                                              |
-| `personalized: true` and `modelVersion: null` | Training needs two unblocked watches from one viewer in the last 28 days. A model can also expire or be cleared by a deletion.  |
-| A model version and `strategy: "popular"`     | The model has no eligible match for this viewer. [Try the known watch sequence](../#verify-personalization) on a fresh project. |
+Compare `GET /admin/status` with the recommendation response. `strategy` describes how the first video was selected.
+
+| What you see                                           | What to do                                                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personalized: false`                                  | Training is off. `POST /admin/train` enables it for the project. [Evaluate the results](../data/) before enabling it in production.         |
+| `personalized: true` and `modelVersion: null`          | Check for two unblocked watches by one viewer in the last 28 days, then train again. A model can expire or be cleared by a viewer deletion. |
+| A model version with `strategy: "popular"` or `"seed"` | No eligible related video matched this viewer’s latest 20 watches. Check for a learned sequence ending in an unseen, unblocked video.       |
+
+On the fresh test server from [Empty results](#empty-results), record `film-A` for `viewer`. Have `peer` watch `film-A` then `film-C`. The event IDs order the watches with equal timestamps. Train once and repeat the recommendation.
+
+```sh
+WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+record_watch() {
+  curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/events" \
+    -H "Authorization: Bearer $API_KEY" \
+    -H "Content-Type: application/json" --data @- <<JSON
+{"eventId":"$1","userId":"$2","itemId":"$3","watchedAt":"$WATCHED_AT"}
+JSON
+}
+record_watch play-1 viewer film-A
+record_watch play-2 peer film-A
+record_watch play-3 peer film-C
+
+curl -sS -w '\nHTTP %{http_code}\n' -X POST "$TEST_URL/admin/train" \
+  -H "Authorization: Bearer $ADMIN_KEY"
+
+curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"viewer","limit":2}'
+```
+
+Each new watch returns HTTP 201. Training should return `"modelVersion":"v1"`. HTTP 200 with `modelVersion: null` means training finished without a usable model. Check the watch responses before retrying.
+
+For `viewer`, expect `"items":["film-C","film-B"]` and `"strategy":"personalized"`. The model learned that `film-C` followed `film-A`. If you started the disposable container, remove it when finished with `docker stop recommender-test`.
 
 ## Rejected requests
 
-- **401**. Check the `Authorization: Bearer` header. If you opened a new terminal, reload the original key before retrying.
-- **403**. Use `API_KEY` for `/v1` and `ADMIN_KEY` for `/admin`. For `user_deleted` or `item_blocked`, stop sending requests for that ID.
-- **400**. For `invalid_timestamp`, include the time zone and check the server clock. Watches must be less than 28 days old and no more than five minutes ahead. For `invalid_request`, check the JSON fields and content type.
+- **400** — For `invalid_timestamp`, include a time zone in `watchedAt` and check the server clock. Watches must be less than 28 days old and no more than five minutes ahead. For `invalid_request`, send `Content-Type: application/json`, remove unknown fields and check that `limit` is an integer from 1 to 50.
+- **401** — Check the `Authorization: Bearer` header and reload the original key in this shell.
+- **403** — For `forbidden`, use `API_KEY` for `/v1` and `ADMIN_KEY` for `/admin`. For `user_deleted` or `item_blocked`, stop sending requests for that ID.
+- **413** — Keep request bodies within 8 KiB for `/v1` and 1 MiB for `/admin`.
+- **503** — Retry a temporary `/v1` failure with unchanged inputs after a short delay. Check `trainedAt` and `modelVersion` before repeating training.
 
-See the [full error table](../api/#errors) for payload limits and temporary failures.
+A new watch returns HTTP 201 with `duplicate: false`. Recommendations and admin requests return HTTP 200. See the [error table](../api/#errors) for other codes.
 
 ## Conflicting retries
 
-HTTP 409 with `idempotency_conflict` means an ID was reused with different inputs. For a watch, resend the original viewer, video and timestamp with the same `eventId`. For a recommendation, keep the viewer, limit and `Idempotency-Key` unchanged. Use fresh IDs for genuinely new operations.
+HTTP 409 with `idempotency_conflict` means you reused an ID with different inputs. Reserve new IDs for new operations.
+
+- **Watch** — Resend the original `eventId`, `userId`, `itemId` and `watchedAt`. In the test above, rerun `record_watch play-1 viewer film-A` without resetting `WATCHED_AT`. An identical retry within 28 days of receipt returns HTTP 200 with `duplicate: true`.
+- **Recommendation** — Keep `Idempotency-Key`, `userId` and `limit` unchanged. Within 24 hours, an identical retry returns HTTP 200 without counting another request. New watches or blocks can change the results.
 
 ## Docker will not start
 
-Run `docker ps -a` to check for an existing container or a port conflict. If another service uses port 8787, change the host port to `127.0.0.1:8790:8787` and update the URL in your requests.
+Run `docker ps -a` to check for an existing container or port conflict. If port 8787 is busy, change the mapping to `-p 127.0.0.1:8790:8787` and use port 8790 in your requests.
 
-If the example exits immediately, start it again without `-d` to read the startup error. Check that the two keys are distinct and the volume is writable.
+If the container exits immediately, rerun your start command without `-d` to see the error. Check that `API_KEY` is set, the two keys are distinct and the data volume is writable. Repeat the status check and expect HTTP 200.
 
 ## Missing history after restart
 
-Check the volume name and `DB_PATH` against the original settings. Stop writes to an unexpected empty database. Reconnect the original volume or [restore a verified backup](../operations/#back-up-and-rehearse-a-restore) to a new file.
+`usage.events` and `usage.recommendations` reset each UTC month. A zero count alone does not prove data loss. Compare `usage.items` and a known viewer’s recommendations with the previous project.
+
+If you opened an unexpected empty database, stop writes. Reconnect the original volume and check `DB_PATH`. Docker defaults to `/data/recommender.sqlite`. If the volume is gone, [restore a verified backup](../operations/#back-up-and-rehearse-a-restore) to a new file. Recheck status and recommendations before resuming traffic.

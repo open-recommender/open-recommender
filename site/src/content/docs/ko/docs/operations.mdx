@@ -3,9 +3,14 @@ title: 서버 운영
 description: 셀프 호스팅 서버 한 대를 운영하며 키를 보호하고 SQLite 백업을 복원해 보는 방법을 안내합니다.
 ---
 
+import LocalServer from '../../docs/_LocalServer.astro'
 import Flow from '../../docs/_Flow.astro'
 
-셀프 호스팅 서버는 SQLite 데이터베이스 하나에 프로젝트 하나를 저장합니다. 서버 한 대와 데이터를 영구 보관할 로컬 볼륨 하나로 시작하세요. [빠른 시작](../) 예제에서는 Docker 포트를 로컬 호스트에서만 열어 둡니다.
+OpenRecommender는 한 서버의 SQLite 파일에 한 프로젝트의 시청 기록과 추천 모델을 저장합니다. 여기서는 실행 중인 서버의 상태를 확인하고, 원본을 그대로 둔 채 별도의 파일에 백업을 복원합니다.
+
+실습에는 Docker, curl, 빈 포트 8787과 8788이 필요합니다. 새로 시작하면 `recommender`라는 새 볼륨을 사용하세요. 이미 운영 중이면 아래 예제의 이름과 경로를 실제 설정에 맞게 바꾸세요.
+
+<LocalServer persistent />
 
 ## 서버 설정
 
@@ -23,18 +28,18 @@ import Flow from '../../docs/_Flow.astro'
 
 ## 운영 중인 프로젝트 확인
 
-빠른 시작에서 사용한 셸과 키를 그대로 사용하세요.
+서버를 시작할 때 사용한 `API_KEY`와 `ADMIN_KEY`를 현재 셸의 환경 변수로 설정하세요. 위에서 직접 서버를 만들었다면 이미 설정되어 있습니다. 상태 조회에는 `ADMIN_KEY`가 필요합니다.
 
 ```sh
 curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
   -H "Authorization: Bearer $ADMIN_KEY"
 ```
 
-[API 문서](../api/#관리-작업)를 참고해 모델 버전, 학습 시각, 사용량을 확인하세요. 재시작 후 프로젝트가 비어 있다면 기존 볼륨이 연결되어 있는지 확인하세요.
+새 서버에서 `modelVersion`과 `trainedAt`은 `null`이고 `usage`의 수치는 모두 0입니다. 기존 서버에서는 모델 버전, 학습 시각과 사용량을 기록해 복원한 사본과 대조하세요. 예상과 다르게 비어 있다면 쓰기를 멈추고 볼륨 이름과 `DB_PATH`를 확인하세요.
 
 ## 백업과 복원 연습
 
-아래 명령은 빠른 시작에서 만든 컨테이너와 볼륨을 사용합니다. 백업과 복원 대상 파일은 모두 새로 만들어야 합니다. 다시 실행할 때는 새 파일 이름을 지정하세요.
+예제는 `open-recommender:local` 이미지로 실행한 `open-recommender` 컨테이너가 `recommender` 볼륨을 `/data`에 연결한 상태입니다. 백업 파일과 복원 파일이 이미 있다면 새 파일 이름을 지정하세요.
 
 <Flow
   steps={[
@@ -70,7 +75,7 @@ docker run --rm -d --name recommender-check \
 컨테이너가 시작되면 복원한 프로젝트 상태를 스냅샷을 만들 때 기록해 둔 상태와 비교하세요.
 
 ```sh
-curl -fsS -w '\n' http://127.0.0.1:8788/admin/status \
+curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:8788/admin/status \
   -H "Authorization: Bearer $ADMIN_KEY"
 docker stop recommender-check
 ```

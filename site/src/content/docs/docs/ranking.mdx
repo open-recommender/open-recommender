@@ -7,12 +7,13 @@ import { TabItem, Tabs } from '@astrojs/starlight/components'
 import RankChanges from './_RankChanges.astro'
 import Flow from './_Flow.astro'
 
-The [quickstart](../) asks for two videos for the same viewer, `u7`. Read each column from first to second. A, B and C stand for `film-A`, `film-B` and `film-C`.
+**If I watch a video about the Moon, why might a video about Mars appear next?** OpenRecommender looks at what people watched next. It can do this with video IDs alone.
 
-<RankChanges>
-  Watching A removes it immediately. After another viewer watches A then C, training moves C from
-  second to first.
-</RankChanges>
+Imagine a new service with three videos in its starter list. A is a Moon landing, B is a fried rice recipe and C is a Mars mission. Your screen has room for two. Select **Watch A**, then **Train**, and follow the two slots.
+
+<RankChanges />
+
+The titles help us tell the videos apart. The server records the order of the video IDs A, B and C. If the other viewer had watched A then B, the model would put the recipe first instead. One example explains the change in order. It takes more data to know whether people like the result.
 
 ## What changes on each request
 
@@ -47,7 +48,7 @@ The [quickstart](../) asks for two videos for the same viewer, `u7`. Read each c
 </TabItem>
 </Tabs>
 
-The server reads up to 20 of the viewer’s latest watches. It excludes **all** videos they watched in the last 28 days, including those outside the latest 20. It also excludes blocked items and duplicates.
+Recording a watch changes your own list immediately. Training combines many people’s watch sequences into a model, a saved list of connections between videos. The server uses up to 20 of your latest watches to look up these connections. It excludes **all** videos they watched in the last 28 days, including those outside the latest 20. It also excludes blocked items and duplicates.
 
 Results come from three sources, in order. The response field `strategy` identifies the source of the first item.
 
@@ -59,13 +60,20 @@ If all candidates are excluded, you get `items: []` and `strategy: "empty"`. [Ch
 
 ## What training learns
 
-The server groups the last 28 days of unblocked watches by viewer and puts them in time order. For each video, it looks at the next 20 plays. A video one position later contributes twice as much as a video two positions later. Direction matters. A → C does not imply C → A.
+Suppose someone watches **A → C → B**. Starting at A, how much evidence does each next video get?
 
-The model keeps up to 100 related videos per source. At request time, the Rust engine runs as WebAssembly and combines these relationships with the viewer’s recent history. SQLite holds the events and model on the same server.
+| Video | Position after A | Points from this sequence |
+| ----- | ---------------- | ------------------------- |
+| C     | Next             | 1                         |
+| B     | Two places later | ½                         |
+
+The server adds these points across viewers. A second viewer who watches A → C brings C to **2 points**. These points measure how often and how closely two videos follow each other. The model compresses large scores so one frequent pattern has less influence. Watching A → C gives no points to C → A.
+
+The server looks ahead up to 20 plays within each viewer’s last 28 days of unblocked watches. It keeps up to 100 related videos for each starting video. When you request a list, the Rust engine running as WebAssembly combines the scores for the videos you watched, giving more weight to recent plays. SQLite stores the history and model on the same server.
 
 ## When to train
 
-Start with a starter list. Once viewers have watched multiple videos, [compare the model with popularity](../data/) on several time periods. Enable personalization with [`POST /admin/train`](../api/#admin-operations) if the results justify it.
+Start with a list you choose. Once viewers have watched multiple videos, hide their next watch and check how often the model puts it in the top ten. [Compare with popularity](../data/) on several time periods. Enable personalization with [`POST /admin/train`](../api/#admin-operations) if the results justify it.
 
 Training is separate from recording a watch. The hourly check refreshes a changed model after seven days, or earlier if no model is available. A model expires after 28 days. [Check model status](../operations/#check-the-running-project) to see which version is available.
 

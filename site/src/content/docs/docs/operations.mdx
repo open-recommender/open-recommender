@@ -3,9 +3,14 @@ title: Operations
 description: Run one self-hosted server, protect its keys, and rehearse a SQLite restore.
 ---
 
+import LocalServer from './_LocalServer.astro'
 import Flow from './_Flow.astro'
 
-The self-hosted server runs one project in a SQLite database. Start with one server and a persistent local volume. The [quickstart](../) binds the Docker port to localhost.
+OpenRecommender stores one project’s watches and model in a SQLite file. Check the running server, take a snapshot and restore to a separate file while keeping the original database in place.
+
+For a rehearsal, use Docker, curl, two free ports (8787 and 8788) and a fresh volume named `recommender`. If you already run a server, substitute its container name, image, volume and paths below.
+
+<LocalServer persistent />
 
 ## Server settings
 
@@ -23,18 +28,18 @@ Before accepting remote traffic, terminate HTTPS at a reverse proxy, restrict ac
 
 ## Check the running project
 
-Use the same shell and keys as the quickstart.
+Export the `API_KEY` and `ADMIN_KEY` used to start the server in your current shell. The local setup above does this for you. The status request uses the admin key.
 
 ```sh
 curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
   -H "Authorization: Bearer $ADMIN_KEY"
 ```
 
-Check the model version, training time and usage against [the API reference](../api/#admin-operations). After a restart, confirm that the same volume is mounted if the project looks empty.
+On a new server `modelVersion` and `trainedAt` are `null` and all `usage` counts are zero. For an existing project, record the version, training time and counts to compare after recovery. If they look unexpectedly empty, stop writes and check the volume and `DB_PATH`.
 
 ## Back up and rehearse a restore
 
-These commands assume the quickstart container and volume. Each destination must be new. Choose fresh filenames on subsequent runs.
+The example uses container `open-recommender`, image `open-recommender:local` and the `recommender` volume mounted at `/data`. Both destination filenames must be new.
 
 <Flow
   steps={[
@@ -70,7 +75,7 @@ docker run --rm -d --name recommender-check \
 Once it starts, compare the restored status with your snapshot records.
 
 ```sh
-curl -fsS -w '\n' http://127.0.0.1:8788/admin/status \
+curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:8788/admin/status \
   -H "Authorization: Bearer $ADMIN_KEY"
 docker stop recommender-check
 ```

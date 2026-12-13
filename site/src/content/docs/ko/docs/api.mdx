@@ -5,8 +5,15 @@ description: 직접 운영하는 OpenRecommender 서버에 시청 이력을 기�
 
 import { Tabs, TabItem } from '@astrojs/starlight/components'
 import { LinkButton } from 'starlight-theme-black/components'
+import LocalServer from '../../docs/_LocalServer.astro'
 
-[빠른 시작](../)에서 실행한 서버 주소는 `http://127.0.0.1:8787`입니다. 원격 서버에 연결할 때는 HTTPS를 사용하세요. 두 키 모두 서버에만 보관하세요.
+시청자 `u7`이 `film-A`를 본 기록을 남긴 뒤 추천을 요청해 보세요. 모델을 학습하기 전에도 `film-A`가 다음 추천에서 바로 빠지는 것을 확인할 수 있습니다.
+
+처음이라면 아래 설정을 펼쳐 로컬 서버를 실행하세요. `http://127.0.0.1:8787`에서 서버가 실행되고 임시 데이터베이스의 기본 추천 목록에 `film-A`, `film-B`, `film-C`가 등록됩니다. 이후 예제는 같은 셸에서 실행하세요.
+
+<LocalServer />
+
+이미 서버를 운영 중이라면 테스트용 프로젝트를 사용하세요. 예제의 로컬 주소를 서버 주소로 바꾸고 셸에 `API_KEY`와 `ADMIN_KEY`를 환경 변수로 설정하세요. 예제 실행에는 curl이 필요합니다. 기존 데이터에 따라 결과와 사용량은 달라질 수 있습니다. 두 키는 서버에만 보관하고 원격 연결에는 HTTPS를 사용하세요.
 
 | 경로     | 인증 헤더                           | 본문 크기 제한 |
 | -------- | ----------------------------------- | -------------- |
@@ -29,6 +36,23 @@ ID는 대소문자를 구분하는 문자열입니다. 길이는 UTF-8 기준 1~
 
 `POST /v1/events`
 
+curl 예제를 한 번 실행하면 `u7`이 지금 `film-A`를 본 것으로 기록됩니다. 첫 응답은 HTTP 201이며 `duplicate`는 `false`입니다. 재시도할 때는 `WATCHED_AT` 값을 그대로 두고 curl 명령만 다시 실행하세요.
+
+<Tabs>
+<TabItem label="curl">
+
+```sh
+WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8787/v1/events \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" --data @- <<JSON
+{"eventId":"play-981","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+JSON
+```
+
+</TabItem>
+<TabItem label="JSON">
+
 ```json
 {
   "eventId": "play-981",
@@ -38,7 +62,10 @@ ID는 대소문자를 구분하는 문자열입니다. 길이는 UTF-8 기준 1~
 }
 ```
 
-`watchedAt`에는 실제 시청 시각을 시간대가 포함된 RFC 3339 형식으로 입력하세요. 시청 후 28일이 지나기 전에 보내야 하며, 서버 시각보다 최대 5분까지 앞설 수 있습니다. 미래 시각은 서버가 요청을 받은 시각으로 처리합니다. 시청 순서는 밀리초 단위로 정하며, 시각이 같으면 `eventId`순으로 정렬합니다.
+</TabItem>
+</Tabs>
+
+curl 예제에는 현재 UTC 시각이 자동으로 들어갑니다. JSON을 직접 작성할 때는 `watchedAt`에 실제 시청 시각을 시간대가 포함된 RFC 3339 형식으로 입력하세요. 시청 후 28일이 지나기 전에 보내야 하며, 서버 시각보다 최대 5분까지 앞설 수 있습니다. 미래 시각은 서버가 요청을 받은 시각으로 처리합니다. 시청 순서는 밀리초 단위로 정하며, 시각이 같으면 `eventId`순으로 정렬합니다.
 
 재생할 때마다 프로젝트 내에서 고유한 `eventId`를 부여하세요. 같은 영상을 다시 볼 때도 새 ID를 사용합니다.
 
@@ -50,14 +77,9 @@ ID는 대소문자를 구분하는 문자열입니다. 길이는 UTF-8 기준 1~
 
 `POST /v1/recommendations`
 
+`u7`에게 추천할 영상을 최대 10개 요청하세요. 아래 사용량 예시와 같은 결과를 보려면 curl과 Node.js 중 하나만 실행하세요.
+
 <Tabs>
-<TabItem label="JSON">
-
-```json
-{ "userId": "u7", "limit": 10 }
-```
-
-</TabItem>
 <TabItem label="curl">
 
 ```sh
@@ -68,10 +90,31 @@ curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
 ```
 
 </TabItem>
-<TabItem label="TypeScript">
+<TabItem label="Node.js">
 
-```ts
-const items = await client.recommend('u7', { limit: 10 })
+Node.js 26이 설치된 환경에서 아래 코드 전체를 같은 셸에 붙여 넣으세요. Node.js 내장 `fetch`를 사용합니다.
+
+```sh
+node --input-type=module <<'JS'
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the server environment')
+const response = await fetch('http://127.0.0.1:8787/v1/recommendations', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({ userId: 'u7', limit: 10 }),
+})
+console.log(response.status, await response.json())
+JS
+```
+
+</TabItem>
+<TabItem label="JSON">
+
+```json
+{ "userId": "u7", "limit": 10 }
 ```
 
 </TabItem>
@@ -81,7 +124,7 @@ const items = await client.recommend('u7', { limit: 10 })
 
 24시간 이내에 재시도한 요청을 사용량에 한 번만 반영하려면 고유한 `Idempotency-Key` 헤더를 보내세요. 값은 공백과 쉼표를 제외한 출력 가능한 ASCII 문자 1~128자로 지정합니다. 재시도할 때는 키, 시청자 ID, `limit`을 그대로 사용하세요. 새 시청이나 차단 내역에 따라 추천 결과는 달라질 수 있습니다.
 
-HTTP 200 응답이라도 추천 영상 수가 요청한 수보다 적을 수 있습니다.
+새 서버에서는 HTTP 200 응답에 영상 ID 두 개만 담깁니다. `u7`이 이미 본 `film-A`를 빼면 기본 추천 목록에 `film-B`와 `film-C`만 남기 때문입니다. `requestId`는 요청마다 달라집니다.
 
 ```json
 {
@@ -119,15 +162,22 @@ HTTP 200 응답이라도 추천 영상 수가 요청한 수보다 적을 수 있
 
 새 프로젝트는 인기 영상과 기본 추천 목록을 사용합니다. 모델을 만들려면 최근 28일 내에 한 시청자가 남긴 시청 기록이 최소 두 건 필요합니다. 차단된 영상은 제외합니다. 이력이 부족해도 학습 요청은 HTTP 200을 반환하며, 이때 `modelVersion`은 `null`입니다.
 
-다음은 [개인화 예제](../#개인화-추천-확인하기)를 실행한 직후의 `GET /admin/status` 응답 예시입니다. 아직 SDK는 사용하지 않은 상태입니다.
+시청을 한 번 기록하고 추천을 한 번 요청했다면 관리자 키로 `GET /admin/status`를 호출해 결과를 확인하세요.
+
+```sh
+curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+예제의 사용량은 시청 한 건, 추천 요청 한 건, 영상 세 개입니다. 아직 모델을 학습하지 않아 `personalized`는 `false`이고 `modelVersion`과 `trainedAt`은 모두 `null`입니다.
 
 ```json
 {
   "requestId": "7b061310-894b-46dc-b783-c91083efaccc",
-  "personalized": true,
-  "modelVersion": "v1",
-  "trainedAt": "2026-12-13T00:05:00.000Z",
-  "usage": { "events": 3, "recommendations": 2, "items": 3 }
+  "personalized": false,
+  "modelVersion": null,
+  "trainedAt": null,
+  "usage": { "events": 1, "recommendations": 1, "items": 3 }
 }
 ```
 

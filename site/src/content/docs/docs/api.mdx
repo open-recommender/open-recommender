@@ -5,8 +5,15 @@ description: Track watches and get recommendations from a self-hosted OpenRecomm
 
 import { Tabs, TabItem } from '@astrojs/starlight/components'
 import { LinkButton } from 'starlight-theme-black/components'
+import LocalServer from './_LocalServer.astro'
 
-The [quickstart](../) runs at `http://127.0.0.1:8787`. Use HTTPS remotely. Keep both keys on your server.
+Record `u7` watching `film-A`, then ask for recommendations. The next list excludes `film-A` even before you train a model.
+
+For a fresh test, expand the setup below and run the commands. They start a local server at `http://127.0.0.1:8787` with a temporary database and a starter list of `film-A`, `film-B` and `film-C`. Run the examples in the same shell.
+
+<LocalServer />
+
+Already running a server? Use a test project, replace the local URL and export `API_KEY` and `ADMIN_KEY` in your shell. You’ll need curl. Results and usage depend on existing data. Keep both keys on the server and use HTTPS for remote connections.
 
 | Routes   | Authorization header                | Body limit |
 | -------- | ----------------------------------- | ---------- |
@@ -29,6 +36,23 @@ IDs are case-sensitive strings of 1–128 UTF-8 bytes without NUL characters. Us
 
 `POST /v1/events`
 
+Run the curl command once to record `u7` watching `film-A` now. Expect HTTP 201 and `duplicate: false`. To retry, keep `WATCHED_AT` unchanged and repeat only the curl command.
+
+<Tabs>
+<TabItem label="curl">
+
+```sh
+WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8787/v1/events \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" --data @- <<JSON
+{"eventId":"play-981","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+JSON
+```
+
+</TabItem>
+<TabItem label="JSON">
+
 ```json
 {
   "eventId": "play-981",
@@ -38,7 +62,10 @@ IDs are case-sensitive strings of 1–128 UTF-8 bytes without NUL characters. Us
 }
 ```
 
-Replace `watchedAt` with the actual watch time in RFC 3339 format with a time zone. It must be less than 28 days old and at most five minutes ahead. Future watches use the receipt time. The server orders watches by millisecond, breaking ties by `eventId`.
+</TabItem>
+</Tabs>
+
+The curl example supplies the current UTC time. When sending JSON yourself, set `watchedAt` to the actual watch time in RFC 3339 format with a time zone. It must be less than 28 days old and at most five minutes ahead. Future watches use the receipt time. The server orders watches by millisecond, breaking ties by `eventId`.
 
 Give each playback, including a replay, an `eventId` unique within the project.
 
@@ -50,14 +77,9 @@ Give each playback, including a replay, an `eventId` unique within the project.
 
 `POST /v1/recommendations`
 
+Request up to 10 videos for `u7` using either curl or Node.js. Run just one example to match the usage counts below.
+
 <Tabs>
-<TabItem label="JSON">
-
-```json
-{ "userId": "u7", "limit": 10 }
-```
-
-</TabItem>
 <TabItem label="curl">
 
 ```sh
@@ -68,10 +90,31 @@ curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
 ```
 
 </TabItem>
-<TabItem label="TypeScript">
+<TabItem label="Node.js">
 
-```ts
-const items = await client.recommend('u7', { limit: 10 })
+Paste the whole block into the same shell with Node.js 26 installed. It uses the built-in `fetch` API.
+
+```sh
+node --input-type=module <<'JS'
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the server environment')
+const response = await fetch('http://127.0.0.1:8787/v1/recommendations', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({ userId: 'u7', limit: 10 }),
+})
+console.log(response.status, await response.json())
+JS
+```
+
+</TabItem>
+<TabItem label="JSON">
+
+```json
+{ "userId": "u7", "limit": 10 }
 ```
 
 </TabItem>
@@ -79,7 +122,7 @@ const items = await client.recommend('u7', { limit: 10 })
 
 The optional `limit` accepts integers from 1 to 50 and defaults to 10. To count a request only once in 24 hours, send a unique `Idempotency-Key` header of 1–128 printable ASCII characters excluding spaces and commas. Reuse the key, viewer and limit on retries. Results can change with new watches and blocks.
 
-HTTP 200 can include fewer items than requested.
+On the fresh server, HTTP 200 returns just two IDs. `u7` has seen `film-A`, so only `film-B` and `film-C` remain in the starter list. Your `requestId` will differ.
 
 ```json
 {
@@ -115,15 +158,22 @@ After deletion, the server rejects watches and recommendations for that viewer I
 
 New projects use popularity and the starter list. To build a model, at least one viewer must have two unblocked watches in the past 28 days. With less history, training still returns HTTP 200 with `modelVersion: null`.
 
-Here’s a sample `GET /admin/status` response after the [personalization example](../#verify-personalization), before using the SDK.
+Check `GET /admin/status` after recording the watch and requesting recommendations once. Use the admin key for this call.
+
+```sh
+curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+The sample shows one watch, one recommendation request and three videos. No training has run, so `personalized` is `false` and both `modelVersion` and `trainedAt` are `null`.
 
 ```json
 {
   "requestId": "7b061310-894b-46dc-b783-c91083efaccc",
-  "personalized": true,
-  "modelVersion": "v1",
-  "trainedAt": "2026-12-13T00:05:00.000Z",
-  "usage": { "events": 3, "recommendations": 2, "items": 3 }
+  "personalized": false,
+  "modelVersion": null,
+  "trainedAt": null,
+  "usage": { "events": 1, "recommendations": 1, "items": 3 }
 }
 ```
 
