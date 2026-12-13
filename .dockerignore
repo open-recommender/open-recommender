@@ -8,6 +8,9 @@ patches/*
 !site/
 site/*
 !site/package.json
+!site/static/
+site/static/*
+!site/static/NOTICE.txt
 !sdk/
 sdk/*
 !sdk/package.json

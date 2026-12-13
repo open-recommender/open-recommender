@@ -33,6 +33,7 @@ WORKDIR /app
 RUN mkdir -p /data && chown node:node /data
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY package.json server.ts LICENSE ./
+COPY site/static/NOTICE.txt ./
 COPY api/ ./api/
 COPY runtime/ ./runtime/
 COPY --from=engine /app/engine/dist/engine.js /app/engine/dist/engine_bg.wasm ./engine/dist/

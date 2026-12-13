@@ -92,6 +92,8 @@ docker build -t open-recommender:local .
 pnpm test:docker
 ```
 
+The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python is only used for offline comparisons. If you trained a model with an earlier development build, run `POST /admin/train` once after upgrading to regenerate its transition scores.
+
 Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable instance on loopback and checks ingestion, training, watch exclusion, restart and restoration. See [formal verification](engine/README.md) for the exact bounds on the ranking proof.
 
 ## Prepare a local release

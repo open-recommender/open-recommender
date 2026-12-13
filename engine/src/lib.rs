@@ -1,6 +1,7 @@
 //! JSON boundary shared by the command line and the WebAssembly module.
 
 mod eligibility;
+mod evidence;
 mod pctm;
 mod profile;
 mod ranking;

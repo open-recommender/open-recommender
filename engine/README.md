@@ -34,12 +34,15 @@ For persisted models, `train` takes `profile: "ml1m"`, `width: 0` and `minSuppor
 ## Verification scope
 
 ```sh
+z3 -T:10 proofs/pctm.smt2
 kani proofs/ranking.rs --exact --harness ranking_contract
 cargo anneal setup
 cargo anneal verify --request engine/proof-request.json --receipt-out target/eligibility-receipt.json
 bash scripts/check-receipt.sh target/eligibility-receipt.json
 bash scripts/test-receipt.sh target/eligibility-receipt.json
 ```
+
+For PCTM, Z3 must print `sat` then `unsat` twice. Each pair checks that the assumptions are satisfiable and that a counterexample is impossible. The [first proof](../proofs/pctm.smt2) factors the posterior in equation 2 into a positive source-only factor and a candidate-dependent factor. Applying the logarithm product rule turns the common factor into an additive term. The second proof verifies the induction step for dropping this term from each history contribution while preserving order and ties. It uses exact real arithmetic. [Numerical comparisons](../benchmarks/README.md#why-the-reference-platform-matters) exercise the actual float32 implementation.
 
 Kani 0.68.0 runs the production selection loop with four ordered symbolic 16-bit IDs, two symbolic exclusions, and an arbitrary 8-bit limit. The returned prefix must match the first distinct eligible IDs, in order.
 

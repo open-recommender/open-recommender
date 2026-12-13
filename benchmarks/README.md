@@ -6,11 +6,15 @@ OpenRecommender implements the Probabilistic Collaborative Transition Model from
 
 ### What matched
 
-On Apple Silicon with NumPy 1.26.4, the authors' code, native Rust and Linux-built Wasm returned the same **181,357 ordered top tens** across the Amazon and KuaiRand runs below. This counts predictions, including repeated viewers across runs.
+The authors’ code on Linux x86-64, native Rust and Wasm returned the same **181,357 ordered top tens** across the Amazon and KuaiRand runs below. This counts predictions, including repeated viewers across runs. The [authors’ run metadata](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/artifacts/table1-clean-room/model-metadata/beauty/pctm.json) identifies Linux x86-64 as the reference platform.
 
-The comparison also reads the score of each selected item. Native Rust and Wasm emitted identical results. Of 1,813,570 scores, 1,813,545 matched the Python float32 value exactly. The other 25 differed by at most two representable float32 steps (maximum absolute difference 0.000000238419). All 274,100 KuaiRand scores with the service's ML1M settings matched exactly. The 25 differences were in Beauty, Sports or Toys settings. A separate diagnostic isolated them to rounding in `log1p`. The figures here use the unmodified upstream code.
+All **1,813,570 returned scores** matched the Linux reference bit for bit in float32, including 274,100 with the API’s ML1M settings. Native Rust and Wasm emitted identical results. The check rejects any changed ID, rank or score bit, as well as non-finite values. These results cover the returned items on the tested inputs.
 
-The check rejects any changed ID or rank, a non-finite score, or a score more than two float32 steps from the reference. Math libraries can round differently across platforms. The comparison covers the returned items on these inputs and does not prove equality on all inputs.
+### Why the reference platform matters
+
+The same upstream code with NumPy 1.26.4 on macOS ARM64 and Linux x86-64 produced one different ordered list among 19,183 KuaiRand viewers with ML1M. The hit count and NDCG stayed the same. Small rounding differences in `log1p` accumulate when a viewer watches items repeatedly. Even the last bit can break a near tie.
+
+The [Rust logarithm](../engine/src/evidence.rs) uses the float32 evaluation order of [Sun’s log1p in glibc 2.35](https://github.com/bminor/glibc/blob/release/2.35/master/sysdeps/ieee754/flt-32/s_log1pf.c) for nonnegative transition evidence. A float64 logarithm rounded to float32 changed one list. The standard Rust libm float32 implementation matched all lists but differed on 289 scores. We check against the Linux x86-64 reference on Ubuntu 24.04 (glibc 2.39, Python 3.10.12, NumPy 1.26.4). Running the same Python code on another platform may fail the strict comparison even when the engine is unchanged.
 
 ### Original paper splits
 
@@ -67,21 +71,25 @@ The filter yielded 21 more hits overall and roughly halved exposure breadth. A s
 
 ## Reproduce locally
 
-Build the [engine](../engine/README.md) and install uv. Run these commands from the repository root. The experiment uses Python only for offline reference calculations. Native Rust and Wasm train independently on the same inputs. A model difference or ranking mismatch fails the run. No viewer histories are committed.
+Use Linux x86-64 with glibc (tested on Ubuntu 24.04). Build the [engine](../engine/README.md) and install uv. For consistent NumPy math, CI uses one BLAS thread and disables AVX-512 dispatch on hosts that advertise it. Run these commands from the repository root. The experiment uses Python only for offline reference calculations. Native Rust and Wasm train independently on the same inputs. A model difference or ranking mismatch fails the run. No viewer histories are committed.
 
 ```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+if grep -qw avx512f /proc/cpuinfo; then export NPY_DISABLE_CPU_FEATURES=AVX512F,AVX512_SKX; fi
 mkdir -p .tools
 curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
 cargo build --release --locked
 pnpm build:engine
 git clone https://github.com/spotify-research/sequential-capacity-probes.git .tools/probes
 git -C .tools/probes checkout --detach 705710f78abd613cd8ee139f7435d813eef2f8ab
-uv run --no-project --script benchmarks/pctm.py .tools/probes
-uv run --no-project --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
 pnpm benchmark .tools/KuaiRand-Pure.tar.gz
 ```
 
 Run `pctm.py` with just the pinned checkout to skip dataset downloads. It checks the synthetic API example and histories of 1–201 watches with repeated items, more than 100 successors and a previously watched item outside the scoring window. These 1,010 extra lists do not count toward the dataset totals.
+
+The pull request workflow runs the synthetic comparison, which also checks all limits 1–50 for histories of lengths 1–201 and five profiles. Each of the 50,250 lists must be a prefix of the authors’ ranking for the complete unseen set. Scores are checked once per unseen candidate (25,750 total). [An independent dense calculation](equations.py) evaluates equations 1–3 in float64 and verifies the order and the reduction to Algorithm 2 after subtracting the candidate-independent term. The [algebraic proof](../engine/README.md#verification-scope) and the floating-point comparisons test different properties.
 
 The final command evaluates the earlier approximation and baselines. It verifies the input SHA-256 and [reference metrics](expected.json), then writes `benchmarks/dist/results.json`. To rebuild the optional local demo, also download the first 1,120,001 bytes of the [category file](https://zenodo.org/records/18159199). Its hash is checked separately.
 
@@ -108,7 +116,7 @@ Use the built engines and pinned `.tools/probes` checkout from [Reproduce locall
     --with rectools==0.13.0 --with PyYAML==6.0.2 --with requests==2.34.2 \
     scripts/prepare_data.py --source public --datasets s3_beauty s3_sports s3_toys
 )
-uv run --no-project --script benchmarks/pctm.py .tools/probes .tools/probes/data/processed \
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes .tools/probes/data/processed \
   --table1 beauty sports toys
 ```
 

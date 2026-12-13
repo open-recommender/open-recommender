@@ -142,8 +142,9 @@ pub(super) fn train(request: &Request) -> Result<Model<&str>, String> {
                     clippy::cast_precision_loss,
                     reason = "reference PCTM stores float32 evidence"
                 )]
+                // A double-precision log rounded afterwards can reverse close ranks.
                 let value =
-                    libm::log1p(f64::from(*count as f32 * size as f32 / profile.tau())) as f32;
+                    crate::evidence::log_evidence(*count as f32 * size as f32 / profile.tau());
                 *count = f64::from(value);
             }
         }

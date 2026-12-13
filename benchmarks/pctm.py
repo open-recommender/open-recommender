@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
+from equations import LIMIT, check_equations, synthetic_histories
 from evaluate import CUTOFF, GOLDEN, SHA256, digest, prepare, rank, read, sample
 from rectools import Columns
 
@@ -63,13 +64,10 @@ def check_scores(name, observed, expected):
     scores = np.array([score for row in observed for _, score in row], dtype=np.float32)
     if scores.shape != expected.shape or not np.isfinite([scores, expected]).all():
         raise ValueError(f"Missing or invalid scores for {name}")
-    ulps = np.testing.assert_array_max_ulp(scores, expected, maxulp=2)
-    difference = np.abs(scores - expected)
-    print(
-        f"{name} scores={scores.size} exact={np.count_nonzero(scores == expected)} "
-        f"max_abs={difference.max():.9g} max_ulp={ulps.max():.0f}",
-        flush=True,
-    )
+    # A single rounding step can reverse a near tie. Compare every float32 bit.
+    reference = np.asarray(expected, dtype=np.float32)
+    np.testing.assert_array_equal(scores.view(np.uint32), reference.view(np.uint32), err_msg=name)
+    print(f"{name} scores={scores.size} exact={scores.size}", flush=True)
 
 
 def rankings(train, first, configs):
@@ -135,10 +133,51 @@ def check_rankings(train, test, configs):
     return n, models
 
 
-def synthetic(repo):
+def check_limits(configs):
+    """Compare every API limit to prefixes of the authors' untruncated rankings."""
+    from capacity_probes.models.pctm import _recommend_pctm_rows, build_pctm, kernel_weights
+    from capacity_probes.sequences import EvaluationSet, SequenceStore
+
+    training, viewers = synthetic_histories()
+    columns = ["user_id", "time_ms", "video_id"]
+    events = [(u, t, item) for u, h in enumerate(training) for t, item in enumerate(h)]
+    targets = [(u, len(h), LIMIT) for u, h in enumerate(viewers)]
+    store = SequenceStore.from_frame(frame(pd.DataFrame(events, columns=columns)))
+    evaluation = EvaluationSet.from_holdout(store, frame(pd.DataFrame(targets, columns=columns)))
+    histories = [list(map(str, h)) for h in training]
+    queries = "".join(
+        json.dumps({"history": h, "limit": k, "withScores": True}) + "\n"
+        for h in histories[: len(viewers)]
+        for k in range(1, LIMIT + 1)
+    )
+    with TemporaryDirectory() as cache:
+        for name, config in configs.items():
+            model = build_pctm(store, Path(cache), config["pctm"])
+            weighted = evaluation.history_matrix(
+                config["max_history"],
+                lambda length, spec=config["pctm"]["kernel"]: kernel_weights(spec, length),
+            )
+            _, rows = _recommend_pctm_rows(model, evaluation, weighted, k=LIMIT)
+            observed = compare(name, histories, queries)
+            full = observed[LIMIT - 1 :: LIMIT]
+            expected = rows.groupby(Columns.User)[Columns.Item].agg(list)
+            if len(observed) != len(viewers) * LIMIT or list(expected.index) != list(
+                range(len(viewers))
+            ):
+                raise ValueError(f"Incomplete comparison for {name}")
+            for user, ranking in enumerate(full):
+                if [item for item, _ in ranking] != list(map(str, expected[user])):
+                    raise ValueError(f"{name} rank mismatch at length {user + 1}")
+                for k in range(1, LIMIT + 1):
+                    if observed[user * LIMIT + k - 1] != ranking[:k]:
+                        raise ValueError(f"{name} changed prefix at length {user + 1}, limit {k}")
+            check_scores(name, full, rows[Columns.Score].to_numpy())
+            check_equations(training, viewers, config, full)
+            print(f"{name} matched {len(observed)} requests including all limits", flush=True)
+
+
+def synthetic(settings):
     """Exercise all kernel lengths, repeats, unseen edges and both history cutoffs."""
-    check_source(repo)
-    settings = json.loads((repo / "configs/table1.json").read_text())["datasets"]
     fixture = json.loads((HERE / "pctm-fixture.json").read_text())
     configs = {name: settings[name] for name in ("ml1m", "ml20m", "beauty", "sports", "toys")}
     columns = ["user_id", "time_ms", "video_id"]
@@ -164,6 +203,7 @@ def synthetic(repo):
     train = pd.DataFrame(watches, columns=columns)
     test = pd.DataFrame([(n, n, 10) for n in lengths], columns=columns)
     rankings(train, test, configs)
+    check_limits(configs)
 
 
 def small_samples(train, first, config):
@@ -269,7 +309,8 @@ if __name__ == "__main__":
     if args.table1 and not args.input:
         parser.error("--table1 requires processed paper data")
     if not args.input:
-        synthetic(args.repo.resolve())
+        check_source(args.repo.resolve())
+        synthetic(json.loads((args.repo / "configs/table1.json").read_text())["datasets"])
     elif args.table1:
         paper(args.repo.resolve(), args.input, args.table1)
     else:

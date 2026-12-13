@@ -39,6 +39,22 @@ void test('all published PCTM profiles reproduce the reference through the servi
   }
 })
 
+void test('transition evidence uses the same float32 logarithm as the Linux reference', () => {
+  // Seven 0 → 1 transitions, six items. Spotify's smoothed_log_evidence
+  // gives float32 0x3e7cc8e4. Rounding a float64 logarithm produces a different bit.
+  const pairs = Array.from({ length: 7 }, () => ['0', '1'])
+  const { rows } = engine.train({
+    histories: [['0'], ...pairs, ['2'], ['3'], ['4'], ['5']],
+    minSupport: 1,
+    width: 0,
+    profile: 'ml1m',
+  })
+  assert.deepEqual(
+    rows.flatMap(([, edges]) => edges),
+    [['1', Math.fround(0.24686009)]],
+  )
+})
+
 void test('the HTTP API matches the reference on the same synthetic watches', async (t) => {
   const now = Date.now()
   const store = openSqlite({ engine, path: ':memory:' })

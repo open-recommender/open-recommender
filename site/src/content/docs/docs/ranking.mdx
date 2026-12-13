@@ -91,7 +91,7 @@ The server follows the [PCTM paper](https://arxiv.org/html/2608.19833v1) and the
 
 We trained the authors’ code and the Rust and Wasm engines on identical interaction histories. If the reference ranks three items C, B, D, a result of C, D, B fails even though it includes all three.
 
-Across KuaiRand video histories and the Amazon product histories from the paper, **all 181,357 top tens matched in order**. Some viewers appear in multiple runs. Of 1,813,570 scores, 25 differed by less than 0.00000024 due to rounding. All 274,100 scores checked with the server’s default settings matched exactly.
+We ran the authors’ Python implementation on Linux x86-64. Across KuaiRand video histories and the Amazon product histories from the paper, **all 181,357 top tens matched in order**. Some viewers appear in multiple runs. All 1,813,570 returned scores matched bit for bit in 32-bit floating point. Running the reference on another platform can change the order of nearly tied items.
 
 This checks the calculation. Measure how well it predicts the next watch on your own service separately. [See the comparison and reproduction steps](https://github.com/open-recommender/open-recommender/tree/main/benchmarks#what-matched).
 
