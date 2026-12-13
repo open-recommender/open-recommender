@@ -52,7 +52,6 @@ starlight-tabs [role='tab'][aria-selected='true'] {
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  .page-title .page-title-header .docs-nav,
   site-search::after,
   site-search > button > span {
     display: none;
@@ -65,5 +64,51 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   }
   site-search > button[data-open-modal] svg {
     display: block;
+  }
+}
+
+.guide-figure {
+  container-type: inline-size;
+  margin: 1.5rem 0;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--sl-color-bg-nav);
+  color: var(--foreground);
+}
+.guide-figure * {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.guide-figure figcaption {
+  margin-top: 1rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+
+/* Keep the localized page links in the footer. The theme's duplicate arrows use English labels. */
+.page-title .page-title-header .docs-nav {
+  display: none;
+}
+html[lang='ko'] body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (width < 30rem) {
+  header.header {
+    --sl-nav-gap: 0.5rem;
+    --sl-nav-pad-x: 1rem;
+  }
+  header .social-icons,
+  black-menu-button .label {
+    display: none;
+  }
+  header .right-group {
+    gap: 0.5rem;
+  }
+  starlight-lang-select select {
+    font-size: 0.875rem;
+    width: 7.75em;
   }
 }

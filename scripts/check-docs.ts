@@ -5,7 +5,10 @@ import { join, posix } from 'node:path'
 const root = 'dist/docs'
 const site = new URL('https://open-recommender.github.io/open-recommender/')
 const guides = ['', 'ranking/', 'sdk/', 'api/', 'data/', 'operations/', 'troubleshooting/']
-const pages = [...guides.map((guide) => guide + 'index.html'), '404.html']
+const pages = [
+  ...guides.flatMap((guide) => [guide + 'index.html', 'ko/' + guide + 'index.html']),
+  '404.html',
+]
 const expected = [
   ...pages,
   'logo.svg',
@@ -15,13 +18,14 @@ const expected = [
   'pagefind/pagefind-entry.json',
   'pagefind/pagefind.js',
   'pagefind/wasm.en.pagefind',
+  'pagefind/wasm.unknown.pagefind',
 ]
 const assets = [
   /^_astro\/[\w.-]+\.(css|js|svg)$/u,
   /^_astro\/fonts\/[\da-f]+\.woff2$/u,
   /^pagefind\/pagefind-(?:component-ui|modular-ui|ui|highlight|worker)\.(css|js)$/u,
-  /^pagefind\/(?:pagefind\.en_[\da-f]+\.pf_meta|wasm\.unknown\.pagefind)$/u,
-  /^pagefind\/(?:index\/en_[\da-f]+\.pf_index|fragment\/en_[\da-f]+\.pf_fragment)$/u,
+  /^pagefind\/pagefind\.(en|ko)_[\da-f]+\.pf_meta$/u,
+  /^pagefind\/(?:index\/(en|ko)_[\da-f]+\.pf_index|fragment\/(en|ko)_[\da-f]+\.pf_fragment)$/u,
 ]
 const files = new Set<string>()
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
@@ -32,12 +36,34 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
   files.add(file)
 }
 for (const file of expected) assert.ok(files.has(file), file)
-assert.equal([...files].filter((file) => file.endsWith('.pf_fragment')).length, guides.length)
+for (const lang of ['en', 'ko']) {
+  const prefix = (path: string) =>
+    [...files].filter((file) => file.startsWith('pagefind/' + path + lang + '_'))
+  assert.equal(prefix('fragment/').length, guides.length, lang + ' search pages')
+  assert.ok(prefix('index/').length, lang + ' search index')
+  assert.equal(prefix('pagefind.').length, 1, lang + ' search metadata')
+}
 assert.deepEqual(readFileSync(join(root, 'openapi.yaml')), readFileSync('openapi.yaml'))
+
+// Translated guides must keep the same examples, reference tables and diagrams.
+function content(page: string) {
+  const html = readFileSync(join(root, page), 'utf8')
+  return {
+    snippets: [...html.matchAll(/ data-code="([^"]*)"/gu)].map((match) => match[1]),
+    rows: html.match(/<tr[ >]/gu)?.length,
+    diagrams: html.match(/<figure class="guide-figure /gu)?.length,
+  }
+}
+for (const guide of guides) {
+  const page = guide + 'index.html'
+  assert.deepEqual(content('ko/' + page), content(page), page + ' translation')
+}
 
 // Check the generated HTML, including navigation and assets added by Starlight.
 for (const page of pages) {
   const html = readFileSync(join(root, page), 'utf8')
+  const lang = page.startsWith('ko/') ? 'ko' : 'en'
+  assert.ok(html.includes('<html lang="' + lang + '"'), page)
   const current = new URL(page.replace(/index\.html$/u, ''), site)
   for (const [, link] of html.matchAll(/\s(?:href|src)="([^"]+)"/gu)) {
     assert.ok(link)
@@ -45,7 +71,11 @@ for (const page of pages) {
     if (url.origin !== site.origin) continue
     assert.ok(url.pathname.startsWith(site.pathname), link)
     // Astro emits a canonical /404/ URL for the static error page.
-    if (page === '404.html' && url.href === new URL('404/', site).href) continue
+    if (
+      page === '404.html' &&
+      ['404/', 'ko/404/'].some((path) => url.href === new URL(path, site).href)
+    )
+      continue
     const target =
       url.pathname.slice(site.pathname.length) + (url.pathname.endsWith('/') ? 'index.html' : '')
     assert.ok(files.has(target), page + ' links to ' + link)

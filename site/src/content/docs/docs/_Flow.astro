@@ -1,0 +1,59 @@
+---
+interface Props {
+  steps: [string, string][]
+}
+const { steps } = Astro.props
+---
+
+<figure class="guide-figure not-content">
+  <ol role="list">
+    {steps.map(([label, detail]) => (
+      <li>
+        <strong>{label}</strong>
+        <span>{detail}</span>
+      </li>
+    ))}
+  </ol>
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  ol {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 1.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: center;
+  }
+  li {
+    position: relative;
+    align-content: center;
+    overflow-wrap: anywhere;
+  }
+  span {
+    display: block;
+    color: var(--muted-foreground);
+  }
+  li + li::before {
+    content: '→' / '';
+    position: absolute;
+    top: 50%;
+    left: -.875rem;
+    transform: translate(-50%, -50%);
+    color: var(--sl-color-text-accent);
+    font-size: 1.25rem;
+  }
+  @container (width < 32rem) {
+    ol {
+      grid-auto-flow: row;
+    }
+    li + li::before {
+      content: '↓' / '';
+      top: -.875rem;
+      left: 50%;
+    }
+  }
+</style>

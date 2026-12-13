@@ -12,7 +12,7 @@ const ids = await reco.recommend('viewer-42', { limit: 10 })
 
 **Development preview.** Build from source. The server and SDK run locally. There is no published package or hosted API yet.
 
-[Quickstart](https://open-recommender.github.io/open-recommender/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
+[Quickstart](https://open-recommender.github.io/open-recommender/) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
 
 ## Run with Docker
 

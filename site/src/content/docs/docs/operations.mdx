@@ -3,6 +3,8 @@ title: Operations
 description: Run one self-hosted server, protect its keys, and rehearse a SQLite restore.
 ---
 
+import Flow from './_Flow.astro'
+
 The self-hosted server runs one project in a SQLite database. Start with one server and a persistent local volume. The [quickstart](../) binds the Docker port to localhost.
 
 ## Server settings
@@ -33,6 +35,17 @@ Check the model version, training time and usage against [the API reference](../
 ## Back up and rehearse a restore
 
 These commands assume the quickstart container and volume. Each destination must be new. Choose fresh filenames on subsequent runs.
+
+<Flow
+  steps={[
+    ['Live · 8787', 'recommender.sqlite'],
+    ['Snapshot', 'backup.sqlite'],
+    ['Rehearsal · 8788', 'restored.sqlite'],
+  ]}
+>
+  All three files are in `/data`. The second container opens its own restored copy. The live
+  database stays in place.
+</Flow>
 
 ```sh
 docker exec open-recommender node scripts/snapshot.ts backup /data/backup.sqlite

@@ -1,0 +1,93 @@
+---
+const ko = Astro.currentLocale === 'ko'
+const stages = [
+  { label: ko ? '처음' : 'Start', items: ['A', 'B'] },
+  { label: ko ? 'A 시청 후' : 'Watch A', items: ['B', 'C'] },
+  { label: ko ? '학습 후' : 'Train', items: ['C', 'B'] },
+]
+---
+
+<figure class="guide-figure not-content">
+  <div class="ranks">
+    {stages.map(({ label, items }, index) => (
+      <div class="stage">
+        <strong>{label}</strong>
+        <ol aria-label={label} role="list">
+          {items.map((item, i) => (
+            <li class:list={[{ highlight: item === 'C' }]}>
+              <span>{i + 1}</span>{item}
+            </li>
+          ))}
+        </ol>
+        {index < 2 && (
+          <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path d={index === 0 ? 'M0 75 C45 75 55 25 100 25' : 'M0 25 C45 25 55 75 100 75'} />
+            {index === 1 && <path class="rise" d="M0 75 C45 75 55 25 100 25" />}
+          </svg>
+        )}
+      </div>
+    ))}
+  </div>
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  .ranks {
+    --gap: 8cqi;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    text-align: center;
+  }
+  .stage {
+    position: relative;
+  }
+  ol {
+    display: grid;
+    grid-template-rows: repeat(2, 3.5rem);
+    align-items: center;
+    padding: 0;
+    margin: 0.5rem 0 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 650;
+    height: 2.5rem;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    position: relative;
+  }
+  li span {
+    position: absolute;
+    left: 10%;
+    font-size: .75rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .highlight {
+    color: var(--sl-color-text-accent);
+    background: var(--sl-color-accent-low);
+    border-color: currentColor;
+  }
+  svg {
+    position: absolute;
+    bottom: 0;
+    left: 100%;
+    width: var(--gap);
+    height: 7rem;
+    fill: none;
+    stroke: var(--muted-foreground);
+  }
+  path {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5;
+  }
+  .rise {
+    stroke: var(--sl-color-text-accent);
+    stroke-width: 2.5;
+  }
+</style>

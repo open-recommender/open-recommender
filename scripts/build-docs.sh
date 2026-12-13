@@ -6,12 +6,17 @@ root="$PWD"
 mkdir -p site/.tools
 stage=$(mktemp -d site/.tools/docs.XXXXXXXX)
 trap 'rm -r "$stage"' EXIT
-mkdir -p "$stage"/{public,src/content/docs,src/styles}
+mkdir -p "$stage"/{public,src/content/docs/ko,src/styles}
 cp site/astro.config.ts "$stage/"
 cp site/public/logo.svg "$stage/public/"
 cp site/src/content.config.ts "$stage/src/"
 cp site/src/styles/docs.css "$stage/src/styles/"
-cp site/src/content/docs/docs/{index.mdx,ranking.md,sdk.mdx,api.mdx,data.md,operations.md,troubleshooting.md} "$stage/src/content/docs/"
+for locale in '' 'ko/'; do
+  guides="site/src/content/docs/${locale}docs"
+  cp "$guides"/{index,ranking,sdk,api,data,operations}.mdx "$guides/troubleshooting.md" \
+    "$stage/src/content/docs/$locale"
+done
+cp site/src/content/docs/docs/_{RankChanges,Flow,Cutoff}.astro "$stage/src/content/docs/"
 cp openapi.yaml "$stage/public/"
 (
   cd "$stage"

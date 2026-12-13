@@ -1,0 +1,75 @@
+---
+const ko = Astro.currentLocale === 'ko'
+const watches = [
+  { day: 6, viewer: 'u9', item: 'A' },
+  { day: 6, viewer: 'u9', item: 'C' },
+  { day: 7, viewer: 'u7', item: 'A' },
+  { day: 8, viewer: 'u7', item: 'C' },
+]
+---
+
+<figure class="guide-figure not-content">
+  <div class="timeline">
+    <strong>{ko ? '학습' : 'Training'}</strong>
+    <strong>{ko ? '평가' : 'Test'}</strong>
+    {watches.map(({ day, viewer, item }) => (
+      <div>
+        <span>{ko ? `12월 ${day}일` : `Dec ${day}`}</span>
+        <b>{item}</b>
+        <span>{viewer}</span>
+      </div>
+    ))}
+  </div>
+  <figcaption><slot /></figcaption>
+</figure>
+
+<style>
+  .timeline {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  strong {
+    padding-bottom: .625rem;
+  }
+  strong:first-child {
+    grid-column: span 3;
+  }
+  strong + strong,
+  .timeline div:last-child {
+    border-inline-start: 1px dashed var(--muted-foreground);
+    color: var(--sl-color-text-accent);
+  }
+  .timeline div {
+    display: grid;
+    gap: .5rem;
+    position: relative;
+    isolation: isolate;
+  }
+  span {
+    font-size: .8125rem;
+  }
+  b {
+    margin: auto;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--background);
+    border: 1px solid currentColor;
+  }
+  .timeline div:last-child b {
+    background: var(--sl-color-accent-low);
+  }
+  .timeline div:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    border-top: 1px solid var(--border);
+    z-index: -1;
+  }
+</style>

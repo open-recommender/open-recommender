@@ -3,21 +3,55 @@ title: How recommendations work
 description: See what changes immediately after a watch, what training learns and how the server fills a recommendation list.
 ---
 
-The [quickstart](../) starts with three videos. For the same viewer, the first two results change twice.
+import { TabItem, Tabs } from '@astrojs/starlight/components'
+import RankChanges from './_RankChanges.astro'
+import Flow from './_Flow.astro'
 
-| Action                                         | First two results | Why                                             |
-| ---------------------------------------------- | ----------------- | ----------------------------------------------- |
-| Seed A, B, C                                   | A, B              | No watches yet. Use the starter order.          |
-| Watch A                                        | B, C              | A is immediately excluded for this viewer.      |
-| Another viewer watches A then C, and you train | C, B              | The model learned A → C. B fills the last slot. |
+The [quickstart](../) asks for two videos for the same viewer, `u7`. Read each column from first to second. A, B and C stand for `film-A`, `film-B` and `film-C`.
+
+<RankChanges>
+  Watching A removes it immediately. After another viewer watches A then C, training moves C from
+  second to first.
+</RankChanges>
 
 ## What changes on each request
+
+<Tabs>
+<TabItem label="Live request">
+
+<Flow
+  steps={[
+    ['Viewer history', 'Latest 20 watches'],
+    ['Rank candidates', 'Use current model'],
+    ['Filter and fill', 'Return unseen IDs'],
+  ]}
+>
+  A watch immediately excludes that video for this viewer. Existing relationships can also change
+  the order.
+</Flow>
+
+</TabItem>
+<TabItem label="Training">
+
+<Flow
+  steps={[
+    ['All viewers', '28 days of watches'],
+    ['Learn pairs', 'A followed by C'],
+    ['Save model', 'Ready for requests'],
+  ]}
+>
+  Training learns which videos follow one another across viewers. A new model can change the order
+  for many viewers.
+</Flow>
+
+</TabItem>
+</Tabs>
 
 The server reads up to 20 of the viewer’s latest watches. It excludes **all** videos they watched in the last 28 days, including those outside the latest 20. It also excludes blocked items and duplicates.
 
 Results come from three sources, in order. The response field `strategy` identifies the source of the first item.
 
-1. **Personalized** uses the current model and recent watches. A fresh watch can change the order immediately if the model already knows related videos.
+1. **Personalized** uses the current model and recent watches when a match exists.
 2. **Popular** fills free slots using watch counts from the last seven days. The server refreshes this list at startup, hourly and when training.
 3. **Seed** fills any remaining slots in the order you chose. A new viewer with no history can still get popular and seeded videos.
 

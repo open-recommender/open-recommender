@@ -1,7 +1,9 @@
 ---
-title: Evaluate and import
-description: Test next-watch predictions against popularity in a temporary database, then import recent watches.
+title: Evaluate and load watch history
+description: Compare the model with popularity in a temporary database before importing recent watches.
 ---
+
+import Cutoff from './_Cutoff.astro'
 
 Start with an offline comparison. It uses an in-memory SQLite database and leaves your running server untouched. Import only when you are ready to write to a project.
 
@@ -27,7 +29,12 @@ Use Node.js 26.15 and pnpm 12.29. Follow the [development setup](https://github.
 pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
 ```
 
-The cutoff separates training from prediction. The first three watches train the model. The fourth is the first watch for `u7` at or after the cutoff. Both strategies should find `film-C`. Look for `evaluation.eligible: 1` and `hits: 1` in both `popular` and `pctm`.
+<Cutoff>
+  The cutoff is midnight UTC on Dec 8. The last watch is the answer to predict for u7. Only the
+  first three watches train the model.
+</Cutoff>
+
+Both strategies should find `film-C` for `u7` in this example. Look for `evaluation.eligible: 1` and `hits: 1` in both `popular` and `pctm`.
 
 ### Read the report
 
