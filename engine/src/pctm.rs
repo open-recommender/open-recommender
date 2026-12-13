@@ -1,5 +1,7 @@
 //! Full-catalogue Probabilistic Collaborative Transition Model (PCTM).
 
+mod snapshot;
+
 use std::{
     collections::{HashMap, HashSet},
     fmt,
@@ -69,6 +71,7 @@ pub struct Pctm {
     index: HashMap<String, usize>,
     rows: Vec<Option<Vec<(usize, f32)>>>,
     log_popularity: Vec<f32>,
+    prior_order: Vec<usize>,
 }
 
 #[derive(Deserialize)]
@@ -108,7 +111,89 @@ impl Pctm {
             .into_iter()
             .map(|(id, n)| (id.to_owned(), n))
             .collect();
-        Self::from_rows(&Catalog { profile, catalog }, &model.rows)
+        let mut fitted = Self::from_rows(&Catalog { profile, catalog }, &model.rows)?;
+        fitted.rebuild_order();
+        Ok(fitted)
+    }
+
+    fn prior(&self, id: usize) -> f32 {
+        0.0 + self.profile.popularity() * self.log_popularity[id]
+    }
+
+    fn rebuild_order(&mut self) {
+        let mut order: Vec<_> = (0..self.catalog.len()).collect();
+        order.sort_unstable_by(|&a, &b| self.prior(b).total_cmp(&self.prior(a)).then(a.cmp(&b)));
+        self.prior_order = order;
+    }
+
+    fn sparse<S: AsRef<str>>(
+        &self,
+        history: &[S],
+        excluded: &[S],
+        limit: usize,
+    ) -> Result<Vec<Recommendation<'_>>, PctmError> {
+        let mut blocked = HashSet::new();
+        for id in history.iter().chain(excluded).map(AsRef::as_ref) {
+            validate_id(id).map_err(|_| PctmError::InvalidItemId)?;
+            if let Some(&i) = self.index.get(id) {
+                blocked.insert(i);
+            }
+        }
+        let mut scores = HashMap::new();
+        for (weight, source) in self
+            .profile
+            .weights(history.len())
+            .into_iter()
+            .zip(history.iter().rev())
+        {
+            if let Some(&i) = self.index.get(source.as_ref()) {
+                for &(id, evidence) in self.rows[i]
+                    .as_ref()
+                    .ok_or(PctmError::InvalidModel("missing history row"))?
+                {
+                    *scores.entry(id).or_insert(0.0_f32) += weight * evidence;
+                }
+            }
+        }
+        // Untouched items retain their prior order. Any beyond the first k
+        // eligible ones already lose to k peers, even before merging the lists.
+        let mut ranked = Vec::with_capacity(scores.len() + limit);
+        for (&id, &evidence) in &scores {
+            let score = evidence + self.prior(id);
+            if !score.is_finite() {
+                return Err(PctmError::ScoreOverflow);
+            }
+            if !blocked.contains(&id) {
+                ranked.push((id, score));
+            }
+        }
+        ranked.extend(
+            self.prior_order
+                .iter()
+                .copied()
+                .filter(|id| !blocked.contains(id) && !scores.contains_key(id))
+                .take(limit)
+                .map(|id| (id, self.prior(id))),
+        );
+        let order = |a: &(usize, f32), b: &(usize, f32)| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0));
+        if ranked.len() > limit {
+            ranked.select_nth_unstable_by(limit, order);
+            ranked.truncate(limit);
+        }
+        ranked.sort_unstable_by(order);
+        let mut output = [0; 50];
+        let ids = select(
+            ranked.iter().map(|pair| pair.0),
+            &mut output[..limit],
+            |id| blocked.contains(&id),
+        );
+        Ok(ids
+            .iter()
+            .map(|&id| Recommendation {
+                id: &self.catalog[id],
+                score: scores.get(&id).copied().unwrap_or_default() + self.prior(id),
+            })
+            .collect())
     }
 
     /// Rank the catalogue against an oldest-first history.
@@ -185,6 +270,7 @@ impl Pctm {
             index,
             rows: indexed,
             log_popularity,
+            prior_order: Vec::new(),
         })
     }
 
@@ -196,6 +282,19 @@ impl Pctm {
     ) -> Result<Vec<Recommendation<'_>>, PctmError> {
         if !(1..=50).contains(&limit) {
             return Err(PctmError::InvalidLimit);
+        }
+        if !self.prior_order.is_empty()
+            && history
+                .iter()
+                .rev()
+                .take(self.profile.max_history())
+                .filter_map(|id| self.index.get(id.as_ref()))
+                .filter_map(|&id| self.rows[id].as_ref())
+                .map(Vec::len)
+                .sum::<usize>()
+                < self.catalog.len() / 4
+        {
+            return self.sparse(history, excluded, limit);
         }
         let mut blocked = vec![false; self.catalog.len()];
         for id in history.iter().chain(excluded).map(AsRef::as_ref) {
@@ -282,5 +381,47 @@ impl Pctm {
             serde_json::to_string(&ids)
         }
         .map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod parity {
+    use super::*;
+
+    #[test]
+    fn sparse_and_full_scan_agree_bit_for_bit() -> Result<(), PctmError> {
+        let ids: Vec<_> = (0..2048).map(|i| i.to_string()).collect();
+        let mut training: Vec<_> = ids.chunks(4).collect();
+        training.extend(ids.chunks(3).step_by(5));
+        for profile in [
+            Profile::Ml1m,
+            Profile::Ml20m,
+            Profile::Sports,
+            Profile::Beauty,
+            Profile::Toys,
+        ] {
+            let mut model = Pctm::fit_histories(profile, &training)?;
+            let order = std::mem::take(&mut model.prior_order);
+            for len in [0, 1, 7, 20, 50, 201] {
+                let history: Vec<_> = (0..len).map(|i| ids[(i * 13) % 41].as_str()).collect();
+                for limit in [1, 10, 50] {
+                    let excluded = ["0", "3", "unknown", "3", "33"];
+                    let dense = model.recommend(&history, &excluded, limit)?;
+                    let expected: Vec<_> = dense
+                        .iter()
+                        .map(|r| (r.id.to_owned(), r.score.to_bits()))
+                        .collect();
+                    model.prior_order.clone_from(&order);
+                    let actual: Vec<_> = model
+                        .sparse(&history, &excluded, limit)?
+                        .iter()
+                        .map(|r| (r.id.to_owned(), r.score.to_bits()))
+                        .collect();
+                    assert_eq!(actual, expected);
+                    model.prior_order.clear();
+                }
+            }
+        }
+        Ok(())
     }
 }

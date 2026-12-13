@@ -1,6 +1,6 @@
 [package]
 name = "recommender-engine"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "An embeddable Probabilistic Collaborative Transition Model recommender"
 repository = "https://github.com/open-recommender/open-recommender"

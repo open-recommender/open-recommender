@@ -9,7 +9,7 @@ Add the engine as a Cargo dependency from the project's Git repository.
 
 ```toml
 [dependencies]
-recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.2.0" }
+recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.3.0" }
 ```
 
 ```rust
@@ -31,6 +31,25 @@ history is excluded, and the result can have fewer items than requested.
 
 Run the embedded example from this repository with
 `cargo run -p recommender-engine --example embedded`.
+
+## Save and restore
+
+The same portable, versioned binary works in Rust and Node.js. It is limited to 64 MiB and has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+
+```rust
+use recommender_engine::{Pctm, Profile};
+use std::fs;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
+    let bytes = model.serialize()?;
+    fs::write("model.bin", &bytes)?;
+    let bytes = fs::read("model.bin")?;
+    let restored = Pctm::deserialize(&bytes)?;
+    println!("{:?}", restored.recommend(&["A"], &[], 2)?);
+    Ok(())
+}
+```
 
 ## Build the CLI and WebAssembly module
 
@@ -69,6 +88,7 @@ For persisted models, `train` takes `profile: "ml1m"`, `width: 0` and `minSuppor
 
 ```sh
 z3 -T:10 proofs/pctm.smt2
+z3 -T:10 proofs/embedded.smt2
 kani proofs/ranking.rs --exact --harness ranking_contract
 cargo anneal setup
 cargo anneal verify --request engine/proof-request.json --receipt-out target/eligibility-receipt.json
@@ -83,3 +103,5 @@ Kani 0.68.0 runs the production selection loop with four ordered symbolic 16-bit
 Anneal 0.2.0-alpha.18 targets only `eligible` on x86-64 Linux. Its contract covers termination and all four exclusion and duplication cases. CI runs the verifier and checks its fresh receipt against the hashes of the Rust source, Lean specification and proof. The receipt must identify `eligible` as body 0, the entry point used in `Spec.specs`. It must also show that `Proof.verify` proves `Expected.claim` for the captured program. CI requires Linux process isolation, kernel replay and no admissions, taints or specification warnings.
 
 The verifier assumes a faithful compiler capture and experimental MIR semantics. It does not prove that the deployed Wasm binary matches the captured source. Floating-point scoring, ID conversion and storage rely on parity and integration tests. Only trust receipts from a known verifier run. The [release check](../README.md#verify-an-official-release) retrieves the receipt from the matching workflow attempt.
+
+The [embedded arithmetic checks](../proofs/embedded.smt2) cover the untouched-candidate cutoff under a common total order and the byte budget for one validated snapshot row. They do not prove the decoder or Rust implementation. Separate tests compare sparse and full ranking score bits, mutate rehashed snapshots and exchange v1 files between native Rust and the packaged Node module.

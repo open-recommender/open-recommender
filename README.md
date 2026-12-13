@@ -18,7 +18,7 @@ const ids = await reco.recommend('viewer-42', { limit: 10 })
 
 [Run the Node example](examples/embedded.mjs) · [Reproduce inference timings](benchmarks/README.md#embedded-recommendation-latency)
 
-The v0.2 engine is available from the `main` branch. Run it inside a Node.js or Rust app using watch histories your app already stores. The v0.1.0 server and TypeScript SDK remain available from GitHub Releases for HTTP integrations.
+The v0.3 engine is available from the `main` branch. Run it inside a Node.js or Rust app using watch histories your app already stores. The v0.1.0 server and TypeScript SDK remain available from GitHub Releases for HTTP integrations.
 
 Use Node 26.15, pnpm 12.29 and stable Rust with rustup to build the Node.js ESM package from a checkout.
 
@@ -31,7 +31,7 @@ pnpm build:core
 npm pack ./core --ignore-scripts
 ```
 
-Install the resulting `open-recommender-core-0.2.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.2.0.tgz`. Run this in an ESM module.
+Install the resulting `open-recommender-core-0.3.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.3.0.tgz`. Run this in an ESM module.
 
 ```js
 import { Recommender } from '@open-recommender/core'
@@ -46,6 +46,8 @@ try {
   model.dispose()
 }
 ```
+
+Save and restore the model with `model.serialize()` and `await Recommender.deserialize(bytes)`. The portable, versioned binary is limited to 64 MiB and has a SHA-256 integrity checksum. Load only trusted files; the checksum does not authenticate their source. Viewer histories are not included and must be stored separately. See the [core README](core/README.md#save-and-restore) for a file example.
 
 See the [embedded engine guide](https://open-recommender.github.io/open-recommender/embedded/) for scored results and native Rust usage.
 

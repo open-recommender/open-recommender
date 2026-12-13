@@ -29,6 +29,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends z3
           z3 -T:10 proofs/pctm.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
+          z3 -T:10 proofs/embedded.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
       - name: Verify transactional storage contracts
         shell: bash
         run: |
