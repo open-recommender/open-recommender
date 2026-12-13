@@ -5,7 +5,9 @@ info:
   description: |
     Each server-side bearer token identifies one project and one access scope.
     Use HTTPS outside localhost. Keep both keys out of browsers.
-    All responses are private and carry a unique requestId. JSON payloads are
+    Unknown paths return 404. Unsupported methods on known paths return 405
+    with the permitted methods in Allow after authentication.
+    All JSON responses are private and carry a unique requestId. JSON payloads are
     limited to 8192 bytes on /v1 and 1048576 bytes on /admin.
 servers:
   - url: http://127.0.0.1:8787
@@ -41,6 +43,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WatchReceipt' }
         '400': { $ref: '#/components/responses/Invalid' }
+        '415': { $ref: '#/components/responses/UnsupportedMedia' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -79,6 +82,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Ranking' }
         '400': { $ref: '#/components/responses/Invalid' }
+        '415': { $ref: '#/components/responses/UnsupportedMedia' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -108,6 +112,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Done' }
         '400': { $ref: '#/components/responses/Invalid' }
+        '415': { $ref: '#/components/responses/UnsupportedMedia' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/TooLarge' }
@@ -132,6 +137,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Done' }
         '400': { $ref: '#/components/responses/Invalid' }
+        '415': { $ref: '#/components/responses/UnsupportedMedia' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/TooLarge' }
@@ -159,6 +165,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Done' }
         '400': { $ref: '#/components/responses/Invalid' }
+        '415': { $ref: '#/components/responses/UnsupportedMedia' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/TooLarge' }
@@ -313,6 +320,8 @@ components:
             - user_deleted
             - item_blocked
             - not_found
+            - method_not_allowed
+            - unsupported_media_type
             - idempotency_conflict
             - payload_too_large
             - quota_exceeded
@@ -332,8 +341,13 @@ components:
             required: [requestId]
             properties:
               requestId: { $ref: '#/components/schemas/RequestId' }
+    UnsupportedMedia:
+      description: Send the request body as application/json
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     Invalid:
-      description: Invalid JSON, fields, media type, timestamp or key format
+      description: Invalid UTF-8, JSON, fields, timestamp or key format
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

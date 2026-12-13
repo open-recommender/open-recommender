@@ -114,6 +114,18 @@ await Promise.all(
         assert.equal((await checkResponse(forbidden, operation, 403))['code'], 'forbidden')
 
         const key = admin ? adminKey : apiKey
+        const headers = { Authorization: 'Bearer ' + key }
+        const wrong = await app.request(path, { method: 'PATCH', headers })
+        assert.equal(wrong.status, 405)
+        assert.equal(wrong.headers.get('allow'), method === 'GET' ? 'GET, HEAD' : method)
+        assert.match(await wrong.text(), /"code":"method_not_allowed"/u)
+        if (request !== undefined) {
+          const plain = await app.request(path, { method, headers, body: '{}' })
+          assert.equal(
+            (await checkResponse(plain, operation, 415))['code'],
+            'unsupported_media_type',
+          )
+        }
         const success = await send(key)
         if (path === '/v1/events') {
           assert.equal((await checkResponse(success, operation, 201))['duplicate'], false)

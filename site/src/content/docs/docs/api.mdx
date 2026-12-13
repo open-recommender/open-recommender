@@ -196,7 +196,9 @@ Use the response `code` and `requestId` for diagnosis. The SDK retries a transie
 | 400 or 413  | Check inputs, timestamp and payload size                                          |
 | 401         | Check the bearer token                                                            |
 | 403         | Check key scope, deleted viewers and blocked items                                |
-| 404         | Check the HTTP method and path                                                    |
+| 404         | Check the request path                                                            |
+| 405         | Use an HTTP method listed in the response’s `Allow` header                        |
+| 415         | Send JSON with `Content-Type: application/json`                                   |
 | 409         | Restore the original request body or choose a new key for a new operation         |
 | 429         | Check configured usage or catalog limits. Wait until `resetAt` when provided      |
 | 503         | Retry `/v1` briefly with unchanged inputs. Check status before repeating training |

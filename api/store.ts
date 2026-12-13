@@ -55,6 +55,8 @@ const statuses = {
   user_deleted: 403,
   item_blocked: 403,
   not_found: 404,
+  method_not_allowed: 405,
+  unsupported_media_type: 415,
   idempotency_conflict: 409,
   payload_too_large: 413,
   quota_exceeded: 429,

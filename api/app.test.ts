@@ -167,6 +167,17 @@ await test('separate admin and service credentials, no caller-supplied project',
   const headers = { Authorization: 'Bearer ' + apiKey }
   const missing = await app.request('/v1/events', { method: 'POST' })
   assert.equal(missing.status, 401)
+  const unknown = await app.request('/v1/unknown', { headers })
+  assert.equal(unknown.status, 404)
+  assert.equal(unknown.headers.has('Allow'), false)
+  const damaged = Buffer.from(JSON.stringify(event('U', 'A', 'x')))
+  damaged[damaged.indexOf('U')] = 255
+  const rejected = await app.request('/v1/events', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: damaged,
+  })
+  assert.equal(rejected.status, 400)
   assert.equal(missing.headers.get('WWW-Authenticate'), 'Bearer')
   assert.equal((await app.request('/admin/status', { headers })).status, 403)
   assert.equal(
@@ -179,7 +190,13 @@ await test('separate admin and service credentials, no caller-supplied project',
     403,
   )
   assert.equal(
-    (await app.request('/v1/events', { method: 'POST', headers, body: '{bad json' })).status,
+    (
+      await app.request('/v1/events', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: '{bad json',
+      })
+    ).status,
     400,
   )
   assert.equal((await track({ ...event('U', 'A', 'x'), projectId: 'Q' })).status, 400)
