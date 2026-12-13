@@ -84,7 +84,11 @@ void test('the HTTP API matches the reference on the same synthetic watches', as
   assert.equal((await post('/admin/train')).status, 200)
   const response = await post('/v1/recommendations', { userId: '0', limit: 10 })
   assert.equal(response.status, 200)
-  assert.partialDeepStrictEqual(await response.json(), {
+  const body: unknown = await response.json()
+  assert.ok(body !== null && typeof body === 'object' && 'requestId' in body)
+  assert.equal(typeof body.requestId, 'string')
+  assert.deepEqual(body, {
+    requestId: body.requestId,
     items: expected.ml1m,
     strategy: 'personalized',
     modelVersion: 'v1',

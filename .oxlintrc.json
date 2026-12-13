@@ -103,6 +103,18 @@
   ],
   "overrides": [
     {
+      "files": ["api/**/*.test.ts", "tests/pctm.test.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "partialDeepStrictEqual",
+            "message": "Use deepEqual for recommendations. Partial array comparisons allow extra items."
+          }
+        ]
+      }
+    },
+    {
       "files": ["site/**/*.tsx", "site/**/*.ts", "dashboard/**/*.tsx", "site/**/*.astro"],
       "rules": {
         "react/react-in-jsx-scope": "off",
