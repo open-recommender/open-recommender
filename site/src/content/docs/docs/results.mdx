@@ -26,7 +26,7 @@ On MovieLens 100K we used the order of ratings and ignored their values. We trai
 | Training-period popularity |                    9 |  8.49% |                         76 |
 | PCTM                       |                    7 |  6.60% |                        532 |
 
-PCTM suggested a wider range of films but missed two more targets. The sample is small and rating order may differ from viewing order. Python, Rust and Node agreed on all 106 ordered lists and 1,060 scores.
+PCTM suggested a wider range of films but missed two more targets. The sample is small and rating order may differ from viewing order. Python, Rust and Node agreed on all 106 ordered lists and 1,060 scores. Spotify’s original implementation matched every rank and score on Linux x86-64. On macOS ARM64 it returned the same rankings, but 16 scores differed at the float32 bit level.
 
 [Recorded results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/movielens.json) · [MovieLens 100K source and terms](https://grouplens.org/datasets/movielens/100k/)
 

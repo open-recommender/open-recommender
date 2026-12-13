@@ -66,7 +66,7 @@ SCALE_BASELINE=/path/to/baseline/core node benchmarks/scale.ts > /tmp/open-recom
 
 ## MovieLens 100K chronological holdout
 
-Native Rust, the Node Wasm package and Python Embedded independently fit the same data with the `ml1m` profile. All **106 ordered top tens** and all **1,060 float32 scores** matched across the three OpenRecommender runtimes. The pinned Spotify reference on macOS ARM64 also returned the same 106 ordered lists, with 1,044 of 1,060 scores matching at the float32 bit level. [Aggregate results](movielens.json) include the input and ranking digests.
+Native Rust, the Node Wasm package and Python Embedded independently fit the same data with the `ml1m` profile. All **106 ordered top tens** and all **1,060 float32 scores** matched across the three OpenRecommender runtimes. The [Spotify reference on Linux x86-64](movielens-linux.json) produced the same ranking digest under CPython 3.10.12 and NumPy 1.26.4. The pinned Spotify reference on macOS ARM64 also returned the same 106 ordered lists, with 1,044 of 1,060 scores matching at the float32 bit level. [Aggregate results](movielens.json) include the input and ranking digests.
 
 | Method                  | Hits | Hit@10 | NDCG@10 | Distinct recommended movies |
 | ----------------------- | ---: | -----: | ------: | --------------------------: |
