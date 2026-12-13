@@ -51,8 +51,8 @@ async function setup(t: TestContext, source: 'file' | 'stdin' = 'file', loseResp
   assert.ok(address && typeof address !== 'string')
   const baseUrl = `http://127.0.0.1:${address.port}`
 
-  function run(lines: string[], args: string[] = [], extra: Record<string, string> = {}) {
-    const input = Buffer.from(lines.join('\r\n') + '\r\n')
+  function run(lines: string[] | Buffer, args: string[] = [], extra: Record<string, string> = {}) {
+    const input = Buffer.isBuffer(lines) ? lines : Buffer.from(lines.join('\r\n') + '\r\n')
     if (source === 'file') writeFileSync(file, input)
     const env = { API_KEY: apiKey, BASE_URL: baseUrl, ...extra }
     return new Promise<{ failed: boolean; stdout: string; stderr: string }>((resolve) => {
@@ -134,4 +134,31 @@ for (const source of ['file', 'stdin'] as const) {
     assert.equal(calls.length, 5)
     assert.equal(store.status(Date.now()).usage.events, 3)
   })
+
+  void test(`invalid UTF-8 in a viewer ID from ${source} must fail before upload`, async (t) => {
+    const { run, calls } = await setup(t, source)
+    const input = Buffer.from(a + '\n' + b + '\n')
+    input[input.lastIndexOf('private-viewer')] = 0xff
+    const result = await run(input)
+    assert.ok(result.failed)
+    assert.match(result.stderr, /UTF-8/u)
+    assert.doesNotMatch(result.stderr + result.stdout, /private-/u)
+    assert.deepEqual(calls, [])
+    const valid = await run([row('c', '영상�')])
+    assert.equal(valid.failed, false, valid.stderr)
+  })
 }
+
+await test('a split UTF-8 character is valid but a truncated final sequence is not', async (t) => {
+  const { run, calls } = await setup(t)
+  const event = row('c', '한')
+  const padding = ' '.repeat(65535 - event.indexOf('한'))
+  const input = Buffer.from(padding + event + '\n')
+  const truncated = await run(Buffer.concat([input, Buffer.from([0xe1])]))
+  assert.ok(truncated.failed)
+  assert.match(truncated.stderr, /UTF-8/u)
+  assert.deepEqual(calls, [])
+  const result = await run(input)
+  assert.equal(result.failed, false, result.stderr)
+  assert.equal(calls.length, 1)
+})

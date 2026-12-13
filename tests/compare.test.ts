@@ -388,3 +388,13 @@ void test('resampling is repeatable across uneven groups of wins, ties and losse
   })
   assert.deepEqual(paired(pairs), paired(pairs))
 })
+
+await test('invalid UTF-8 cannot silently change a comparison target', () => {
+  const input = Buffer.from(line('viewer', 'video', -1) + '\n' + line('viewer', 'target', 0))
+  input[input.indexOf('target')] = 0xff
+  const result = spawnSync(process.execPath, [script, '-', cutoff], { input, encoding: 'utf8' })
+  assert.equal(result.status, 1)
+  assert.equal(result.stdout, '')
+  assert.match(result.stderr, /UTF-8/u)
+  assert.doesNotMatch(result.stderr, /private-/u)
+})
