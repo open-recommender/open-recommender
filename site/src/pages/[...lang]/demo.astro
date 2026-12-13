@@ -15,6 +15,11 @@ const description = ko
   <div class="intro">
     <h1>{title}</h1>
     <p>{description}</p>
+    <p>{!snapshot ? (ko
+      ? '서버와 같은 PCTM으로 추천합니다. 처음에는 인기순으로 정렬합니다. 영상을 고르면 아직 보지 않은 모든 영상의 점수를 다시 계산합니다.'
+      : 'This demo uses the same PCTM as the server. The list starts in popularity order. Pick a video to score every unseen video again.') : ko
+      ? '이 로컬 실험은 이전 근사 방식으로 최근 시청 기록 최대 20건을 반영하고 빈자리를 인기순으로 채웁니다. 서버의 PCTM은 최근 최대 200건을 반영해 학습 목록 전체를 평가합니다.'
+      : 'This local experiment uses an earlier approximation with up to 20 watches and fills gaps by popularity. On the server, PCTM uses up to 200 watches to score the full training catalog.'}</p>
   </div>
   <Demo client:load snapshot={snapshot} ko={ko} />
   <noscript>{ko ? '데모를 실행하려면 JavaScript와 WebAssembly를 켜세요.' : 'Enable JavaScript and WebAssembly to try the recommendation engine.'}</noscript>
@@ -29,8 +34,8 @@ const description = ko
         : 'Labels are categories. There are no playable clips. Each reason names the most influential video in your history and the number of viewers who watched the suggested video within 20 plays after it. Only connections supported by at least five viewers are included.'}</p>
       <Credit/>
     </> : <p>{ko
-      ? '가상의 영상 16편과 시청 순서 8개로 만든 예시입니다. 추천 이유에는 해당 영상을 고르는 데 쓰인 내 시청 기록 한 건을 표시합니다. 벤치마크는 별도의 실제 공개 데이터로 측정했습니다.'
-      : 'This example uses 16 fictional videos and eight watch sequences. Each personalized suggestion names one watch that contributed to its score. The benchmark uses a separate, real dataset.'}</p>}
+      ? '가상의 영상 16편과 시청 순서 8개로 만든 예시입니다. 추천 이유에는 점수에 영향을 준 시청 기록 한 건을 표시합니다. 직접 연결이 없는 영상도 시청 횟수가 적으면 가산점으로 순위에 오를 수 있습니다. 벤치마크는 별도의 실제 공개 데이터로 측정했습니다.'
+      : 'This example uses 16 fictional videos and eight watch sequences. A reason names one watch that contributed to the score. A video with no direct connection can also rank highly because less popular videos receive a boost. The benchmark uses a separate, real dataset.'}</p>}
     <p>{ko
       ? 'Rust 추천 엔진이 브라우저에서 WebAssembly로 실행됩니다. 선택한 기록은 이 탭에만 남으며 초기화하거나 페이지를 다시 열면 사라집니다.'
       : 'The Rust engine runs in this browser via WebAssembly. Your choices stay in this tab and clear on reset or reload.'}</p>

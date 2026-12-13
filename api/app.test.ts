@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test, type TestContext } from 'node:test'
 import { loadEngine } from '../runtime/engine.ts'
@@ -118,7 +119,7 @@ await test('opt-in model, immediate personalization and disabling preserve popul
   })
   assert.partialDeepStrictEqual((await request('/admin/train')).body, { modelVersion: 'v1' })
   assert.partialDeepStrictEqual((await recommend('U')).body, {
-    items: ['B', 'D'],
+    items: ['B'],
     strategy: 'personalized',
     modelVersion: 'v1',
   })
@@ -235,4 +236,57 @@ await test('deletion revokes access, drops model and popularity, keeps billing',
     modelVersion: null,
   })
   assert.deepEqual(store.status(NOW).usage, { events: 2, recommendations: 2, items: 3 })
+})
+
+await test('ML-1M scores the training catalogue only, with no seed completion for returning users', async (t) => {
+  const { request, track, recommend } = setup(t)
+  await request('/admin/seed', { items: ['D'] })
+  await track(event('guide', 'A', '1', NOW - 2))
+  await track(event('guide', 'C', '2', NOW - 1))
+  await track(event('guide', 'B', '3'))
+  await track(event('u7', 'A', '4'))
+  await request('/admin/train')
+  assert.partialDeepStrictEqual((await recommend('u7')).body, {
+    strategy: 'personalized',
+    modelVersion: 'v1',
+    items: ['C', 'B'],
+  })
+  assert.partialDeepStrictEqual((await recommend('new')).body, {
+    strategy: 'popular',
+    modelVersion: null,
+  })
+  await track(event('u7', 'C', '5'))
+  await track(event('u7', 'B', '6'))
+  assert.partialDeepStrictEqual((await recommend('u7')).body, {
+    strategy: 'empty',
+    modelVersion: 'v1',
+    items: [],
+  })
+})
+
+await test('a transition below the first hundred beats an unlinked item with the same frequency', async (t) => {
+  const { store, track, request, recommend } = setup(t)
+  // All targets tie by evidence. The background-only item wins a SHA-256 tie if the last link is lost.
+  const ordered = Array.from({ length: 102 }, (_, i) => ({
+    digest: createHash('sha256').update(String(i)).digest('hex'),
+    id: String(i),
+  }))
+    .toSorted((a, b) => a.digest.localeCompare(b.digest))
+    .map((entry) => entry.id)
+  const background = ordered[0]
+  const last = ordered.at(-1)
+  assert.ok(background && last)
+  await track(event('single', background, 'single'))
+  await track(event('u7', 'source', 'seen'))
+  for (const item of ordered.slice(1)) {
+    store.track({ userId: item, itemId: 'source', eventId: 'a' + item, watchedAt: NOW - 1 }, NOW)
+    store.track({ userId: item, itemId: item, eventId: 'b' + item, watchedAt: NOW }, NOW)
+  }
+  assert.equal((await request('/admin/train')).status, 200)
+  for (const itemId of ordered.slice(1, -1)) store.block(itemId)
+  assert.partialDeepStrictEqual((await recommend('u7')).body, {
+    strategy: 'personalized',
+    modelVersion: 'v1',
+    items: [last, background],
+  })
 })

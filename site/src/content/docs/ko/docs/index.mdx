@@ -83,14 +83,16 @@ Git, Docker, curl을 준비하고 모든 명령을 같은 Bash 또는 Zsh 터미
 
 5. ### 개인화 추천 확인하기
 
-   다른 시청자가 `film-A`에 이어 `film-C`를 시청한 기록을 저장합니다. 모델을 한 번 학습한 뒤 `u7`의 추천 목록을 앞과 같은 조건으로 다시 요청합니다. 이 예제에서는 두 영상의 시청 시각이 같아 이벤트 ID로 순서를 정합니다.
+   다른 시청자 `u9`가 `film-A` → `film-C` → `film-B` 순서로 본 기록을 저장합니다. 세 영상의 시청 시각이 같아 이벤트 ID 끝에 1, 2, 3을 붙여 순서를 정합니다. 모델을 학습한 뒤 `u7`에게 다시 두 편을 추천해 보세요.
 
    ```sh
-   for item in film-A film-C; do
+   step=0
+   for item in film-A film-C film-B; do
+     step=$((step + 1))
      curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
        -H "Authorization: Bearer $API_KEY" \
        -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"demo-$item","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
+   {"eventId":"demo-$step","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
    JSON
    done
 
@@ -103,7 +105,7 @@ Git, Docker, curl을 준비하고 모든 명령을 같은 Bash 또는 Zsh 터미
      -d '{"userId":"u7","limit":2}'
    ```
 
-   응답에서 `"items":["film-C","film-B"]`, `"strategy":"personalized"`, `"modelVersion":"v1"`을 확인하세요. 모델이 `film-A` 다음에 `film-C`를 시청한 패턴을 학습해 `film-C`가 첫 번째로 올라옵니다. 두 번째 자리는 기본 추천 목록에서 채웁니다. 자세한 내용은 [추천 순위를 정하는 방법](./ranking/)을 참고하세요. 시청 기록을 유지하면서 개인화를 끄려면 [`DELETE /admin/model`](./api/#관리-작업)을 호출하세요.
+   응답에서 `"items":["film-C","film-B"]`, `"strategy":"personalized"`, `"modelVersion":"v1"`을 확인하세요. `film-C`와 `film-B`는 학습 기록에 한 번씩 등장합니다. `film-A` 바로 뒤에 나온 `film-C`가 한 편을 건너뛰고 나온 `film-B`보다 높은 점수를 받습니다. 두 영상 모두 모델이 골랐습니다. 자세한 내용은 [추천 순위를 정하는 방법](./ranking/)을 참고하세요. 시청 기록을 유지하면서 개인화를 끄려면 [`DELETE /admin/model`](./api/#관리-작업)을 호출하세요.
 
 </Steps>
 

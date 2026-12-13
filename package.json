@@ -60,6 +60,7 @@
       ".": {
         "entry": [
           "benchmarks/compare.ts",
+          "benchmarks/pctm.ts",
           "scripts/*.ts",
           "tests/*.test.ts",
           "api/*.test.ts"

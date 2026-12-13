@@ -2,18 +2,18 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Deserialize;
 
-use crate::{Model, Row, WINDOW, tie_key, validate_id};
+use crate::{Model, Row, WINDOW, profile::Profile, tie_key, validate_id};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Request {
-    histories: Vec<Vec<String>>,
-    min_support: usize,
-    width: usize,
+    pub(super) histories: Vec<Vec<String>>,
+    pub(super) min_support: usize,
+    pub(super) width: usize,
+    pub(super) profile: Option<Profile>,
 }
 
-/// A distance contributes 1/d each time a pair occurs. Sum within each
-/// distance first, so the order of histories does not change roundoff.
+/// Accumulate at each distance before weighting, independent of viewer order.
 #[derive(Clone, Default)]
 struct Evidence {
     contributions: [f64; WINDOW],
@@ -23,8 +23,12 @@ struct Evidence {
 
 impl Evidence {
     #[expect(clippy::cast_precision_loss, reason = "distance is in 1..=20")]
-    fn add(&mut self, user: usize, offset: usize) {
-        self.contributions[offset] += 1.0 / (offset + 1) as f64;
+    fn add(&mut self, user: usize, offset: usize, legacy: bool) {
+        self.contributions[offset] += if legacy {
+            1.0 / (offset + 1) as f64
+        } else {
+            1.0
+        };
         if self.last_user != Some(user) {
             self.last_user = Some(user);
             self.support += 1;
@@ -62,23 +66,42 @@ fn accumulate(
     histories: &[Vec<usize>],
     occurrences: &[Occurrence],
     evidence: &mut [Evidence],
+    distances: Option<&[f32]>,
 ) -> Vec<(usize, f64, usize)> {
     let mut touched = Vec::new();
     for &(user, position) in occurrences {
-        let following = histories[user][position + 1..].iter().take(WINDOW);
+        let following = histories[user][position + 1..]
+            .iter()
+            .take(distances.map_or(WINDOW, <[f32]>::len));
         for (offset, &target) in following.enumerate() {
             let pair = &mut evidence[target];
             if pair.support == 0 {
                 touched.push(target);
             }
-            pair.add(user, offset);
+            pair.add(user, offset, distances.is_none());
         }
     }
     touched
         .into_iter()
         .map(|target| {
             let pair = std::mem::take(&mut evidence[target]);
-            (target, pair.contributions.iter().sum(), pair.support)
+            let count = match distances {
+                None => pair.contributions.iter().sum(),
+                Some(weights) => {
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        reason = "PCTM uses float32 sparse counts"
+                    )]
+                    let weighted: f32 = pair
+                        .contributions
+                        .iter()
+                        .zip(weights)
+                        .map(|(&n, &w)| n as f32 * w)
+                        .sum();
+                    f64::from(weighted)
+                }
+            };
+            (target, count, pair.support)
         })
         .collect()
 }
@@ -87,6 +110,10 @@ pub(super) fn train(request: &Request) -> Result<Model<&str>, String> {
     if request.min_support == 0 {
         return Err("minSupport must be positive".to_owned());
     }
+    if request.profile.is_some() && (request.width != 0 || request.min_support != 1) {
+        return Err("PCTM requires full rows and minSupport 1".to_owned());
+    }
+    let distances = request.profile.map(Profile::distances);
     let mut unique = HashSet::new();
     for id in request.histories.iter().flatten() {
         validate_id(id)?;
@@ -101,16 +128,43 @@ pub(super) fn train(request: &Request) -> Result<Model<&str>, String> {
     let mut evidence = vec![Evidence::default(); catalog.len()];
     let mut rows: Vec<Row<_>> = Vec::with_capacity(catalog.len());
     for (&source, occurrences) in catalog.iter().zip(positions) {
-        let mut scores = accumulate(&histories, &occurrences, &mut evidence);
+        let mut scores = accumulate(
+            &histories,
+            &occurrences,
+            &mut evidence,
+            distances.as_deref(),
+        );
+        // The denominator of the posterior is constant across candidate items.
+        if let Some(profile) = request.profile {
+            for (_, count, _) in &mut scores {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_precision_loss,
+                    reason = "reference PCTM stores float32 evidence"
+                )]
+                let value =
+                    libm::log1p(f64::from(*count as f32 * size as f32 / profile.tau())) as f32;
+                *count = f64::from(value);
+            }
+        }
         scores.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         if request.width != 0 {
             scores.truncate(request.width);
         }
-        // The public demo suppresses rare edges *after* the width cutoff.
+        // The filtered KuaiRand experiment suppresses rare edges *after* the width cutoff.
         let neighbors = scores
             .into_iter()
             .filter(|&(_, _, support)| support >= request.min_support)
-            .map(|(id, count, _)| (catalog[id], libm::log1p(count * f64::from(size) / 150.0)))
+            .map(|(id, count, _)| {
+                (
+                    catalog[id],
+                    if request.profile.is_some() {
+                        count
+                    } else {
+                        libm::log1p(count * f64::from(size) / 150.0)
+                    },
+                )
+            })
             .collect();
         rows.push((source, neighbors));
     }

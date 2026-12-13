@@ -84,6 +84,8 @@ Before switching traffic, pause writes and account for changes since the snapsho
 
 ## Upgrade and roll back
 
+The first time the server opens a version 1 SQLite database, it upgrades the schema to version 2. It retains watches, usage and the personalization setting, then discards the old model. When personalization is enabled, startup maintenance retrains from retained watches. Check `GET /admin/status` for the new `modelVersion`, which tracks model updates separately from the database schema.
+
 This is a development preview. Record the working Git commit, image tag and database path before upgrading. Use a different image tag for the new build. Do not assume a newer database is compatible with the older server.
 
 1. Back up the running database. Restore it to a separate file and start the new image on the test port with that file.

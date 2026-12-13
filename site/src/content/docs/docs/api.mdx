@@ -133,9 +133,13 @@ On the fresh server, HTTP 200 returns just two IDs. `u7` has seen `film-A`, so o
 }
 ```
 
-Results exclude duplicates, blocked videos and everything the viewer watched in the last 28 days. The latest 20 watches guide personalization. Resolve titles, thumbnails and access rights in your catalog.
+Results exclude duplicates, blocked videos and everything the viewer watched in the last 28 days. Personalization uses up to 200 recent watches. Resolve titles, thumbnails and access rights in your catalog.
 
-`strategy` describes the first item. Related videos (`personalized`) come first, then popular videos (`popular`), then the starter list (`seed`). If nothing qualifies, `items` is `[]` and `strategy` is `empty`.
+Use `strategy` to see how the server chose the results. `modelVersion` identifies the model used for this request, even when PCTM returns an empty list. It is `null` if the request used no model.
+
+- **`personalized`** — With an active model and watch history, [PCTM](../ranking/) scores the entire training catalog. The list can be short because no other source fills gaps.
+- **`popular` or `seed`** — Without a model or history, the server ranks videos by seven-day popularity and fills remaining slots from the starter list. The first item determines `strategy`.
+- **`empty`** — When the chosen method has no eligible items, `items` is `[]`.
 
 In the [TypeScript SDK](../sdk/), `track()` returns `{ eventId, duplicate }` and `recommend()` returns only the item IDs. Use HTTP directly for ranking details and admin operations.
 
@@ -156,7 +160,7 @@ Supply up to 1,000 unique starter IDs in display order. Send `{"items":[]}` to c
 
 After deletion, the server rejects watches and recommendations for that viewer ID for 28 days plus five minutes. Recorded usage stays counted.
 
-New projects use popularity and the starter list. To build a model, at least one viewer must have two unblocked watches in the past 28 days. With less history, training still returns HTTP 200 with `modelVersion: null`.
+Training uses watches of unblocked videos from the past 28 days. Even one watch can create a model. A viewer who already saw that one video may get an empty list. If there are no qualifying watches, training returns HTTP 200 with `modelVersion: null`.
 
 Check `GET /admin/status` after recording the watch and requesting recommendations once. Use the admin key for this call.
 

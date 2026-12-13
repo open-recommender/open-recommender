@@ -2,12 +2,18 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Row, WINDOW, selection::select, tie_key, validate_id};
+use crate::{
+    Row, WINDOW,
+    pctm::{Catalog, Pctm},
+    selection::select,
+    tie_key, validate_id,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Request {
     history: Vec<String>,
+    pctm: Option<Catalog>,
     rows: Vec<Row<String>>,
     popular: Vec<String>,
     seed: Vec<String>,
@@ -25,8 +31,8 @@ enum Strategy {
 }
 
 #[derive(Serialize)]
-pub(super) struct Recommendation<'a> {
-    items: Vec<&'a str>,
+pub(super) struct Recommendation {
+    items: Vec<String>,
     strategy: Strategy,
 }
 
@@ -97,9 +103,22 @@ fn score<'a>(history: &[String], rows: &RowIndex<'a>) -> Result<Vec<&'a str>, St
     Ok(ordered.into_iter().map(|(id, _, _)| id).collect())
 }
 
-pub(super) fn rank(request: &Request) -> Result<Recommendation<'_>, String> {
+pub(super) fn rank(request: &Request) -> Result<Recommendation, String> {
     if !(1..=50).contains(&request.limit) {
         return Err("limit must be 1 to 50".to_owned());
+    }
+    if let Some(catalog) = &request.pctm {
+        if !request.popular.is_empty() || !request.seed.is_empty() {
+            return Err("PCTM cannot blend starter or popularity lists".to_owned());
+        }
+        let model = Pctm::from_rows(catalog, &request.rows)?;
+        let items = model.recommend(&request.history, &request.excluded, request.limit)?;
+        let strategy = if items.is_empty() {
+            Strategy::Empty
+        } else {
+            Strategy::Personalized
+        };
+        return Ok(Recommendation { items, strategy });
     }
     let blocked = request.excluded.iter().chain(&request.history);
     let fallback = request.popular.iter().chain(&request.seed);
@@ -124,7 +143,7 @@ pub(super) fn rank(request: &Request) -> Result<Recommendation<'_>, String> {
         None => Strategy::Empty,
     };
     Ok(Recommendation {
-        items: items.to_vec(),
+        items: items.iter().map(|&id| id.to_owned()).collect(),
         strategy,
     })
 }

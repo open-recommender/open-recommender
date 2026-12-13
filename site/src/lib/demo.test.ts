@@ -32,6 +32,32 @@ await test('the bundled sample starts with popularity and excludes every watched
   assert.equal(recommend(engine, data, all).strategy, 'empty')
 })
 
+await test('the fictional demo follows the upstream ML1M rankings, including unconnected items', () => {
+  const data = example(engine)
+  for (const [history, expected] of [
+    [['1'], ['9', '13', '8', '10', '11', '7', '14', '16', '15', '6']],
+    [
+      ['1', '9'],
+      ['13', '8', '10', '11', '7', '14', '16', '15', '6', '12'],
+    ],
+    [
+      ['1', '2', '3'],
+      ['7', '11', '15', '10', '14', '9', '13', '8', '16', '6'],
+    ],
+    [
+      ['1', '2', '3', '4'],
+      ['8', '7', '16', '11', '15', '10', '14', '9', '13', '12'],
+    ],
+  ] as [string[], string[]][]) {
+    const { strategy, results } = recommend(engine, data, history)
+    assert.equal(strategy, 'personalized')
+    assert.deepEqual(
+      results.map(({ item }) => item.id),
+      expected,
+    )
+  }
+})
+
 function fixture(viewers: number) {
   return {
     meta: { 0: [321, '영화', 14, 70], 1: [789, '예술', 30, 51], 2: [456, '코미디', 15, 90] },

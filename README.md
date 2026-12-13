@@ -50,7 +50,9 @@ The server uses Drizzle ORM with Node’s built-in SQLite driver. We pin the 1.0
 
 The development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 
-Each successful watch affects the next request. Ranking uses up to 20 recent watches and excludes all watched items from the retained 28 days. New projects use a starter list and seven-day popularity. The hourly maintenance pass refreshes popularity.
+Each successful watch affects the next request. After opt-in, returning viewers get full-catalogue [PCTM](https://arxiv.org/abs/2608.19833) rankings using the published MovieLens 1M settings. The latest 200 watches contribute to scores. Every watch in the retained 28 days excludes that video. Viewers without history and projects without an active model use seven-day popularity and the starter list. Maintenance refreshes popularity hourly.
+
+Back up existing databases before upgrading. Opening a v1 file migrates it to v2, preserves watches, usage and opt-in, and retires the old truncated model. Run `POST /admin/train` or let maintenance rebuild an opted-in project. A viewer who has watched the entire training catalogue can get an empty list.
 
 - `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares next-watch predictions before you opt in. It uses a temporary local database.
 - `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.

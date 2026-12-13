@@ -10,14 +10,24 @@ cargo install --locked wasm-bindgen-cli --version 0.2.130
 sh scripts/build-engine.sh
 ```
 
-The CLI accepts one JSON request per line on stdin. The Wasm exports `train` and `rank` accept and return JSON strings.
+## Fit and rank with PCTM
+
+Send one JSON object per line. The first line selects a published parameter set and supplies one oldest-first history per viewer. Each later line is a query against that fixed model.
 
 ```sh
-echo '{"histories":[["A","B"],["A","C"]],"minSupport":1,"width":100}' | target/release/recommender-engine train
-echo '{"history":["A"],"rows":[["A",[["B",0.7]]]],"popular":["D"],"seed":[],"excluded":[],"limit":2}' | target/release/recommender-engine rank
+target/release/recommender-engine pctm <<'JSON'
+{"profile":"ml1m","histories":[["A","B"],["A","C"]]}
+{"history":["A"],"limit":2}
+JSON
 ```
 
-Each training history belongs to one viewer, oldest first. Training retains the strongest `width` outgoing edges before filtering by distinct viewer support. Use `width: 0` only for offline comparisons. Ranking scores the latest 20 watches, excludes all supplied history and excluded IDs, then fills open slots from popularity and seed lists. Pass only the relevant rows to keep Wasm memory bounded. The caller enforces project isolation, retention and final catalog eligibility.
+The result is `["C","B"]`. Both items have the same score, so ascending SHA-256 of the UTF-8 ID breaks the tie. The optional `excluded` array blocks additional IDs. The engine returns up to `limit` items (1–50) and can return an empty array.
+
+The Wasm API takes the same JSON strings. Call `Pctm.fit(training)` once, reuse `model.rank(query)` and call `model.free()` when finished. The five [published profiles](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) are `ml1m`, `ml20m`, `beauty`, `sports` and `toys`. See the [direct comparison with the authors' implementation](../benchmarks/README.md).
+
+The HTTP API and the fictional browser demo use `ml1m`. Training counts forward transitions up to 20 positions apart, weighted by inverse distance. For each candidate, combine smoothed log evidence from the latest 200 watches and subtract 0.4 times its smoothed log frequency. All training items compete, including those with no direct transition. Exclude the entire supplied watch history.
+
+For persisted models, `train` takes `profile: "ml1m"`, `width: 0` and `minSupport: 1`. Store complete rows and the training frequencies together. Supply `rank` with `pctm: { profile, catalog }`, where `catalog` holds all ID–frequency pairs, plus one complete row for every known item in the scoring window. The API also blocks all watches in the retained 28 days and unavailable items. Only requests without history or an active model use the separate popularity and starter lists. Profile-free training remains available for the earlier KuaiRand experiment.
 
 ## Verification scope
 

@@ -83,14 +83,16 @@ Use Git, Docker and curl in one Bash or Zsh terminal. Start with port 8787 free 
 
 5. ### Verify personalization
 
-   Record another viewer watching `film-A` then `film-C`. Train once and repeat the original request for `u7`. The example uses the same timestamp for both watches, so the event IDs break the tie.
+   Record `u9` watching `film-A` → `film-C` → `film-B`. All three watches have the same timestamp, so the event IDs end in 1, 2 and 3 to preserve their order. Train once and repeat the request for `u7`.
 
    ```sh
-   for item in film-A film-C; do
+   step=0
+   for item in film-A film-C film-B; do
+     step=$((step + 1))
      curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
        -H "Authorization: Bearer $API_KEY" \
        -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"demo-$item","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
+   {"eventId":"demo-$step","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
    JSON
    done
 
@@ -103,7 +105,7 @@ Use Git, Docker and curl in one Bash or Zsh terminal. Start with port 8787 free 
      -d '{"userId":"u7","limit":2}'
    ```
 
-   Expect `"items":["film-C","film-B"]`, `"strategy":"personalized"` and `"modelVersion":"v1"`. The model learned that `film-C` followed `film-A`. The starter list fills the second slot. [See how ranking works](./ranking/). To turn off personalization and keep the watches, use [`DELETE /admin/model`](./api/#admin-operations).
+   Expect `"items":["film-C","film-B"]`, `"strategy":"personalized"` and `"modelVersion":"v1"`. The model chose both videos. Each appeared once in training, but `film-C` followed `film-A` immediately, so it ranks ahead of `film-B`. [See how ranking works](./ranking/). To turn off personalization and keep the watches, use [`DELETE /admin/model`](./api/#admin-operations).
 
 </Steps>
 

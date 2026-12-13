@@ -42,7 +42,14 @@ function Label({ item, ko }: { item: Video; ko: boolean }) {
   )
 }
 
-function why(reason: Ranking['results'][number]['reason'], snapshot: boolean, ko: boolean) {
+function why(
+  reason: Ranking['results'][number]['reason'],
+  snapshot: boolean,
+  ko: boolean,
+  personalized: boolean,
+) {
+  if (!snapshot && personalized && !reason)
+    return ko ? '시청 횟수가 적어 가산점' : 'Boost for fewer views'
   if (ko) {
     if (!reason) return snapshot ? '7일 인기순' : '예시 인기순'
     return reason.viewers
@@ -110,11 +117,11 @@ function Rankings({
             <TableCell>
               <Label item={item} ko={ko} />
               <span className="mt-1 block text-xs whitespace-normal text-muted-foreground sm:hidden">
-                {why(reason, snapshot, ko)}
+                {why(reason, snapshot, ko, ranking.strategy === 'personalized')}
               </span>
             </TableCell>
             <TableCell className="hidden whitespace-normal sm:table-cell">
-              {why(reason, snapshot, ko)}
+              {why(reason, snapshot, ko, ranking.strategy === 'personalized')}
             </TableCell>
             <TableCell className="text-right">
               {popularRank.toLocaleString(ko ? 'ko-KR' : 'en-US')}
@@ -141,19 +148,19 @@ function Rankings({
 }
 
 function summary(ranking: Ranking, count: number, ko: boolean) {
-  const personal = ranking.results.filter((row) => row.reason).length
+  const total = ranking.results.length
   if (ko) {
     if (!count) return '아직 본 영상이 없어 인기순으로 보여 드립니다.'
     if (ranking.strategy === 'empty') return '남은 영상이 없습니다.'
     if (ranking.strategy === 'popular')
       return '관련 영상이 남아 있지 않아 안 본 영상을 인기순으로 보여 드립니다.'
-    return `시청 기록을 반영한 추천 ${personal}편 중 ${ranking.different}편은 인기순 상위 10편에 없던 영상입니다.`
+    return `추천 ${total}편 중 ${ranking.different}편은 인기순 상위 10편에 없던 영상입니다.`
   }
   if (!count) return 'With no history, your list starts in popularity order.'
   if (ranking.strategy === 'empty') return 'No unseen videos remain.'
   if (ranking.strategy === 'popular')
     return 'No related videos remain. Showing unseen videos by popularity.'
-  return `${personal} personalized · ${ranking.different} outside the popular top 10. Watched videos are excluded.`
+  return `${total} suggestions · ${ranking.different} outside the popular top 10. Watched videos are excluded.`
 }
 
 function Playground({ session, snapshot, ko }: Options & { session: Session }) {
@@ -164,7 +171,7 @@ function Playground({ session, snapshot, ko }: Options & { session: Session }) {
   const text = ko
     ? {
         real: 'KuaiRand-Pure · 데모 필터',
-        sample: '가상 시청 기록',
+        sample: '가상 시청 기록 · PCTM',
         personal: '다음 추천 영상',
         popular: '인기 영상',
         next: '다른 영상',
@@ -174,7 +181,7 @@ function Playground({ session, snapshot, ko }: Options & { session: Session }) {
       }
     : {
         real: 'KuaiRand-Pure · demo filter',
-        sample: 'Fictional sample',
+        sample: 'Fictional sample · PCTM',
         personal: 'Up next for you',
         popular: 'Popular videos',
         next: 'More picks',

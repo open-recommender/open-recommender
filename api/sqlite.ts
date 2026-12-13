@@ -113,7 +113,7 @@ function deleteUser({ db, id, hash }: Project, userId: string, now: number) {
     VALUES(${id},${user},${now + RETENTION + CLOCK_SKEW})`)
   db.run(sql`DELETE FROM events WHERE project=${id} AND user=${user}`)
   db.run(sql`DELETE FROM receipts WHERE project=${id} AND user=${user}`)
-  db.run(sql`DELETE FROM model WHERE project=${id}`)
+  db.run(sql`DELETE FROM model_catalog WHERE project=${id}`)
   db.run(sql`UPDATE items SET popular=NULL WHERE project=${id} AND popular IS NOT NULL`)
   db.run(
     sql`UPDATE projects SET revision=revision+1,trained_at=NULL,trained_revision=NULL WHERE id=${id}`,
@@ -176,7 +176,7 @@ export function openSqlite(options: Options) {
         db.run(
           sql`UPDATE projects SET revision=revision+1, personalized=0, trained_at=NULL, trained_revision=NULL WHERE id=${id}`,
         )
-        db.run(sql`DELETE FROM model WHERE project=${id}`)
+        db.run(sql`DELETE FROM model_catalog WHERE project=${id}`)
       }, immediate)
     },
     status: (now) => status(project, now),

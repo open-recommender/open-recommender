@@ -53,6 +53,13 @@ const receipts = sqliteTable('receipts', {
   received: integer().notNull(),
 })
 
+const catalog = sqliteTable('model_catalog', {
+  project: text().notNull(),
+  version: integer().notNull(),
+  payload: text().notNull(),
+  checksum: text().notNull(),
+})
+
 const model = sqliteTable('model', {
   project: text().notNull(),
   source: text().notNull(),
@@ -185,13 +192,23 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
         trainedRevision: projects.trainedRevision,
         trainedAt: projects.trainedAt,
         version: projects.version,
-        active:
-          sql`EXISTS(SELECT 1 FROM model WHERE project=${id} AND version=projects.version)`.mapWith(
-            Number,
-          ),
       })
       .from(projects)
       .where(project)
+      .prepare(),
+    catalog: db
+      .select({ payload: catalog.payload, checksum: catalog.checksum })
+      .from(catalog)
+      .where(and(eq(catalog.project, id), eq(catalog.version, param('version'))))
+      .prepare(),
+    publishCatalog: db
+      .insert(catalog)
+      .values({
+        project: id,
+        version: param('version'),
+        payload: param('payload'),
+        checksum: param('checksum'),
+      })
       .prepare(),
     publish: db
       .insert(model)
@@ -214,7 +231,24 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
         ),
       )
       .orderBy(desc(events.watched), desc(events.event))
-      .limit(20)
+      .limit(200)
+      .prepare(),
+    excluded: db
+      .select({ id: events.item })
+      .from(events)
+      .where(
+        and(
+          eq(events.project, id),
+          eq(events.user, param('user')),
+          gt(events.watched, param('cutoff')),
+        ),
+      )
+      .union(
+        db
+          .select({ id: items.id })
+          .from(items)
+          .where(and(eq(items.project, id), eq(items.blocked, 1))),
+      )
       .prepare(),
     relations: db
       .select({ source: model.source, payload: model.payload, checksum: model.checksum })

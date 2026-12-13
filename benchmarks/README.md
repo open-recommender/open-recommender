@@ -1,6 +1,37 @@
 # Predicting the next watch
 
-The frozen Python experiment, native Rust engine and WebAssembly engine agreed on all ten IDs in order for every eligible viewer, with and without the demo filter. The small samples also matched. That is 54,820 ranking comparisons across 14 model runs, including repeated viewers.
+## Check PCTM against Spotify Research
+
+OpenRecommender implements the Probabilistic Collaborative Transition Model from Aleksandr V. Petrov et al., [Do Sequential Recommendation Benchmarks Really Require Higher-Order Sequence Modelling?](https://arxiv.org/abs/2608.19833), RecSys 2026. The Rust implementation is independent. [The comparison](pctm.py) runs the authors’ [Python code](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py) and checks every ordered top ten from both native Rust and WebAssembly.
+
+All 95,915 lists matched. Each of the five [published configurations](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) ran on the same 19,183 returning viewers in KuaiRand-Pure. This checks implementation agreement on the [split below](#frozen-protocol). Reproducing Table 1 would require the five original datasets and their evaluation protocols.
+
+| Profile                       | Matching lists |  Hits | Hit@10 | NDCG@10 | Distinct IDs |
+| ----------------------------- | -------------: | ----: | -----: | ------: | -----------: |
+| ml1m (API and fictional demo) |         19,183 | 1,397 |  7.28% | 0.03738 |        5,664 |
+| ml20m                         |         19,183 |   926 |  4.83% | 0.02462 |        6,332 |
+| beauty                        |         19,183 | 1,491 |  7.77% | 0.04039 |        2,692 |
+| sports                        |         19,183 | 1,502 |  7.83% | 0.04082 |        1,292 |
+| toys                          |         19,183 | 1,478 |  7.70% | 0.03978 |        1,500 |
+
+The service uses the published MovieLens 1M parameters without tuning on KuaiRand. It ranks all training items, scores up to 200 recent watches and excludes all previously watched items. The [stored results](pctm.json) include a SHA-256 digest of each ordered matrix of little-endian 64-bit IDs. [Synthetic inputs](pctm-fixture.json) also exercise the engine and HTTP API without downloading the dataset.
+
+### Fewer watches
+
+With the same ML1M settings, seven-day popularity won five of the six smaller [samples](#size-sensitivity) by Hit@10. Each cell counts viewers whose next video appeared in the first ten suggestions. The 8,227 additional PCTM lists matched the authors’ implementation in both Rust and Wasm. The samples can overlap. Compare the two methods within each row.
+
+| Watches | Seed | Eligible | Popularity hits | PCTM hits |
+| ------- | ---- | -------: | --------------: | --------: |
+| 5,000   | 42   |      177 |              56 |        27 |
+| 5,000   | 73   |      132 |              36 |        17 |
+| 5,000   | 123  |      167 |              66 |        12 |
+| 50,000  | 42   |    2,509 |             145 |       147 |
+| 50,000  | 73   |    2,674 |             242 |       219 |
+| 50,000  | 123  |    2,568 |             209 |       169 |
+
+## Earlier experiment and baselines
+
+For the earlier approximation, the frozen Python experiment, native Rust engine and WebAssembly engine agreed on all ten IDs in order for every eligible viewer, with and without the demo filter. The small samples also matched. That is 54,820 ranking comparisons across 14 model runs, including repeated viewers.
 
 | Original evaluation                         | Hits out of 19,183 | Hit@10 | NDCG@10 | Distinct IDs |
 | ------------------------------------------- | -----------------: | -----: | ------: | -----------: |
@@ -10,7 +41,7 @@ The frozen Python experiment, native Rust engine and WebAssembly engine agreed o
 | PCTM approximation                          |              1,448 |  7.55% | 0.03921 |        1,659 |
 | Demo filter, at least five viewers per link |              1,469 |  7.66% | 0.04000 |          823 |
 
-The filter yielded 21 more hits overall and roughly halved exposure breadth. The API uses unfiltered links after opt-in. A service with sparse watch histories may do better with popularity.
+The filter yielded 21 more hits overall and roughly halved exposure breadth. A service with sparse watch histories may do better with popularity.
 
 ## Reproduce locally
 
@@ -21,10 +52,13 @@ mkdir -p .tools
 curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
 cargo build --release --locked
 pnpm build:engine
+git clone https://github.com/spotify-research/sequential-capacity-probes.git .tools/probes
+git -C .tools/probes checkout --detach 705710f78abd613cd8ee139f7435d813eef2f8ab
+uv run --no-project --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
 pnpm benchmark .tools/KuaiRand-Pure.tar.gz
 ```
 
-The script verifies the input SHA-256 and [reference metrics](expected.json), then writes `benchmarks/dist/results.json`. To rebuild the optional local demo, also download the first 1,120,001 bytes of the [category file](https://zenodo.org/records/18159199). Its hash is checked separately.
+The final command evaluates the earlier approximation and baselines. It verifies the input SHA-256 and [reference metrics](expected.json), then writes `benchmarks/dist/results.json`. To rebuild the optional local demo, also download the first 1,120,001 bytes of the [category file](https://zenodo.org/records/18159199). Its hash is checked separately.
 
 ```sh
 curl -fL --range 0-1120000 --max-filesize 1120001 https://zenodo.org/records/18159199/files/kuairand_video_categories.csv -o .tools/categories.part
@@ -60,7 +94,7 @@ The 100-candidate cap missed the proposed 2% loss budget in one 50,000-watch sam
 
 ## History length and candidate width
 
-**Keep personalization opt-in.** At 5,000 watches, seven-day popularity beat every personalized setting on mean NDCG@10. At 50,000 watches, the current 20-watch, 100-candidate policy improved mean NDCG@10, but each seed’s paired interval included zero. Its worst loss against uncapped scoring was 3.23%.
+**Keep personalization opt-in.** At 5,000 watches, seven-day popularity beat every personalized setting on mean NDCG@10. At 50,000 watches, the earlier 20-watch, 100-candidate policy improved mean NDCG@10, but each seed’s paired interval included zero. Its worst loss against uncapped scoring was 3.23%.
 
 After building both engines, run the separate offline experiment.
 

@@ -84,16 +84,27 @@ const schema = `
     expires INTEGER NOT NULL,
     PRIMARY KEY (project,user)
   ) STRICT;
+`
 
+// v1 kept a truncated model without the frequencies required for ML-1M.
+// Preserve the opt-in and version counter, then retrain on the next maintenance pass.
+const pctm = `
+  CREATE TABLE model_catalog (
+    project TEXT NOT NULL REFERENCES projects(id),
+    version INTEGER NOT NULL,
+    payload TEXT NOT NULL, checksum TEXT NOT NULL,
+    PRIMARY KEY (project,version)
+  ) STRICT;
   CREATE TABLE model (
     project TEXT NOT NULL,
     source TEXT NOT NULL,
     version INTEGER NOT NULL,
     payload TEXT NOT NULL, checksum TEXT NOT NULL,
     PRIMARY KEY (project,version,source),
+    FOREIGN KEY(project,version) REFERENCES model_catalog(project,version) ON DELETE CASCADE,
     FOREIGN KEY(project,source) REFERENCES items(project,id)
   ) STRICT;
-  PRAGMA user_version = 1;
+  PRAGMA user_version = 2;
 `
 
 export function connect({ path, engine, projectId: id = 'default', limits = {} }: Options) {
@@ -107,8 +118,14 @@ export function connect({ path, engine, projectId: id = 'default', limits = {} }
     const db = drizzle({ client })
     const secret = db.transaction((tx) => {
       const version = integer(tx.get(sql`PRAGMA user_version`)?.['user_version'])
+      if (version < 0 || version > 2) throw new Error('Unsupported database version')
       if (version === 0) client.exec(schema)
-      if (version > 1) throw new Error('Unsupported database version')
+      if (version === 1) {
+        client.exec(`DROP TABLE model;
+          UPDATE projects SET revision=revision+1, trained_revision=NULL, trained_at=NULL
+          WHERE personalized=1`)
+      }
+      if (version < 2) client.exec(pctm)
       tx.run(sql`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`)
       return text(tx.get(sql`SELECT secret FROM projects WHERE id=${id}`)?.['secret'])
     }, immediate)

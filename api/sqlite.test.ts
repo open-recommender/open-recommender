@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -64,7 +66,7 @@ await test('all retained watches are excluded beyond the scoring window; late re
   assert.deepEqual(store.recommend(query, NOW + 8 * DAY).items, [])
 })
 
-await test('weekly changes train only after opt-in; a corrupted model falls back to popularity', (t) => {
+await test('weekly changes train only after opt-in; corrupted rows fail without charging', (t) => {
   const { path, open } = database(t)
   const store = open('P')
   store.track(watch('A', 2000, 'other'), NOW)
@@ -77,7 +79,8 @@ await test('weekly changes train only after opt-in; a corrupted model falls back
   const db = new DatabaseSync(path)
   db.exec("UPDATE model SET payload='corrupted'")
   db.close()
-  assert.equal(store.recommend(query, NOW + DAY).strategy, 'popular')
+  assert.throws(() => store.recommend(query, NOW + DAY), { code: 'unavailable' })
+  assert.equal(store.status(NOW + DAY).usage.recommendations, 1)
   store.maintain(NOW + 7 * DAY)
   assert.equal(store.status(NOW + 7 * DAY).modelVersion, 'v2')
   store.maintain(NOW + 14 * DAY)
@@ -111,4 +114,133 @@ await test('invalid engine output fails closed without quota or receipt side eff
   const restored = open('P')
   restored.recommend({ ...query, key: 'retry', limit: 1 }, NOW)
   assert.equal(restored.status(NOW).usage.recommendations, 1)
+})
+
+await test('singleton histories train a prior, frozen across later watches and restarts', (t) => {
+  const { path, open } = database(t)
+  const first = openSqlite({ path, engine, projectId: 'P' })
+  first.track(watch('A'), NOW)
+  first.track(watch('B', 1, 'viewer1'), NOW)
+  first.track(watch('B', 2, 'viewer2'), NOW)
+  first.track(watch('C', 1, 'viewer3'), NOW)
+  assert.deepEqual(first.train(NOW), { modelVersion: 'v1' })
+  first.close()
+  const store = open('P')
+  // Negative popularity correction ranks less frequent C above B without any links.
+  assert.deepEqual(store.recommend(query, NOW), {
+    items: ['C', 'B'],
+    strategy: 'personalized',
+    modelVersion: 'v1',
+  })
+  store.track(watch('C', 2, 'viewer3'), NOW)
+  store.track(watch('C', 3, 'viewer3'), NOW)
+  store.track(watch('new', 0, 'another'), NOW)
+  assert.deepEqual(store.recommend(query, NOW).items, ['C', 'B'])
+  assert.equal(store.recommend({ ...query, userId: 'another' }, NOW).strategy, 'personalized')
+  store.train(NOW)
+  assert.deepEqual(store.recommend(query, NOW).items, ['new', 'B', 'C'])
+})
+
+await test('use 200 chronological watches, but exclude the entire retained history and live blocks', (t) => {
+  const { open } = database(t)
+  const store = open('P', {
+    ...engine,
+    rank(input) {
+      assert.equal(input.pctm?.profile, 'ml1m')
+      assert.equal(input.history.length, 200)
+      assert.equal(input.history[0], 'signal')
+      assert.equal(input.history.at(-1), 'unknown')
+      assert.deepEqual(new Set(input.excluded), new Set(['old', 'signal', 'unknown', 'blocked']))
+      assert.deepEqual(input.popular, [])
+      assert.deepEqual(input.seed, [])
+      return engine.rank(input)
+    },
+  })
+  store.track(watch('old', 300), NOW)
+  store.track(watch('signal', 250), NOW)
+  store.track(watch('blocked', 5, 'mentor'), NOW)
+  store.track(watch('allowed', 4, 'mentor'), NOW)
+  store.train(NOW)
+  store.block('blocked')
+  for (let i = 0; i < 199; i++) store.track(watch('unknown', i), NOW)
+  assert.deepEqual(store.recommend(query, NOW).items, ['allowed'])
+})
+
+await test('failed replacement and corrupted frequencies cannot publish or bill a partial model', (t) => {
+  const { open, path } = database(t)
+  const store = open('P')
+  store.track(watch('A'), NOW)
+  store.track(watch('B', 3, 'another'), NOW)
+  store.train(NOW)
+  const db = new DatabaseSync(path)
+  t.after(() => {
+    db.close()
+  })
+  db.exec(`CREATE TRIGGER reject_publish BEFORE INSERT ON model
+    BEGIN SELECT RAISE(ABORT,'reject publish'); END;`)
+  store.track(watch('C', 2, 'another'), NOW)
+  assert.throws(() => store.train(NOW))
+  assert.deepEqual(store.recommend(query, NOW), {
+    items: ['B'],
+    strategy: 'personalized',
+    modelVersion: 'v1',
+  })
+  db.exec(`DROP TRIGGER reject_publish;
+    UPDATE model_catalog SET payload='[["A",1],["B",55]]'`)
+  assert.throws(() => store.recommend({ ...query, key: 'failed' }, NOW), { code: 'unavailable' })
+  assert.equal(store.status(NOW).usage.recommendations, 1)
+  store.train(NOW)
+  assert.equal(store.recommend({ ...query, key: 'failed', limit: 1 }, NOW).modelVersion, 'v2')
+  db.exec("DELETE FROM model WHERE source='A'")
+  assert.throws(() => store.recommend(query, NOW), { code: 'unavailable' })
+  store.disableModel()
+  assert.equal(db.prepare('SELECT 1 FROM model_catalog').get(), undefined)
+  assert.equal(db.prepare('SELECT 1 FROM model').get(), undefined)
+})
+
+function snapshot(mode: 'backup' | 'restore', path: string, file: string) {
+  const script = fileURLToPath(new URL('../scripts/snapshot.ts', import.meta.url))
+  execFileSync(process.execPath, [script, mode, file], { env: { ...process.env, DB_PATH: path } })
+}
+
+await test('restore a v1 backup into a fresh file, invalidate truncated rows and retrain on opt-in', (t) => {
+  const { path } = database(t)
+  const start = openSqlite({ path, engine })
+  start.track(watch('A'), NOW)
+  start.track(watch('B', 1, 'other'), NOW)
+  start.train(NOW)
+  start.close()
+  // Only the model storage differs between versions.
+  const old = new DatabaseSync(path)
+  old.exec(`DROP TABLE model;
+    DROP TABLE model_catalog;
+    CREATE TABLE model (
+      project TEXT NOT NULL, source TEXT NOT NULL, version INTEGER NOT NULL,
+      payload TEXT NOT NULL, checksum TEXT NOT NULL, PRIMARY KEY(project,version,source),
+      FOREIGN KEY(project,source) REFERENCES items(project,id)
+    ) STRICT;
+    INSERT INTO model VALUES('default','A',1,'[]','old');
+    PRAGMA user_version=1`)
+  old.close()
+  const file = path + '.backup'
+  const restored = path + '.restored'
+  snapshot('backup', path, file)
+  snapshot('restore', restored, file)
+  const store = openSqlite({ path: restored, engine })
+  t.after(store.close)
+  assert.equal(store.status(NOW).modelVersion, null)
+  assert.equal(store.status(NOW).personalized, true)
+  assert.equal(store.track(watch('A'), NOW).duplicate, true)
+  assert.equal(store.status(NOW).usage.events, 2)
+  store.maintain(NOW)
+  const response = { items: ['B'], strategy: 'personalized', modelVersion: 'v2' }
+  assert.deepEqual(store.recommend(query, NOW), response)
+  const original = new DatabaseSync(file, { readOnly: true })
+  assert.equal(original.prepare('PRAGMA user_version').get()?.['user_version'], 1)
+  original.close()
+  snapshot('backup', restored, path + '.v2')
+  snapshot('restore', path + '.copy', path + '.v2')
+  const copy = openSqlite({ path: path + '.copy', engine })
+  t.after(copy.close)
+  assert.deepEqual(copy.recommend(query, NOW), response)
 })

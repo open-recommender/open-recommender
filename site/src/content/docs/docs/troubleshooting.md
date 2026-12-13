@@ -18,8 +18,8 @@ HTTP 200 confirms admin access. Check `personalized`, `modelVersion` and `usage`
 
 HTTP 200 with `"items":[]` and `"strategy":"empty"` means no candidate qualified. The server can also return fewer videos than requested.
 
-1. Repeat `POST /v1/recommendations` with a new test `userId`. If only the original viewer gets an empty list, check their last 28 days of watches. Watched and blocked videos are excluded.
-2. If both lists are empty, add unseen, unblocked videos to the starter list or wait for the hourly popularity refresh. Send the full list you want to keep.
+1. Check `modelVersion` in `GET /admin/status`. With an active model and viewer history in the last 28 days, only videos seen in training qualify. Remove watched and blocked items from that catalog. If none remain, collect watches of new videos and retrain.
+2. Without a model or history, check the popularity and starter lists. Use a new test `userId` to try this path. Popularity refreshes hourly.
 
 :::caution[Use a separate test database]
 `PUT /admin/seed` replaces the entire starter list. The next two examples write test data and enable training. Keep them off your live project.
@@ -56,13 +56,13 @@ Both requests should return HTTP 200. Look for `"items":["film-B","film-C"]` and
 
 Compare `GET /admin/status` with the recommendation response. `strategy` describes how the first video was selected.
 
-| What you see                                           | What to do                                                                                                                                  |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personalized: false`                                  | Training is off. `POST /admin/train` enables it for the project. [Evaluate the results](../data/) before enabling it in production.         |
-| `personalized: true` and `modelVersion: null`          | Check for two unblocked watches by one viewer in the last 28 days, then train again. A model can expire or be cleared by a viewer deletion. |
-| A model version with `strategy: "popular"` or `"seed"` | No eligible related video matched this viewer’s latest 20 watches. Check for a learned sequence ending in an unseen, unblocked video.       |
+| What you see                                                           | What to do                                                                                                                          |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `personalized: false`                                                  | Training is off. `POST /admin/train` enables it for the project. [Evaluate the results](../data/) before enabling it in production. |
+| `personalized: true` and `modelVersion: null`                          | Check for watches of unblocked videos in the last 28 days and train again. The model can expire or be cleared by a viewer deletion. |
+| Status shows a model version but the response says `popular` or `seed` | Check the viewer ID and confirm a watch was recorded for that viewer in the last 28 days.                                           |
 
-On the fresh test server from [Empty results](#empty-results), record `film-A` for `viewer`. Have `peer` watch `film-A` then `film-C`. The event IDs order the watches with equal timestamps. Train once and repeat the recommendation.
+On the fresh test server from [Empty results](#empty-results), record `film-A` for `viewer`. Have `peer` watch `film-A` → `film-C` → `film-B`. The event IDs order the watches with equal timestamps. Train once and repeat the recommendation.
 
 ```sh
 WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -76,6 +76,7 @@ JSON
 record_watch play-1 viewer film-A
 record_watch play-2 peer film-A
 record_watch play-3 peer film-C
+record_watch play-4 peer film-B
 
 curl -sS -w '\nHTTP %{http_code}\n' -X POST "$TEST_URL/admin/train" \
   -H "Authorization: Bearer $ADMIN_KEY"
@@ -88,7 +89,7 @@ curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
 
 Each new watch returns HTTP 201. Training should return `"modelVersion":"v1"`. HTTP 200 with `modelVersion: null` means training finished without a usable model. Check the watch responses before retrying.
 
-For `viewer`, expect `"items":["film-C","film-B"]` and `"strategy":"personalized"`. The model learned that `film-C` followed `film-A`. If you started the disposable container, remove it when finished with `docker stop recommender-test`.
+For `viewer`, expect `"items":["film-C","film-B"]` and `"strategy":"personalized"`. Both candidates appeared once in training. `film-C` followed `film-A` more closely. If you started the disposable container, remove it when finished with `docker stop recommender-test`.
 
 ## Rejected requests
 
@@ -96,7 +97,7 @@ For `viewer`, expect `"items":["film-C","film-B"]` and `"strategy":"personalized
 - **401** — Check the `Authorization: Bearer` header and reload the original key in this shell.
 - **403** — For `forbidden`, use `API_KEY` for `/v1` and `ADMIN_KEY` for `/admin`. For `user_deleted` or `item_blocked`, stop sending requests for that ID.
 - **413** — Keep request bodies within 8 KiB for `/v1` and 1 MiB for `/admin`.
-- **503** — Retry a temporary `/v1` failure with unchanged inputs after a short delay. Check `trainedAt` and `modelVersion` before repeating training.
+- **503** — Retry briefly with the same inputs. An active model that fails an integrity check also returns 503. For persistent failures, check the database, `trainedAt` and `modelVersion` before retraining from retained watches.
 
 A new watch returns HTTP 201 with `duplicate: false`. Recommendations and admin requests return HTTP 200. See the [error table](../api/#errors) for other codes.
 

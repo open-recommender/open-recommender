@@ -3,11 +3,11 @@ const ko = Astro.currentLocale === 'ko'
 const stages = ko ? [
   ['1명', '한 사람이 A → C → B 순서로 봤습니다. A 바로 다음에 본 C는 1점, 그다음에 본 B는 0.5점을 얻습니다.'],
   ['2명', '두 번째 사람이 A → C 순서로 봤습니다. C는 1점을 더 받아 2점이 되고, B는 그대로 0.5점입니다.'],
-  ['4명', '두 사람이 더 A → B 순서로 봤습니다. B는 0.5 + 1 + 1 = 2.5점으로 C의 2점을 앞섭니다. 이제 달 착륙 다음에 김치볶음밥을 추천합니다.'],
+  ['4명', '두 사람이 더 A → B 순서로 봤습니다. B는 0.5 + 1 + 1 = 2.5점으로 C의 2점을 앞섭니다. 최종 순위에는 전체 시청 횟수도 영향을 줍니다.'],
 ] : [
   ['1 viewer', 'One person watched A → C → B. C earns 1 point for coming right after A. B earns half a point for coming two places later.'],
   ['2 viewers', 'A second person watched A → C. C gains another point for a total of 2. B stays at 0.5.'],
-  ['4 viewers', 'Two more people watched A → B. B now has 0.5 + 1 + 1 = 2.5 points, ahead of C’s 2. The recipe comes first after the Moon landing.'],
+  ['4 viewers', 'Two more people watched A → B. B now has 0.5 + 1 + 1 = 2.5 points, ahead of C’s 2. Overall popularity also affects the final order.'],
 ]
 const videos = [
   { title: ko ? 'C 화성 탐사' : 'C Mars mission', points: [1, 2, 2] },
@@ -16,7 +16,7 @@ const videos = [
 const [mars, rice] = videos
 ---
 <figure class="guide-figure not-content">
-  <div class="choices" role="radiogroup" aria-label={ko ? '학습에 참여한 시청자 수' : 'Viewers in the training example'}>
+  <div class="choices" role="radiogroup" aria-label={ko ? '나를 제외한 시청자 수' : 'Other viewers in the training example'}>
     {stages.map(([label], i) => (
       <label>
         <input type="radio" name="score-step" value={i} checked={i === 0} aria-describedby={`score-${i}`} />
@@ -38,7 +38,7 @@ const [mars, rice] = videos
   <figcaption aria-live="polite" aria-atomic="true">
     {stages.map(([label, explanation], i) => (
       <div data-step={i} id={`score-${i}`}>
-        <strong>{label} · {(rice.points[i] ?? 0) > (mars.points[i] ?? 0) ? rice.title : mars.title}{ko ? ' 1위' : ' ranks first'}</strong>
+        <strong>{label} · {(rice.points[i] ?? 0) > (mars.points[i] ?? 0) ? rice.title : mars.title}{ko ? '의 전이 점수가 더 높습니다' : ' has more transition points'}</strong>
         {explanation}
       </div>
     ))}

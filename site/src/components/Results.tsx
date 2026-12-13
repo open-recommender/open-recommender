@@ -1,15 +1,18 @@
 import benchmark from '../../../benchmarks/expected.json'
+import reference from '../../../benchmarks/pctm.json'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.tsx'
 
+const models = { ...benchmark.models, ml1m: reference.models.ml1m }
 const methods = [
   ['pop', '7-day popularity', '7일 인기순'],
   ['daily', '24-hour popularity', '24시간 인기순'],
   ['last', 'Last video only', '마지막 영상 기준'],
-  ['pctm', 'Personalized · PCTM', '개인화 · PCTM'],
-  ['demo', 'Personalized · demo filter', '개인화 · 데모 필터'],
+  ['ml1m', 'Server PCTM', '서버 PCTM'],
+  ['pctm', 'Earlier approximation', '이전 근사 방식'],
+  ['demo', 'Approximation · demo filter', '근사 방식 · 데모 필터'],
 ] as const
 
-const rates = Object.values(benchmark.models).map(({ hit }) => hit)
+const rates = Object.values(models).map(({ hit }) => hit)
 const scale = Math.ceil(Math.max(...rates) * 10) / 10
 
 export default function Results({ ko }: { ko: boolean }) {
@@ -50,7 +53,7 @@ export default function Results({ ko }: { ko: boolean }) {
       </TableHeader>
       <TableBody className="max-md:block">
         {methods.map(([key, english, korean]) => {
-          const { hit, hits, ndcg, unique } = benchmark.models[key]
+          const { hit, hits, ndcg, unique } = models[key]
           return (
             <TableRow
               key={key}

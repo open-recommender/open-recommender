@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { createApp } from '../api/app.ts'
+import { openSqlite } from '../api/sqlite.ts'
+import { loadEngine } from '../runtime/engine.ts'
+import fixture from '../benchmarks/pctm-fixture.json' with { type: 'json' }
+
+const engine = loadEngine(readFileSync('engine/dist/engine_bg.wasm'))
+const { histories, expected } = fixture
+
+void test('all published PCTM profiles reproduce the reference through the serving functions', () => {
+  const history = histories[0]
+  assert.ok(history)
+  const counts = new Map<string, number>()
+  for (const item of histories.flat()) counts.set(item, (counts.get(item) ?? 0) + 1)
+  for (const profile of ['beauty', 'sports', 'toys', 'ml1m', 'ml20m'] as const) {
+    const { rows } = engine.train({ histories, minSupport: 1, width: 0, profile })
+    const query: Parameters<typeof engine.rank>[0] = {
+      history,
+      rows: rows.filter(([source]) => history.includes(source)),
+      pctm: { profile, catalog: [...counts].toReversed() },
+      popular: [],
+      seed: [],
+      excluded: [],
+      limit: 10,
+    }
+    assert.deepEqual(engine.rank(query), { strategy: 'personalized', items: expected[profile] })
+    assert.throws(() => engine.rank({ ...query, rows: query.rows.slice(1) }))
+    assert.throws(() => engine.rank({ ...query, seed: ['outside'] }))
+    assert.throws(() => engine.train({ histories, minSupport: 1, width: 100, profile }))
+  }
+})
+
+void test('the HTTP API matches the reference on the same synthetic watches', async (t) => {
+  const now = Date.now()
+  const store = openSqlite({ engine, path: ':memory:' })
+  t.after(store.close)
+  const app = createApp({ store, apiKey: 'viewer', adminKey: 'admin', now: () => now })
+  async function post(path: string, body?: object) {
+    return app.request(path, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + (path.startsWith('/admin/') ? 'admin' : 'viewer'),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body ?? {}),
+    })
+  }
+  const writes = histories.flatMap((history, user) =>
+    history.map((itemId, i) =>
+      post('/v1/events', {
+        eventId: user + '-' + i,
+        userId: String(user),
+        itemId,
+        watchedAt: new Date(now - 1000 + i).toISOString(),
+      }),
+    ),
+  )
+  for (const write of await Promise.all(writes)) assert.equal(write.status, 201)
+  assert.equal((await post('/admin/train')).status, 200)
+  const response = await post('/v1/recommendations', { userId: '0', limit: 10 })
+  assert.equal(response.status, 200)
+  assert.partialDeepStrictEqual(await response.json(), {
+    items: expected.ml1m,
+    strategy: 'personalized',
+    modelVersion: 'v1',
+  })
+})

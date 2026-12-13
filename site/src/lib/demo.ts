@@ -10,6 +10,7 @@ export interface Video {
 export interface DemoData {
   catalog: Map<string, Video>
   links: Map<string, { target: string; score: number; viewers?: number }[]>
+  pctm?: { profile: 'ml1m'; catalog: [string, number][] }
   weights: number[][]
   starters: string[]
 }
@@ -72,14 +73,20 @@ export function example(engine: Engine, ko = false): DemoData {
       })
       .toSorted(([a], [b]) => count(b) - count(a)),
   )
-  const { rows } = engine.train({ histories, minSupport: 1, width: 100 })
+  const { rows } = engine.train({ histories, minSupport: 1, width: 0, profile: 'ml1m' })
   const links: DemoData['links'] = new Map()
   for (const [from, list] of rows)
     links.set(
       from,
       list.map(([target, score]) => ({ target, score })),
     )
-  return { catalog, links, weights: [], starters: ['1', '2', '3', '4', '5', '6', '7', '8'] }
+  return {
+    catalog,
+    links,
+    weights: [],
+    pctm: { profile: 'ml1m', catalog: [...catalog.keys()].map((id) => [id, count(id)]) },
+    starters: ['1', '2', '3', '4', '5', '6', '7', '8'],
+  }
 }
 
 export function video(data: DemoData, id: string) {
@@ -129,7 +136,8 @@ function reasons(data: DemoData, history: string[]) {
 }
 
 export function recommend(engine: Engine, data: DemoData, watched: string[]) {
-  const history = watched.slice(-20)
+  const pctm = watched.length ? data.pctm : undefined
+  const history = pctm ? watched : watched.slice(-20)
   const seen = new Set(watched)
   const popular = [...data.catalog.keys()].filter((id) => !seen.has(id))
   const rows: Row[] = [...new Set(history)].map((id) => [
@@ -140,7 +148,8 @@ export function recommend(engine: Engine, data: DemoData, watched: string[]) {
     history,
     rows,
     excluded: watched,
-    popular: popular.slice(0, 10),
+    ...(pctm ? { pctm } : {}),
+    popular: pctm ? [] : popular.slice(0, 10),
     seed: [],
     limit: 10,
   })

@@ -51,6 +51,12 @@ paths:
     post:
       operationId: recommend
       summary: Return ranked, unique IDs for unseen, active items
+      description: |
+        With an active model and prior watches, score the complete training catalogue
+        using PCTM with the MovieLens 1M settings. Use up to 200 recent watches for
+        scoring. Exclude blocked items and all watches retained over 28 days.
+        Without history or an active model, use seven-day popularity and the starter list.
+        A corrupt active model returns 503.
       parameters:
         - in: header
           name: Idempotency-Key
@@ -164,7 +170,7 @@ paths:
       security: [{ AdminKey: [] }]
       responses:
         '200':
-          description: Training finished. No model is available without qualifying transitions.
+          description: Training finished. A nonempty training catalogue produces a model even without transitions.
           content:
             application/json:
               schema:
@@ -225,7 +231,7 @@ components:
       format: uuid
     Version:
       type: [string, 'null']
-      description: The current model version or null if no model was available.
+      description: The active model version. Recommendation responses use null when a model was not used.
     Watch:
       type: object
       additionalProperties: false
@@ -269,7 +275,7 @@ components:
         strategy:
           type: string
           enum: [personalized, popular, seed, empty]
-          description: Source of the first item, or empty if no item was eligible.
+          description: Source of the first item, or empty if no item was eligible. Empty personalized results retain the model version.
         modelVersion: { $ref: '#/components/schemas/Version' }
     Status:
       type: object

@@ -1,6 +1,7 @@
 ---
 export { getStaticPaths } from '../../lib/pages.ts'
 import report from '../../../../benchmarks/expected.json'
+import pctm from '../../../../benchmarks/pctm.json'
 import { ArrowRight } from 'lucide-react'
 import Layout from '../../components/Layout.astro'
 import Example from '../../components/Example.astro'
@@ -9,7 +10,7 @@ import {buttonVariants} from '../../components/ui/button.tsx'
 import { Separator } from '../../components/ui/separator.tsx'
 const ko = Astro.currentLocale === 'ko'
 const prefix = ko ? '/ko' : ''
-const viewers = report.evaluated.toLocaleString(ko ? 'ko-KR' : 'en-US')
+const viewers = pctm.evaluated.toLocaleString(ko ? 'ko-KR' : 'en-US')
 const rate = (hit: number) => (hit * 100).toFixed(2) + '%'
 const title = ko ? '시청 기록으로 다음 영상을 추천하세요' : 'Recommend what to watch next.'
 const description = ko ? 'OpenRecommender는 시청 기록만으로 다음 영상의 ID를 추천하는 오픈소스 엔진입니다. 방금 본 영상은 다음 추천에서 바로 빠집니다.' : 'An open-source recommendation engine for video apps. Send watch history and get a ranked list of video IDs. Each new watch shapes the next request.'
@@ -30,12 +31,12 @@ const description = ko ? 'OpenRecommender는 시청 기록만으로 다음 영�
   <section class="comparison">
     <div class="flex flex-col items-start gap-3">
       <h2>{ko ? '실제로 다음에 본 영상을 맞혔을까요?' : 'Did the next video make the list?'}</h2>
-      <p class="text-muted-foreground">{ko ? `KuaiRand에서 기존 시청자 ${viewers}명이 다음에 본 영상이 추천 상위 10개 안에 든 비율입니다.` : `We measured how often the next watch appeared in the top 10 predictions for ${viewers} returning viewers in the KuaiRand short-video dataset.`}</p>
+      <p class="text-muted-foreground">{ko ? `KuaiRand-Pure에서 기존 시청자 ${viewers}명이 다음에 본 영상이 추천 상위 10개 안에 든 비율입니다.` : `We measured how often the next watch appeared in the top 10 predictions for ${viewers} returning viewers in the KuaiRand-Pure short-video dataset.`}</p>
       <a class="flex items-center gap-1.5 font-medium" href={prefix+'/benchmarks/'}>{ko ? '실험 결과 보기' : 'See the offline results'} <ArrowRight aria-hidden="true" size={17}/></a>
     </div>
     <dl class="flex gap-8 sm:gap-12">
       <div><dt>{ko ? '7일 인기순' : '7-day popularity'}</dt><dd>{rate(report.models.pop.hit)}</dd></div>
-      <div><dt>{ko ? '개인화 추천' : 'Personalized'}</dt><dd>{rate(report.models.pctm.hit)}</dd></div>
+      <div><dt>{ko ? '서버 PCTM' : 'Server PCTM'}</dt><dd>{rate(pctm.models.ml1m.hit)}</dd></div>
     </dl>
   </section>
 </Layout>

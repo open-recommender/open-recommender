@@ -1,0 +1,97 @@
+{
+  "commit": "705710f78abd613cd8ee139f7435d813eef2f8ab",
+  "inputSha256": "c814bf6f3624c0cfae83c57de3df26b2ed206e5c57bab4c4dcbfabbabe20cbf0",
+  "evaluated": 19183,
+  "models": {
+    "ml1m": {
+      "matching": 19183,
+      "hits": 1397,
+      "hit": 0.07282489704425793,
+      "ndcg": 0.03738214333866795,
+      "unique": 5664,
+      "listsSha256": "84ec168f8adcb951c8a359dd40c3352c5eae4444b71caf2d09a8982c8bc3f16e"
+    },
+    "ml20m": {
+      "matching": 19183,
+      "hits": 926,
+      "hit": 0.04827190741802638,
+      "ndcg": 0.024620844733959736,
+      "unique": 6332,
+      "listsSha256": "5e603fdd0e3d2f95b7bc953d005ed2482d2eb5fc04c23bf20aca5a8abe61d8b9"
+    },
+    "beauty": {
+      "matching": 19183,
+      "hits": 1491,
+      "hit": 0.07772506907157378,
+      "ndcg": 0.040394976792636206,
+      "unique": 2692,
+      "listsSha256": "18b20ebff34e6815eaea7aafaec7fc2efccb2279973156d72c3ea2c71d1868e6"
+    },
+    "sports": {
+      "matching": 19183,
+      "hits": 1502,
+      "hit": 0.07829849345774904,
+      "ndcg": 0.04081816599860886,
+      "unique": 1292,
+      "listsSha256": "96856e8d1baffa690b4248725ec7f6a890923d74d4f3d8315f47f909e1e1df61"
+    },
+    "toys": {
+      "matching": 19183,
+      "hits": 1478,
+      "hit": 0.07704738570609394,
+      "ndcg": 0.03978472511844712,
+      "unique": 1500,
+      "listsSha256": "c6d145204c3053fe29c22118bfdf42fe567ddfd157a62a2441363ffdd6f1162a"
+    }
+  },
+  "samples": [
+    {
+      "events": 5000,
+      "seed": 42,
+      "evaluated": 177,
+      "popularHits": 56,
+      "pctmHits": 27,
+      "listsSha256": "36065cd7d020439dbbd738203bdfca3dd9de1f59302715b4cc0a4caec53bcd39"
+    },
+    {
+      "events": 5000,
+      "seed": 73,
+      "evaluated": 132,
+      "popularHits": 36,
+      "pctmHits": 17,
+      "listsSha256": "764bfe6471b3f06fe2002597874694cfcc9978f4e81a59676828dd12cc8917aa"
+    },
+    {
+      "events": 5000,
+      "seed": 123,
+      "evaluated": 167,
+      "popularHits": 66,
+      "pctmHits": 12,
+      "listsSha256": "2d8e45575ed60bdd4095c9937e5346153d2b5b740b5fc6c5dfb80a0c6e0663ac"
+    },
+    {
+      "events": 50000,
+      "seed": 42,
+      "evaluated": 2509,
+      "popularHits": 145,
+      "pctmHits": 147,
+      "listsSha256": "e3320e91be5a3e626f836f9fa3212cc1e4d06ebe65b04c3ac3a8a037e30c1b3d"
+    },
+    {
+      "events": 50000,
+      "seed": 73,
+      "evaluated": 2674,
+      "popularHits": 242,
+      "pctmHits": 219,
+      "listsSha256": "4d0fbaffffa65681ca0b6aaa73b018b07667f068155c52b0830aae3fe132203f"
+    },
+    {
+      "events": 50000,
+      "seed": 123,
+      "evaluated": 2568,
+      "popularHits": 209,
+      "pctmHits": 169,
+      "listsSha256": "d60470a970e117102ddb4c4fe3b49c8da7242fb2d567a3eb8e8daa289ae88add"
+    }
+  ]
+}
