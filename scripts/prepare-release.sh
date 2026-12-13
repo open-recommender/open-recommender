@@ -29,7 +29,8 @@ pnpm --filter @open-recommender/open-recommender --filter @open-recommender/sdk 
 pnpm --filter @open-recommender/sdk pack --out "$out/sdk.tgz"
 version=$(node -p 'require("./sdk/package.json").version')
 
-for arch in arm64 amd64; do
+prepare_image() (
+  arch=$1
   export DOCKER_DEFAULT_PLATFORM="linux/$arch"
   image="open-recommender:$version-${revision:0:12}-$arch"
   if docker image inspect "$image" >/dev/null 2>&1; then
@@ -38,17 +39,18 @@ for arch in arm64 amd64; do
   fi
   docker build --platform "$DOCKER_DEFAULT_PLATFORM" -t "$image" \
     --label "org.opencontainers.image.revision=$revision" \
-    --label "org.opencontainers.image.version=$version" \
-    --output "type=docker,dest=$stage/$arch.tar" .
-  gzip -n <"$stage/$arch.tar" >"$out/$arch.tar.gz"
-  rm "$stage/$arch.tar"
+    --label "org.opencontainers.image.version=$version" .
+  trap 'docker image rm "$image" >/dev/null 2>&1 || true' EXIT
+  built=$(docker image inspect "$image" --format '{{.Id}}')
+  docker image save "$image" | gzip -n >"$out/$arch.tar.gz"
+  docker image rm "$image" >/dev/null
   docker image load -i "$out/$arch.tar.gz"
-  (
-    trap 'docker image rm "$image" >/dev/null' EXIT
-    test "$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')" = "$DOCKER_DEFAULT_PLATFORM"
-    bash scripts/docker-test.sh "$image" "$out/sdk.tgz"
-  )
-done
+  test "$(docker image inspect "$image" --format '{{.Id}} {{.Os}}/{{.Architecture}}')" = "$built $DOCKER_DEFAULT_PLATFORM"
+  bash scripts/docker-test.sh "$image" "$out/sdk.tgz"
+)
+
+prepare_image arm64
+prepare_image amd64
 
 cd "$out"
 shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz ./*.tar.gz >SHA256SUMS
