@@ -1,0 +1,36 @@
+---
+title: Does personalization help?
+description: Compare the next video predicted by PCTM and popularity on KuaiRand-Pure.
+---
+
+import { LinkButton } from 'starlight-theme-black/components'
+import { Aside } from '@astrojs/starlight/components'
+
+PCTM predicted the next video in its top ten for **247 more viewers** than seven-day popularity did. Both methods predicted the same 19,183 returning viewers on KuaiRand-Pure.
+
+| Ranking              |  Hits | Hit@10 | NDCG@10 |
+| -------------------- | ----: | -----: | ------: |
+| PCTM                 | 1,397 |  7.28% | 0.03738 |
+| Seven-day popularity | 1,150 |  5.99% | 0.03067 |
+| One-day popularity   | 1,139 |  5.94% | 0.02632 |
+
+A hit means the next video was anywhere in the ten suggestions. NDCG gives more credit for placing it near the top. These offline scores cannot tell us how many people would click.
+
+## What counted?
+
+We trained on 353,332 watches in the 14 days before April 22, 2022 (UTC+8). For each of 20,448 viewers in the next 14 days, we took the first watch. We excluded 1,190 viewers without prior history, 68 whose target was outside the catalog and 7 who repeated a video. We never substituted a later watch.
+
+<Aside title="When to keep popularity">
+  In a separate test on later dates, none of three samples of 5,000 watches and only one of three
+  samples of 50,000 passed both checks. We required at least 5% higher NDCG and a paired 95%
+  interval for the difference entirely above zero. Compare your own service before turning on
+  personalization.
+</Aside>
+
+<LinkButton href="../data/" icon="right-arrow">
+  Evaluate your watch history
+</LinkButton>
+
+## Reproduce the comparison
+
+The [experiment guide](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/README.md) includes the data source, filtering rules, commands and reference implementation. The [recorded results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/pctm.json) include input and ranking hashes. The [interactive example](../) uses fictional watches.

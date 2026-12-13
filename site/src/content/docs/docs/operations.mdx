@@ -38,7 +38,7 @@ Create a dedicated empty database and give the server account permission to crea
 
 Use a URL such as `postgresql://USER:PASSWORD@db.example.com/recommender` with percent-encoded credentials. Keep the URL out of Git. Only `sslmode` is accepted as a query parameter. Both `verify-full` and `require` verify the certificate and host name. Without this parameter, loopback connections use plain TCP and other hosts use verified TLS. Use `sslmode=disable` only for isolated local tests. For a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its CA file before starting Node. With Docker, mount the file and pass `-e NODE_EXTRA_CA_CERTS` with its path inside the container.
 
-Export `DATABASE_URL`, `API_KEY` and `ADMIN_KEY` in your host shell. Build the image and generate keys with the setup above if needed. With port 8787 free, run the command below in place of the SQLite container command. Use a database hostname reachable from the container. Inside Docker, `localhost` points to the OpenRecommender container. If the database is another container, attach both to the same Docker network with `--network` and use the database container’s name.
+Export `DATABASE_URL`, `API_KEY` and `ADMIN_KEY` in your host shell. Use the setup above to get the image and generate keys if needed. With port 8787 free, run the command below in place of the SQLite container command. Use a database hostname reachable from the container. Inside Docker, `localhost` points to the OpenRecommender container. If the database is another container, attach both to the same Docker network with `--network` and use the database container’s name.
 
 ```sh
 docker run --rm -d --name open-recommender \
@@ -157,7 +157,7 @@ Start the destination privately with the intended settings. Compare `GET /admin/
 
 The first time the server opens a version 1 SQLite database, it upgrades the schema to version 2. It retains watches, usage and the personalization setting, then discards the old model. When personalization is enabled, startup maintenance retrains from retained watches. Check `GET /admin/status` for the new `modelVersion`, which tracks model updates separately from the database schema.
 
-This is a development preview. Record the working Git commit, image tag and database location before upgrading. Keep credentials in your secret manager. Use a different image tag for the new build. Do not assume a newer database is compatible with the older server.
+Record the working Git commit, image tag and database location before upgrading. Keep credentials in your secret manager. Use a different image tag for the new build. Do not assume a newer database is compatible with the older server.
 
 1. Back up the running database. Restore it to a separate SQLite file or an isolated database instance as described above, then start the new image on the test port with that copy.
 2. Compare status and run a test recommendation. If either fails, keep the old instance in service.

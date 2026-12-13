@@ -1,0 +1,90 @@
+---
+title: 동영상 서비스 연동
+description: TypeScript SDK로 시청 완료를 기록하고 이어서 재생할 수 있는 동영상을 표시합니다.
+---
+
+import LocalServer from '../../docs/_LocalServer.astro'
+
+동영상 서비스의 **다음에 볼 동영상** 목록을 OpenRecommender로 구성해 봅니다. 백엔드는 시청 완료를 기록하고, 추천 결과의 ID를 자체 카탈로그에서 조회한 뒤 시청자가 재생할 수 있는 동영상만 표시합니다.
+
+## 테스트 카탈로그 준비
+
+새 OpenRecommender 테스트 서버를 시작하고 기본 추천 목록에 `film-A`, `film-B`, `film-C`를 넣으세요. 서버 실행과 목록 설정 명령은 [API 가이드](../api/)에서 확인할 수 있습니다. Node.js 26 백엔드 프로젝트에서 `npm install ./sdk.tgz`를 실행해 [v0.1.0의 `sdk.tgz`](https://github.com/open-recommender/open-recommender/releases/download/v0.1.0/sdk.tgz)를 설치하세요.
+
+<LocalServer />
+
+시청 기록, 기본 추천 목록, 카탈로그 조회에는 같은 동영상 ID를 사용하세요. 이 예제에서는 아래 세 동영상을 사용합니다. 세 번째 동영상은 추천 ID가 반환되더라도 서비스에서 재생할 수 없는 경우를 확인하기 위해 숨김 처리합니다.
+
+| 카탈로그 ID | 제목           | 공개 상태 |
+| ----------- | -------------- | --------- |
+| `film-A`    | Forest Walk    | 공개      |
+| `film-B`    | River Crossing | 공개      |
+| `film-C`    | Night Sky      | 숨김      |
+
+## 시청 기록을 보내고 다음 동영상 고르기
+
+백엔드 프로젝트에서 아래 코드를 `next.mts`로 저장하세요. 서버의 `API_KEY`를 환경 변수로 설정하고 `node next.mts`를 실행합니다. 테스트 서버의 주소가 로컬 기본값과 다르면 `RECOMMENDER_URL`을 설정하세요.
+
+```ts title="next.mts"
+import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
+
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the backend environment')
+
+const client = new OpenRecommender({
+  baseUrl: process.env.RECOMMENDER_URL ?? 'http://127.0.0.1:8787',
+  apiKey,
+  timeoutMs: 1_000,
+})
+
+const catalog = new Map([
+  ['film-A', { title: 'Forest Walk', hidden: false }],
+  ['film-B', { title: 'River Crossing', hidden: false }],
+  ['film-C', { title: 'Night Sky', hidden: true }],
+])
+
+const watch = {
+  userId: 'viewer-demo-17',
+  itemId: 'film-A',
+  eventId: crypto.randomUUID(),
+  watchedAt: new Date().toISOString(),
+}
+
+await client.track(watch.userId, watch.itemId, {
+  eventId: watch.eventId,
+  watchedAt: watch.watchedAt,
+})
+
+const request = { limit: 10, idempotencyKey: crypto.randomUUID() }
+
+async function upNext(userId: string, options: typeof request) {
+  try {
+    const ids = await client.recommend(userId, options)
+    return ids.flatMap((id) => {
+      const video = catalog.get(id)
+      return video && !video.hidden ? [{ id, title: video.title }] : []
+    })
+  } catch (error) {
+    if (error instanceof RecommendationError) {
+      console.warn('Up next unavailable', error.status, error.code, error.requestId)
+    } else {
+      console.warn('Up next unavailable')
+    }
+    return []
+  }
+}
+
+console.log(await upNext(watch.userId, request))
+```
+
+결과는 `[{ id: 'film-B', title: 'River Crossing' }]`입니다. OpenRecommender는 방금 시청한 `film-A`를 제외합니다. 백엔드는 숨김 상태인 `film-C`를 걸러내고 나머지 동영상의 순서를 유지합니다. 실제 서비스에서는 카탈로그를 조회할 때 게시 상태와 시청자의 재생 권한도 확인하세요. 표시할 수 있는 동영상이 적으면 목록을 짧게 보여 주고, 하나도 없으면 목록을 숨기세요.
+
+## 재시도와 시청자 정보 보호
+
+실제 서비스에서는 재생 기록과 전송 작업을 자체 저장소에 남긴 뒤 `track()`을 호출하세요. 인증된 세션에서 시청자의 고정된 가명 ID를 가져오고, 재생 기록에서 동영상 ID를 읽으세요. 재생할 때마다 고유한 이벤트 ID를 부여합니다. API 키는 백엔드의 비밀 저장소에 보관하고, ID와 시청 시각만 전송하세요. 이름과 이메일 주소는 서비스 내부에 보관하세요.
+
+SDK의 자동 재시도 후에도 전송이 실패하면, 재시도 가능한 오류에 한해 작업을 보관하고 시청자 ID, 동영상 ID, 이벤트 ID, 시청 시각을 그대로 다시 보내세요. 서버는 처음 받은 시점부터 28일 동안 동일한 이벤트를 한 번만 집계합니다. 전송 대기 중에도 재생은 계속할 수 있지만, 시청 기록이 반영되기 전까지는 방금 재생한 동영상이 추천에 포함될 수 있습니다. 전송이 끝나기 전에 목록을 표시한다면 백엔드에서 현재 동영상도 제외하세요. 재시도 전에 오류 코드를 확인하고, 사용량 제한 응답에 `resetAt`이 있으면 해당 시각까지 기다리세요.
+
+추천 요청을 SDK에 다시 보낼 때는 같은 시청자 ID, 요청 개수, 멱등성 키를 사용하세요. 서버는 같은 요청을 24시간 동안 한 번만 집계합니다. 그사이 데이터가 바뀌면 추천 순서도 달라질 수 있습니다. 예제에서 추천 요청이 끝내 실패하면 백엔드는 확인 가능한 HTTP 상태, 오류 코드, 요청 ID를 로그에 남기고 목록을 숨깁니다.
+
+클라이언트 옵션은 [SDK 가이드](../sdk/)에서, 키 관리와 배포는 [운영 가이드](../operations/)에서 확인하세요.

@@ -130,3 +130,17 @@ await test('unrecognized categories never become localized video titles', () => 
     }
   }
 })
+
+await test('the quickstart takes Seedlings from seventh among unseen videos to first', () => {
+  for (const ko of [false, true]) {
+    const data = example(engine, ko)
+    const garden = recommend(engine, data, []).results[2]?.item
+    assert.ok(garden)
+    assert.equal(garden.title, ko ? '도시 정원' : 'City garden')
+    const { results, strategy } = recommend(engine, data, [garden.id])
+    assert.equal(strategy, 'personalized')
+    assert.equal(results[0]?.item.title, ko ? '새싹 키우기' : 'Seedlings')
+    assert.equal(results[0].popularRank, 7)
+    assert.ok(results.every(({ item }) => item.id !== garden.id))
+  }
+})

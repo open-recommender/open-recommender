@@ -1,32 +1,37 @@
 ---
-title: Quickstart
-description: Recommend the next video from watch history with OpenRecommender.
+title: Recommend the next video
+description: OpenRecommender turns watch history into an Up next list. No ratings, tags or GPU required.
 ---
 
+import PlayDemo from './_Play.tsx'
+import { LinkButton } from 'starlight-theme-black/components'
+import LocalServer from './_LocalServer.astro'
 import { Steps } from '@astrojs/starlight/components'
 
-OpenRecommender turns watch history into a list of video IDs for your app. Start a server on your computer and watch `film-A`. You will see it disappear from the next two recommendations. Train on a second viewer’s history to see why `film-C` moves ahead of `film-B`.
+**Select City garden.** It leaves the list. Seedlings goes from seventh by popularity among the remaining videos to first for you.
+
+<PlayDemo ko={false} client:load />
+
+[How does ranking work?](./ranking/) · [See results on real data](./results/)
+
+The demo trains the same engine as the server on eight fictional watch sequences. In your backend, record a watch and ask for the next video IDs.
+
+```ts
+await client.track('viewer-42', 'film-A')
+const next = await client.recommend('viewer-42', { limit: 3 })
+```
+
+[Set up the TypeScript SDK](./sdk/) · [See a working example](./integration/)
 
 ## Run locally
 
-Use Git, Docker and curl in one Bash or Zsh terminal. Start with port 8787 free and a fresh Docker volume named `recommender`.
+Use Docker and curl in a Bash or Zsh terminal. For the release image, also use `shasum`. Start with port 8787 free and a fresh Docker volume named `recommender`.
 
 <Steps>
 
-1. ### Build with Docker
+1. ### Get the Docker image
 
-   Clone the repository or open your existing checkout.
-
-   ```sh
-   git clone https://github.com/open-recommender/open-recommender.git
-   cd open-recommender
-   ```
-
-   Docker builds the server and WebAssembly engine on amd64 or arm64. The first build needs network access. You can leave Node.js, pnpm and Rust inside Docker.
-
-   ```sh
-   docker build -t open-recommender:local .
-   ```
+   <LocalServer imageOnly />
 
 2. ### Start your server
 
@@ -110,6 +115,10 @@ Use Git, Docker and curl in one Bash or Zsh terminal. Start with port 8787 free 
 </Steps>
 
 ## Next steps
+
+<LinkButton href="./integration/" icon="right-arrow">
+  Build an Up next row
+</LinkButton>
 
 - <a id="optional-typescript-sdk" href="./sdk/">
     Connect your backend with the TypeScript SDK

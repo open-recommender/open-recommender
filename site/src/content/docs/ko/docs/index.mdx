@@ -1,32 +1,37 @@
 ---
-title: 빠른 시작
-description: OpenRecommender가 시청 기록을 바탕으로 다음 영상을 추천하는 방법을 알아봅니다.
+title: 다음에 볼 영상 추천하기
+description: OpenRecommender는 별점이나 태그 없이도 시청 순서만으로 다음 영상을 추천합니다.
 ---
 
+import PlayDemo from '../../docs/_Play.tsx'
+import { LinkButton } from 'starlight-theme-black/components'
+import LocalServer from '../../docs/_LocalServer.astro'
 import { Steps } from '@astrojs/starlight/components'
 
-OpenRecommender는 시청 기록을 바탕으로 다음에 볼 영상의 ID를 추천합니다. 내 컴퓨터에 서버를 띄우고 `film-A`를 시청해 보세요. 방금 본 영상이 추천에서 빠지고, 다른 사람의 시청 기록으로 학습하면 `film-C`가 `film-B`보다 앞에 나오는 과정을 확인할 수 있습니다.
+**도시 정원**을 눌러 보세요. 방금 본 영상이 빠지고 인기 7위였던 새싹 키우기가 추천 1위로 올라옵니다.
+
+<PlayDemo ko={true} client:load />
+
+[왜 순위가 달라질까요?](./ranking/) · [실제 데이터로 측정한 결과](./results/)
+
+이 예시는 서버와 같은 추천 엔진으로 가상의 시청 순서 8개를 학습했습니다. 내 앱에서는 백엔드에서 시청을 기록하고 추천 ID를 받으면 됩니다.
+
+```ts
+await client.track('viewer-42', 'film-A')
+const next = await client.recommend('viewer-42', { limit: 3 })
+```
+
+[TypeScript SDK로 연결하기](./sdk/) · [실제 서비스 예제](./integration/)
 
 ## 로컬에서 실행하기
 
-Git, Docker, curl을 준비하고 모든 명령을 같은 Bash 또는 Zsh 터미널에서 실행하세요. 8787 포트가 비어 있는지 확인하고 `recommender`라는 이름의 새 Docker 볼륨을 사용하세요.
+Docker와 curl을 준비하고 같은 Bash 또는 Zsh 터미널에서 명령을 실행하세요. 릴리스 이미지를 받으려면 `shasum`도 필요합니다. 8787 포트를 비워 두고 새 `recommender` 볼륨을 사용하세요.
 
 <Steps>
 
-1. ### Docker로 빌드하기
+1. ### Docker 이미지 준비하기
 
-   저장소를 복제하세요. 이미 복제했다면 저장소의 루트 디렉터리로 이동하세요.
-
-   ```sh
-   git clone https://github.com/open-recommender/open-recommender.git
-   cd open-recommender
-   ```
-
-   Docker가 amd64 또는 arm64 환경에서 서버와 WebAssembly 엔진을 빌드합니다. 첫 빌드에는 네트워크 연결이 필요합니다. Node.js, pnpm, Rust는 별도로 설치할 필요가 없습니다.
-
-   ```sh
-   docker build -t open-recommender:local .
-   ```
+   <LocalServer imageOnly />
 
 2. ### 서버 시작하기
 
@@ -110,6 +115,10 @@ Git, Docker, curl을 준비하고 모든 명령을 같은 Bash 또는 Zsh 터미
 </Steps>
 
 ## 다음 단계
+
+<LinkButton href="./integration/" icon="right-arrow">
+  내 서비스에 다음 영상 목록 만들기
+</LinkButton>
 
 - <a id="optional-typescript-sdk" href="./sdk/">
     TypeScript SDK로 백엔드 연결하기

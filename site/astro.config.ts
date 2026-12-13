@@ -46,6 +46,7 @@ export default defineConfig({
           translations: { ko: '시작하기' },
           items: [
             guide('', 'Quickstart', '빠른 시작'),
+            guide('integration', 'Build an Up next row', '다음 영상 목록 만들기'),
             guide('ranking', 'How it works', '추천 원리'),
           ],
         },
@@ -55,6 +56,7 @@ export default defineConfig({
           items: [
             guide('sdk', 'TypeScript SDK', 'TypeScript SDK'),
             guide('api', 'API reference', 'API 참조'),
+            guide('results', 'Benchmarks', '벤치마크'),
             guide('data', 'Evaluate and import', '평가와 가져오기'),
           ],
         },
@@ -66,16 +68,11 @@ export default defineConfig({
             guide('troubleshooting', 'Troubleshooting', '문제 해결'),
           ],
         },
-        ...(pages
-          ? []
-          : [
-              { label: 'Try the demo', translations: { ko: '데모 체험' }, link: '/demo/' },
-              {
-                label: 'Benchmarks',
-                translations: { ko: '벤치마크' },
-                link: '/benchmarks/',
-              },
-            ]),
+        {
+          label: 'Project',
+          translations: { ko: '프로젝트' },
+          items: [guide('project', 'Releases and contributing', '릴리스와 기여')],
+        },
       ],
     }),
   ],

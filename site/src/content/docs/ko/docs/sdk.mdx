@@ -8,28 +8,40 @@ import { TabItem, Tabs } from '@astrojs/starlight/components'
 
 OpenRecommender SDK는 백엔드에서 시청 기록을 보내고 다음에 볼 영상의 ID를 받는 TypeScript 라이브러리입니다. `track()`으로 한 편을 기록하고 `recommend()`로 다음 두 편을 받아 봅니다. `API_KEY`는 백엔드에만 보관하세요.
 
-## 패키지 빌드하기
+## SDK 받기
 
-SDK는 아직 개발판이라 저장소에서 직접 빌드합니다. Git, Node.js 26.15, pnpm 12.29를 준비하세요. 같은 Bash 또는 Zsh 터미널에서 아래 명령을 실행하세요. 이미 저장소를 복제했다면 저장소 루트에서 시작하세요.
+Node.js 26.15와 Bash 또는 Zsh를 사용하세요. 릴리스 파일을 받으려면 curl과 shasum도 필요합니다.
+
+<Tabs>
+<TabItem label="GitHub 릴리스">
+
+```sh
+APP_DIR=$(mktemp -d)
+release=https://github.com/open-recommender/open-recommender/releases/download/v0.1.0
+curl -fsSL "$release/sdk.tgz" -o "$APP_DIR/sdk.tgz" &&
+  curl -fsSL "$release/SHA256SUMS" -o "$APP_DIR/SHA256SUMS" &&
+  (cd "$APP_DIR" && grep '  sdk\.tgz$' SHA256SUMS | shasum -a 256 -c -)
+```
+
+</TabItem>
+<TabItem label="소스에서 빌드">
+
+Git과 pnpm 12.29를 사용하세요. 이미 저장소가 있다면 루트에서 설치와 패키징 명령을 실행하세요.
 
 ```sh
 git clone https://github.com/open-recommender/open-recommender.git
 cd open-recommender
-```
-
-<LocalServer inRepo />
-
-기존 테스트 서버를 쓰려면 서버를 시작할 때 지정한 `API_KEY`를 현재 셸에 환경 변수로 설정하고 아래 `baseUrl`을 해당 서버 주소로 바꾸세요. 새 임시 서버를 만들었다면 키와 주소를 그대로 사용할 수 있습니다.
-
-```sh
 pnpm install --frozen-lockfile --ignore-scripts
 APP_DIR=$(mktemp -d)
 pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
 ```
 
+</TabItem>
+</Tabs>
+
 ## 백엔드에 설치하기
 
-앞에서 만든 임시 디렉터리에 설치해 보세요. 기존 프로젝트에서 사용하려면 `sdk.tgz`를 프로젝트 디렉터리로 복사한 뒤 그곳에서 설치 명령만 실행하세요.
+다운로드 검증 또는 빌드가 끝나면 임시 디렉터리에 설치하세요. 기존 프로젝트에서는 `sdk.tgz`를 프로젝트 디렉터리에 복사하고 그곳에서 설치 명령을 실행하세요.
 
 <Tabs>
 <TabItem label="npm">
@@ -51,6 +63,10 @@ pnpm add ./sdk.tgz
 </Tabs>
 
 ## 시청 기록하기
+
+<LocalServer />
+
+기존 테스트 서버를 쓰려면 해당 서버의 `API_KEY`를 현재 셸에 내보내고 아래 `baseUrl`을 서버 주소로 바꾸세요. 위에서 새 임시 서버를 만들었다면 키와 주소를 그대로 사용하세요.
 
 다음 코드를 앱 디렉터리에 `watch.mts`로 저장하세요. 시청자 `u8`이 `film-A`를 봤다고 기록한 뒤 추천 영상 ID를 출력합니다.
 
@@ -97,3 +113,7 @@ node watch.mts
 시청 요청은 처음 보낸 `userId`, `itemId`, `eventId`, `watchedAt`을 그대로 다시 보내세요. 서버는 수신 후 28일 동안 같은 시청을 한 번만 셉니다. 같은 ID로 내용을 바꾸면 HTTP 409를 반환합니다. 영상을 다시 봤다면 새 이벤트 ID를 쓰세요.
 
 추천 요청은 `userId`, `limit`, `idempotencyKey`를 유지하면 24시간 동안 한 번만 집계됩니다. 사이에 다른 영상을 봤다면 추천 목록이 달라질 수 있습니다. 추천 방식이나 모델 버전도 필요하면 [HTTP API](../api/#영상-추천받기)를 사용하세요.
+
+## 오류 처리
+
+`RecommendationError`에는 HTTP 상태인 `status`와 오류 코드인 `code`가 있습니다. 서버가 함께 보낸 경우 `requestId`와 `resetAt`도 읽을 수 있습니다. 사용량 한도에 도달했다면 `resetAt`에서 다시 요청할 수 있는 시각을 확인하세요. 네트워크 오류나 제한 시간 오류가 재시도 후에도 발생하면 원래 오류가 전달됩니다. [오류 코드 보기](../api/#오류)
