@@ -10,10 +10,16 @@ import { paired } from '../scripts/paired.ts'
 const cutoff = '2026-12-13T00:00:00Z'
 const script = fileURLToPath(new URL('../scripts/compare.ts', import.meta.url))
 
-function run(lines: string[], time = cutoff) {
+function run(lines: string[], time = cutoff, source: 'file' | 'stdin' = 'file') {
+  const input = lines.join('\n') + '\n'
+  if (source === 'stdin') {
+    const result = spawnSync(process.execPath, [script, '-', time], { encoding: 'utf8', input })
+    assert.doesNotMatch(result.stdout + result.stderr, /private-/u)
+    return result
+  }
+
   const folder = mkdtempSync(join(tmpdir(), 'compare-'))
   const file = join(folder, 'events.jsonl')
-  const input = lines.join('\n') + '\n'
   try {
     writeFileSync(file, input)
     const result = spawnSync(process.execPath, [script, file, time], { encoding: 'utf8' })
@@ -108,6 +114,9 @@ void test('offline comparison has a fixed candidate pool, one target per user an
       },
     },
   })
+  const stdin = run(input, cutoff, 'stdin')
+  assert.equal(stdin.status, 0, stdin.stderr)
+  assert.equal(stdin.stdout, first.stdout)
   const later = Array.from({ length: 20 }, (_, n) => line('new', 'target', n + 1))
   assert.equal(run([...later, ...input.toReversed()]).stdout, first.stdout)
 })
@@ -145,6 +154,10 @@ void test('invalid timestamps, malformed rows and conflicting IDs never echo the
   const conflict = run([line('viewer', 'A', -1, 'x'), line('viewer', 'B', 0, 'x')])
   assert.equal(conflict.status, 1)
   assert.match(conflict.stderr, /line 2/u)
+  const stdin = run([line('viewer', 'A', -1), '{"userId":"private-'], cutoff, 'stdin')
+  assert.equal(stdin.status, 1)
+  assert.equal(stdin.stdout, '')
+  assert.match(stdin.stderr, /line 2/u)
 })
 
 void test('history bands count events, retain first targets and omit empty groups', () => {

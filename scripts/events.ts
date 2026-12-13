@@ -6,7 +6,7 @@ import { parseWatch } from '../api/input.ts'
 export class InputError extends Error {}
 
 export async function* events(path: string, digest?: Hash) {
-  const input = createReadStream(path)
+  const input = path === '-' ? process.stdin : createReadStream(path)
   if (digest) input.on('data', (chunk) => digest.update(chunk))
   let position = 0
   try {

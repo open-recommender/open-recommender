@@ -14,6 +14,7 @@ site/static/*
 !sdk/
 sdk/*
 !sdk/package.json
+!sdk/index.ts
 !server.ts
 !api/
 api/*
@@ -25,6 +26,10 @@ runtime/*
 !scripts/
 scripts/*
 !scripts/build-engine.sh
+!scripts/compare.ts
+!scripts/events.ts
+!scripts/import.ts
+!scripts/paired.ts
 !scripts/snapshot.ts
 !Cargo.toml
 !Cargo.lock

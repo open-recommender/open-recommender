@@ -182,7 +182,7 @@ function parseCutoff(value: string) {
 try {
   const [file, cutoff] = process.argv.slice(2)
   if (!file || !cutoff || process.argv.length !== 4)
-    throw new InputError('Usage: pnpm compare <events.jsonl> <cutoff>')
+    throw new InputError('Usage: pnpm compare <events.jsonl|-> <cutoff>')
   const report = await compare(file, parseCutoff(cutoff))
   process.stdout.write(JSON.stringify(report, null, 2) + '\n')
 } catch (error) {

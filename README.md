@@ -32,6 +32,15 @@ docker run --rm -d --name open-recommender \
 
 Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. The TypeScript SDK is optional. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
 
+### Compare or import watch history
+
+The [data guide](site/src/content/docs/docs/data.mdx) includes a JSONL example. Compare a historical cutoff offline with no API key. Use a separate file with watches from the last 28 days to import into the running server.
+
+```sh
+docker run --rm -i --network none open-recommender:local node scripts/compare.ts - 2026-12-08T00:00:00Z < history.jsonl
+docker exec -i open-recommender node scripts/import.ts - < recent.jsonl
+```
+
 ## Develop locally
 
 Use Node 26.15, pnpm 12.29, stable Rust with rustup, and OpenSSL.

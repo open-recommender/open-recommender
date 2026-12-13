@@ -57,3 +57,24 @@ for scenario in retries pctm; do
   node "$consumer/scripts/smoke.ts" restore "$scenario"
   docker rm -f "$id" >/dev/null
 done
+
+# Exercise the documented stdin commands without mounting the customer's source file.
+past=$(node -p 'new Date(Date.now() - 5000).toISOString()')
+cutoff=$(node -p 'new Date().toISOString()')
+cat >"$consumer/history.jsonl" <<JSON
+{"eventId":"1","userId":"guide","itemId":"A","watchedAt":"$past"}
+{"eventId":"2","userId":"guide","itemId":"B","watchedAt":"$past"}
+{"eventId":"3","userId":"viewer","itemId":"A","watchedAt":"$past"}
+{"eventId":"4","userId":"viewer","itemId":"B","watchedAt":"$cutoff"}
+JSON
+docker run --pull never --rm -i --network none "$image" node scripts/compare.ts - "$cutoff" \
+  <"$consumer/history.jsonl" >"$consumer/report.json"
+node -e 'require("node:assert/strict").partialDeepStrictEqual(require(process.argv[1]), {
+  training: {events: 3}, evaluation: {eligible: 1}, pctm: {hits: 1, personalized: 1}
+})' "$consumer/report.json"
+
+start import.sqlite
+docker exec -i -e TRAIN=1 "$id" node scripts/import.ts - <"$consumer/history.jsonl" |
+  grep -Fx 'Training completed.'
+docker exec -i "$id" node scripts/import.ts - <"$consumer/history.jsonl" |
+  grep -Fx '0 new events, 4 duplicates.'

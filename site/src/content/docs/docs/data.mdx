@@ -4,13 +4,25 @@ description: Compare next-video predictions offline, then load recent watches in
 ---
 
 import Cutoff from './_Cutoff.astro'
+import LocalServer from './_LocalServer.astro'
 
 Does personalization predict the next video better than popularity? The offline comparison scores two lists of up to ten unseen videos for each viewer. It uses an in-memory SQLite database. You need a running server and keys only to save real watches in the last section.
 
 - `popular` ranks videos by total watches in the seven days before the cutoff.
 - `pctm` learns which videos tend to follow one another over 28 days. It scores the full training catalog from each viewer’s latest 200 watches without filling gaps from popularity. [See an example](../ranking/).
 
-## Build the engine
+## Get ready to compare
+
+Use Git and Docker in a Bash or Zsh terminal. If you already have the repository, run the build from its root. If you already built the image, skip this step.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+docker build -t open-recommender:local .
+```
+
+<details>
+<summary>Build the engine without Docker</summary>
 
 Use Git, Node.js 26.15.0, pnpm 12.29.0 and rustup in one Bash or Zsh terminal. The first build downloads dependencies. If you already have the repository, start in its root and skip the first two commands.
 
@@ -24,6 +36,8 @@ cargo install --locked wasm-bindgen-cli --version 0.2.130
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm build:engine
 ```
+
+</details>
 
 ## Prepare a watch file
 
@@ -41,7 +55,13 @@ JSON
 
 ## Compare against popularity
 
-Run from the repository root. The second argument sets the cutoff between training and evaluation. These fixed dates work regardless of today’s date.
+The second argument sets the cutoff between training and evaluation. These fixed dates work regardless of today’s date. Docker reads the file from standard input and runs the comparison with networking disabled.
+
+```sh
+docker run --rm -i --network none open-recommender:local node scripts/compare.ts - 2026-12-08T00:00:00Z < "$HISTORY_DIR/history.jsonl"
+```
+
+If you built the engine without Docker, run this from the repository root.
 
 ```sh
 pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
@@ -94,23 +114,43 @@ For the full May 6–8 sample, PCTM got 598 hits among 7,947 eligible viewers. S
 
 ## Import recent watches
 
-This step writes to a running OpenRecommender server. Set `BASE_URL` to its address without a trailing slash. The default is `http://127.0.0.1:8787`. Use HTTPS remotely. Export the project’s `API_KEY` in your shell. Training and status checks also require a separate `ADMIN_KEY` for that project.
+Use your own JSONL file of watches less than 28 days old, with up to 100,000 distinct event IDs. Use your file’s path in the commands below.
 
-Use your own JSONL file of watches less than 28 days old, with up to 100,000 distinct event IDs. The fixed example above is for offline use. Replace the path below with your file.
+Run the Docker command against the running `open-recommender` container. The script uses the container’s server keys and connects on port 8787.
+
+<LocalServer inRepo persistent />
+
+If you already built the Docker image and need to start a server, skip the build command in the setup above. From your terminal, stream the file into the running container.
+
+```sh
+docker exec -i open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"
+```
+
+To train immediately after a successful upload, run this command instead.
+
+```sh
+docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"
+```
+
+If you use pnpm, run this from the repository root. Export the project’s `API_KEY` in your shell and set `BASE_URL` to the server address without a trailing slash. The default is `http://127.0.0.1:8787`. Use HTTPS remotely. To train after importing, export the separate `ADMIN_KEY` for the same project and prefix the command with `TRAIN=1`.
 
 ```sh
 pnpm run import "$HOME/private/history.jsonl"
 ```
 
-The CLI validates the entire file before contacting the server. It reports `new events` and `duplicates`. Repeated event IDs count as duplicates when the viewer, video and timestamp match. Conflicting records stop the upload. To train immediately after a successful upload, prefix the command with `TRAIN=1`. Look for `Training completed.` in the output.
+The CLI validates the entire file before contacting the server. It reports `new events` and `duplicates`. Repeated event IDs count as duplicates when the viewer, video and timestamp match. Conflicting records stop the upload. Look for `Training completed.` if you requested training.
 
 ### Resume an interrupted upload
 
-Saved events still count toward usage. Append the printed line number (starting at 1) and SHA-256 digest to the original command, as in `pnpm run import "$HOME/private/history.jsonl" 42 <sha256>`. Replace `42` and `<sha256>` with the reported values. Keep the file byte-for-byte unchanged. Using only the line number skips the checksum check.
+Saved events still count toward usage. Replace `42` and `HEX` with the printed line number and SHA-256 digest. For pnpm, add those values after the file path, as in `pnpm run import "$HOME/private/history.jsonl" 42 HEX`. Keep the file byte-for-byte unchanged. Using only the line number skips the checksum check.
+
+```sh
+docker exec -i open-recommender node scripts/import.ts - 42 HEX < "$HOME/private/history.jsonl"
+```
 
 ### Verify the result
 
-Use curl with the admin key to check the same server.
+Use curl with the same server address and its `ADMIN_KEY` in your host shell. For the local Docker setup, leave `BASE_URL` unset to use the default.
 
 ```sh
 curl -fsS -w '\n' "${BASE_URL:-http://127.0.0.1:8787}/admin/status" \

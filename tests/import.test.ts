@@ -21,7 +21,7 @@ function row(eventId: string, itemId = eventId, time = watchedAt) {
 const a = row('a')
 const b = row('b')
 
-async function setup(t: TestContext, loseResponses = false) {
+async function setup(t: TestContext, source: 'file' | 'stdin' = 'file', loseResponses = false) {
   const folder = mkdtempSync(join(tmpdir(), 'import-'))
   const file = join(folder, 'history.jsonl')
   const store = openSqlite({ path: ':memory:', engine })
@@ -35,7 +35,8 @@ async function setup(t: TestContext, loseResponses = false) {
     fetch: async (request) => {
       calls.push(new URL(request.url).pathname)
       const response = await app.fetch(request)
-      if (loseResponses && calls.length === 1) writeFileSync(file, row('changed'))
+      if (source === 'file' && loseResponses && calls.length === 1)
+        writeFileSync(file, row('changed'))
       if (loseResponses && [2, 3].includes(calls.length)) return new Response(null, { status: 503 })
       return response
     },
@@ -51,12 +52,19 @@ async function setup(t: TestContext, loseResponses = false) {
   const baseUrl = `http://127.0.0.1:${address.port}`
 
   function run(lines: string[], args: string[] = [], extra: Record<string, string> = {}) {
-    writeFileSync(file, lines.join('\r\n') + '\r\n')
+    const input = Buffer.from(lines.join('\r\n') + '\r\n')
+    if (source === 'file') writeFileSync(file, input)
     const env = { API_KEY: apiKey, BASE_URL: baseUrl, ...extra }
     return new Promise<{ failed: boolean; stdout: string; stderr: string }>((resolve) => {
-      execFile(process.execPath, [script, file, ...args], { env }, (error, stdout, stderr) => {
-        resolve({ failed: Boolean(error), stdout, stderr })
-      })
+      const child = execFile(
+        process.execPath,
+        [script, source === 'stdin' ? '-' : file, ...args],
+        { env },
+        (error, stdout, stderr) => {
+          resolve({ failed: Boolean(error), stdout, stderr })
+        },
+      )
+      if (source === 'stdin') child.stdin?.end(input)
     })
   }
   return { run, calls, store, adminKey }
@@ -82,6 +90,16 @@ await test('invalid input, conflicts across the resume line and missing training
   assert.deepEqual(calls, [])
 })
 
+await test('malformed stdin after valid rows sends nothing', async (t) => {
+  const { run, calls, store, adminKey } = await setup(t, 'stdin')
+  const result = await run([a, b, 'private-invalid'], [], { TRAIN: '1', ADMIN_KEY: adminKey })
+  assert.ok(result.failed)
+  assert.match(result.stderr, /line 3/u)
+  assert.doesNotMatch(result.stderr + result.stdout, /private-/u)
+  assert.deepEqual(calls, [])
+  assert.equal(store.status(Date.now()).usage.events, 0)
+})
+
 await test('training checks access first and exact duplicates are counted once', async (t) => {
   const { run, calls, store, adminKey } = await setup(t)
   assert.ok((await run([a], [], { TRAIN: '1', ADMIN_KEY: 'wrong' })).failed)
@@ -93,23 +111,27 @@ await test('training checks access first and exact duplicates are counted once',
   assert.equal(store.status(Date.now()).usage.events, 1)
 })
 
-await test('uncertain writes retry the validated snapshot and resume only with the matching checksum', async (t) => {
-  const { run, calls, store } = await setup(t, true)
-  const lines = [a, b, row('c')]
-  const digest = createHash('sha256')
-    .update(lines.join('\r\n') + '\r\n')
-    .digest('hex')
-  const first = await run(lines)
-  assert.ok(first.failed)
-  assert.match(first.stderr, /Resume at line 2/u)
-  assert.ok(first.stderr.includes(digest))
-  assert.equal(store.status(Date.now()).usage.events, 2)
-  const resume = ['2', digest]
-  assert.ok((await run([row('changed'), b, row('c')], resume)).failed)
-  assert.equal(calls.length, 3)
-  const retried = await run(lines, resume)
-  assert.equal(retried.failed, false, retried.stderr)
-  assert.match(retried.stdout, /1 new events, 1 duplicates/u)
-  assert.equal(calls.length, 5)
-  assert.equal(store.status(Date.now()).usage.events, 3)
-})
+for (const source of ['file', 'stdin'] as const) {
+  void test(`uncertain writes from ${source} retry the validated snapshot and require the matching checksum`, async (t) => {
+    const { run, calls, store } = await setup(t, source, true)
+    const lines = [a, b, row('c', '카탈로그')]
+    const digest = createHash('sha256')
+      .update(lines.join('\r\n') + '\r\n')
+      .digest('hex')
+    const first = await run(lines)
+    assert.ok(first.failed)
+    assert.match(first.stderr, /Resume at line 2/u)
+    assert.ok(first.stderr.includes(digest))
+    assert.equal(store.status(Date.now()).usage.events, 2)
+    const resume = ['2', digest]
+    const mismatch = await run([row('changed'), b, row('c', '카탈로그')], resume)
+    assert.ok(mismatch.failed)
+    assert.match(mismatch.stderr, /checksum mismatch/u)
+    assert.equal(calls.length, 3)
+    const retried = await run(lines, resume)
+    assert.equal(retried.failed, false, retried.stderr)
+    assert.match(retried.stdout, /1 new events, 1 duplicates/u)
+    assert.equal(calls.length, 5)
+    assert.equal(store.status(Date.now()).usage.events, 3)
+  })
+}
