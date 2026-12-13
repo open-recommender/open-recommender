@@ -59,8 +59,9 @@ function track(project: Project, event: WatchEvent, now: number) {
   }
   if (watchedAt <= cutoff || watchedAt > now + CLOCK_SKEW) throw new ApiError('invalid_timestamp')
 
-  charge(project, 'events', now)
+  // A monthly reset only helps after the item passes the catalog rules.
   register(project, itemId)
+  charge(project, 'events', now)
   queries.expire.run({ key, cutoff })
   queries.track.run({
     key,

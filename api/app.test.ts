@@ -244,6 +244,27 @@ await test('limits roll back rejected writes, retries across month boundary rema
   assert.equal(store.status(clock.now).usage.recommendations, 1)
 })
 
+await test('a monthly reset cannot fix a blocked item or a full catalog', async (t) => {
+  const { store, track } = setup(t, { events: 1, items: 2 })
+  store.block('B')
+  const first = event('U', 'A', 'first')
+  assert.equal((await track(first)).status, 201)
+  assert.deepEqual(await track(event('U', 'B', 'blocked')), {
+    status: 403,
+    body: { code: 'item_blocked' },
+  })
+  assert.deepEqual(await track(event('U', 'C', 'new')), {
+    status: 429,
+    body: { code: 'quota_exceeded' },
+  })
+  assert.deepEqual(await track(event('U', 'A', 'again')), {
+    status: 429,
+    body: { code: 'quota_exceeded', resetAt: '2027-01-01T00:00:00.000Z' },
+  })
+  assert.deepEqual(await track(first), { status: 200, body: { duplicate: true } })
+  assert.deepEqual(store.status(NOW).usage, { events: 1, recommendations: 0, items: 2 })
+})
+
 await test('deletion revokes access, drops model and popularity, keeps billing', async (t) => {
   const { store, request, track, recommend } = setup(t)
   await request('/admin/seed', { items: ['safe'] })
