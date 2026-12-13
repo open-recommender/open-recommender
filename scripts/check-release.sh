@@ -10,11 +10,13 @@ if [[ -n "$worktree" || ! -d "$release" ]]; then
   exit 1
 fi
 
+version=$(node -p 'require("./sdk/package.json").version')
 # Recompute the complete manifest. Checking only the supplied entries allows omissions.
 (
   cd "$release"
   printf '%s\n' "$revision" | cmp - REVISION
   shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz \
+    "open-recommender-core-$version.tgz" "recommender-engine-$version.crate" \
     ./amd64.tar.gz ./arm64.tar.gz ./docs.tar.gz ./site.tar.gz ./source.tar.gz | cmp - SHA256SUMS
 )
 git archive --format=tar.gz --prefix=open-recommender/ "$revision" | cmp - "$release/source.tar.gz"

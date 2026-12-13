@@ -1,8 +1,23 @@
 {
   "name": "@open-recommender/core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Train and rank PCTM recommendations locally in Node.js with Rust and WebAssembly.",
+  "keywords": [
+    "pctm",
+    "recommendation",
+    "recommender",
+    "wasm"
+  ],
+  "homepage": "https://open-recommender.github.io/open-recommender/embedded/",
+  "bugs": {
+    "url": "https://github.com/open-recommender/open-recommender/issues"
+  },
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/open-recommender/open-recommender.git",
+    "directory": "core"
+  },
   "files": [
     "dist"
   ],
@@ -16,8 +31,15 @@
       "import": "./dist/index.js"
     }
   },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "build": "mkdir -p dist && cp ../engine/dist/engine.js ../engine/dist/engine.d.ts ../engine/dist/engine_bg.wasm ../LICENSE dist/ && tsc -p .",
     "prepack": "pnpm build"
+  },
+  "engines": {
+    "node": ">=26.15.0"
   }
 }

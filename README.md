@@ -10,7 +10,7 @@ await reco.track('viewer-42', 'film-A')
 const ids = await reco.recommend('viewer-42', { limit: 10 })
 ```
 
-**Release v0.1.0.** Self-host the server and install the TypeScript SDK from [GitHub Releases](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0).
+**v0.4.0.** Check each registry for the exact version before installing. If a registry lookup or pull fails, use the source builds below. The server and SDK also have checksum-verified [v0.1.0 GitHub Release archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0).
 
 [Try the live demo](https://open-recommender.github.io/open-recommender/) · [Quickstart](https://open-recommender.github.io/open-recommender/#run-locally) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
@@ -18,7 +18,20 @@ const ids = await reco.recommend('viewer-42', { limit: 10 })
 
 [Run the Node example](examples/embedded.mjs) · [Reproduce inference timings](benchmarks/README.md#embedded-recommendation-latency)
 
-The v0.3 engine is available from the `main` branch. Run it inside a Node.js or Rust app using watch histories your app already stores. The v0.1.0 server and TypeScript SDK remain available from GitHub Releases for HTTP integrations.
+Run the engine inside a Node.js or Rust app using watch histories your app already stores. Run the command for your language from your app directory.
+
+```sh
+npm view @open-recommender/core@0.4.0 version &&
+  npm install --save-exact @open-recommender/core@0.4.0
+```
+
+```sh
+cargo info recommender-engine@0.4.0 --registry crates-io &&
+  cargo add recommender-engine@=0.4.0
+```
+
+<details>
+<summary>Build the Node.js package from source</summary>
 
 Use Node 26.15, pnpm 12.29 and stable Rust with rustup to build the Node.js ESM package from a checkout.
 
@@ -31,7 +44,11 @@ pnpm build:core
 npm pack ./core --ignore-scripts
 ```
 
-Install the resulting `open-recommender-core-0.3.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.3.0.tgz`. Run this in an ESM module.
+Install the resulting `open-recommender-core-0.4.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.4.0.tgz`.
+
+</details>
+
+Run this in an ESM module.
 
 ```js
 import { Recommender } from '@open-recommender/core'
@@ -49,9 +66,20 @@ try {
 
 Save and restore the model with `model.serialize()` and `await Recommender.deserialize(bytes)`. The portable, versioned binary is limited to 64 MiB and has a SHA-256 integrity checksum. Load only trusted files; the checksum does not authenticate their source. Viewer histories are not included and must be stored separately. See the [core README](core/README.md#save-and-restore) for a file example.
 
-See the [embedded engine guide](https://open-recommender.github.io/open-recommender/embedded/) for scored results and native Rust usage.
+See the [embedded engine guide](https://open-recommender.github.io/open-recommender/embedded/) for scored results, the Rust example and the Git dependency fallback.
 
 ## Run with Docker
+
+Pull the v0.4.0 image. Wait for the pull and tag to succeed before starting the server.
+
+```sh
+image=ghcr.io/open-recommender/server:0.4.0
+docker pull "$image" &&
+  docker tag "$image" open-recommender:local
+```
+
+<details>
+<summary>Download and verify the v0.1.0 release archive</summary>
 
 Download and verify the image for your Docker host. Set `arch=amd64` for Intel or AMD, or use `arch=arm64` for Apple Silicon and other ARM64 hosts. The commands use curl and shasum.
 
@@ -64,6 +92,8 @@ curl -fLO "$release/$arch.tar.gz" &&
   docker load -i "$arch.tar.gz" &&
   docker tag "open-recommender:0.1.0-4cd867d78cc8-$arch" open-recommender:local
 ```
+
+</details>
 
 <details>
 <summary>Build the image from source</summary>
@@ -91,7 +121,18 @@ docker run --rm -d --name open-recommender \
   -e API_KEY -e ADMIN_KEY open-recommender:local
 ```
 
-Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. To use the TypeScript SDK in your backend, see the [SDK installation and reference](sdk/README.md). Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
+Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
+
+### Install the TypeScript SDK
+
+Run this in your Node.js backend project.
+
+```sh
+npm view @open-recommender/sdk@0.4.0 version &&
+  npm install --save-exact @open-recommender/sdk@0.4.0
+```
+
+See the [SDK guide](https://open-recommender.github.io/open-recommender/sdk/) to build from source or verify and install the v0.1.0 archive.
 
 ### Compare or import watch history
 

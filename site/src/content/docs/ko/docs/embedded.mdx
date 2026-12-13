@@ -3,17 +3,31 @@ title: 추천 엔진 내장하기
 description: 시청 기록으로 모델을 학습하고 Node.js 또는 Rust 앱 안에서 추천 순위를 계산합니다.
 ---
 
+import { TabItem, Tabs } from '@astrojs/starlight/components'
 import Scale from '../../docs/_Scale.astro'
 
-앱에서 이미 시청 기록을 저장하고 있다면 `main` 브랜치의 v0.3 엔진을 앱에 내장해 추천 순위를 계산할 수 있습니다. 엔진은 메모리에서 모델을 학습합니다. 앱은 시청 기록을 전달하고 모델을 갱신할 시점을 정한 뒤, 결과로 받은 ID로 영상 제목과 상세 정보를 조회합니다.
+앱에서 이미 시청 기록을 저장하고 있다면 추천 엔진을 내장해 앱 안에서 순위를 계산할 수 있습니다. 엔진은 메모리에서 모델을 학습합니다. 앱은 시청 기록을 전달하고 재학습 시점을 정한 뒤, 추천 결과의 ID로 영상 정보를 조회합니다.
 
-OpenRecommender에서 시청 기록을 저장하고 HTTP로 추천을 제공하려면 v0.1.0 [서버](../#로컬에서-실행하기)와 [TypeScript HTTP SDK](../sdk/)를 사용하세요.
+시청 기록을 저장하고 HTTP로 추천을 제공하려면 [서버](../#로컬에서-실행하기)와 [TypeScript SDK](../sdk/)를 사용하세요.
 
 ## Node.js
 
-### 패키지 빌드 및 설치
+### 패키지 설치
 
-Git, Node 26.15, pnpm 12.29, rustup으로 설치한 안정 버전 Rust가 필요합니다. `main` 브랜치를 내려받아 Node.js ESM 패키지를 빌드하세요.
+<Tabs>
+<TabItem label="npm">
+
+Node.js 26.15를 사용하세요. npm에 정확한 버전이 표시되면 설치 명령이 이어서 실행됩니다. 조회에 실패하면 소스에서 빌드하세요.
+
+```sh
+npm view @open-recommender/core@0.4.0 version &&
+  npm install --save-exact @open-recommender/core@0.4.0
+```
+
+</TabItem>
+<TabItem label="소스에서 빌드">
+
+`main` 브랜치에서 Node.js ESM 패키지를 빌드합니다. Git, Node.js 26.15, pnpm 12.29, rustup으로 설치한 안정 버전 Rust를 사용하세요.
 
 ```sh
 git clone --branch main https://github.com/open-recommender/open-recommender.git
@@ -29,8 +43,11 @@ npm pack ./core --ignore-scripts
 앱 디렉터리에서 압축 파일을 설치하세요. 아래 경로는 `npm pack`으로 생성한 파일의 실제 경로로 바꾸세요.
 
 ```sh
-npm install /path/to/open-recommender-core-0.3.0.tgz
+npm install /path/to/open-recommender-core-0.4.0.tgz
 ```
+
+</TabItem>
+</Tabs>
 
 ### 모델 학습 및 추천
 
@@ -95,12 +112,28 @@ Apple M4 Pro와 Node 26.15에서 가상 영상을 10편씩 묶어 학습했습�
 
 ## Rust
 
-앱의 `Cargo.toml`에 `main` 브랜치의 엔진을 추가하세요. 앱의 `Cargo.lock`을 커밋해 같은 소스 리비전으로 빌드할 수 있도록 하세요.
+<Tabs>
+<TabItem label="crates.io">
+
+crates.io에 정확한 버전이 표시되면 앱에 의존성이 추가됩니다. 조회에 실패하면 Git 의존성을 사용하세요.
+
+```sh
+cargo info recommender-engine@0.4.0 --registry crates-io &&
+  cargo add recommender-engine@=0.4.0
+```
+
+</TabItem>
+<TabItem label="Git">
+
+앱의 `Cargo.toml`에 Git 의존성을 추가하고 `Cargo.lock`을 커밋해 사용할 커밋을 고정하세요.
 
 ```toml
 [dependencies]
-recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.3.0" }
+recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "=0.4.0" }
 ```
+
+</TabItem>
+</Tabs>
 
 ```rust
 use recommender_engine::{Pctm, Profile};
