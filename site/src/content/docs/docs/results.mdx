@@ -3,6 +3,7 @@ title: Does personalization help?
 description: Compare the next video predicted by PCTM and popularity on KuaiRand-Pure.
 ---
 
+import Latency from './_Latency.astro'
 import { LinkButton } from 'starlight-theme-black/components'
 import { Aside } from '@astrojs/starlight/components'
 
@@ -15,6 +16,34 @@ PCTM predicted the next video in its top ten for **247 more viewers** than seven
 | One-day popularity   | 1,139 |  5.94% | 0.02632 |
 
 A hit means the next video was anywhere in the ten suggestions. NDCG gives more credit for placing it near the top. These offline scores cannot tell us how many people would click.
+
+## How fast is ranking?
+
+With **10,000 videos**, at least 950 of 1,000 calls returned ten recommendations in **3.37 ms or less**. This is the 95th percentile (p95). Shorter bars are faster.
+
+<Latency />
+
+These are **engine timings** on a local Apple M4 Pro. They include JSON conversion in both directions. Database reads and writes, networking and engine startup are excluded. API requests can take longer.
+
+<details>
+<summary>How did we time training and inference?</summary>
+
+One synthetic viewer starts at each video and watches 20 consecutive videos, wrapping at the end. That gives 200,000 watches for 10,000 videos. Each video has few distinct successors, which can make this workload cheaper than real traffic.
+
+- Training takes prepared histories and returns a model. We report the median of 11 runs after one warm-up.
+- Inference scores the catalog using 20 watches. After 100 warm-ups we timed 1,000 sequential calls and checked each for ten distinct unseen IDs.
+- We used macOS ARM64, Node.js 26.15.0, a Rust 1.100.1 release build and the server’s default `ml1m` profile.
+
+[Benchmark code](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/latency.ts) · [Raw samples and Wasm hash](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/latency.json)
+
+Prepare the [build tools](../data/) and run from the repository root.
+
+```sh
+pnpm build:engine
+node benchmarks/latency.ts
+```
+
+</details>
 
 ## What counted?
 

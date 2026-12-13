@@ -19,6 +19,7 @@ done
 cp site/src/content/docs/docs/_{RankChanges,ScoreChanges,Flow,Cutoff,LocalServer}.astro "$stage/src/content/docs/"
 # Keep the demo's imports relative to its original source.
 ln -s "$root/site/src/content/docs/docs/_Play.tsx" "$stage/src/content/docs/_Play.tsx"
+ln -s "$root/site/src/content/docs/docs/_Latency.astro" "$stage/src/content/docs/_Latency.astro"
 cp openapi.yaml "$stage/static/"
 (
   cd "$stage"

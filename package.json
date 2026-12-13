@@ -64,6 +64,7 @@
       ".": {
         "entry": [
           "benchmarks/compare.ts",
+          "benchmarks/latency.ts",
           "benchmarks/pctm.ts",
           "benchmarks/replay.ts",
           "scripts/*.ts",

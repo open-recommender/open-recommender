@@ -1,0 +1,25 @@
+---
+import { runs } from '../../../../../benchmarks/latency.json'
+const ko = Astro.currentLocale === 'ko'
+const max = Math.max(...runs.map(row => row.p95Us))
+const ms = (us: number) => (us / 1000).toFixed(3)
+---
+<figure class="not-content">
+  <figcaption>{ko ? '추천 10개를 반환하는 시간 · 로컬 Wasm' : 'Time to return ten recommendations · local Wasm'}</figcaption>
+  {runs.map(row => (
+    <div>
+      <strong>{row.size.toLocaleString('en-US')}{ko ? '편' : ' videos'}</strong>
+      <span>p95 {ms(row.p95Us)} ms</span>
+      <b aria-hidden="true"><i style={{width: (100 * row.p95Us / max) + '%'}}></i></b>
+      <small>{ko ? '추론 중앙값' : 'Median inference'} {ms(row.p50Us)} ms · {ko ? '학습 중앙값' : 'Median training'} {ms(row.trainMedianUs)} ms</small>
+    </div>
+  ))}
+</figure>
+<style>
+  figure { margin: 1.25rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; font-variant-numeric: tabular-nums; }
+  figcaption { font-weight: 650; }
+  div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .375rem; margin-top: 1rem; font-size: .9375rem; }
+  b { flex-basis: 100%; background: var(--sl-color-gray-6); border-radius: .25rem; }
+  i { display: block; height: .625rem; background: var(--sl-color-text-accent); border-radius: .25rem; }
+  small { flex-basis: 100%; color: var(--sl-color-gray-2); }
+</style>

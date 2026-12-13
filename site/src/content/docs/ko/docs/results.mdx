@@ -3,6 +3,7 @@ title: 개인화하면 더 잘 맞힐까요?
 description: KuaiRand-Pure에서 개인화와 인기순이 다음 영상을 얼마나 잘 맞히는지 비교합니다.
 ---
 
+import Latency from '../../docs/_Latency.astro'
 import { LinkButton } from 'starlight-theme-black/components'
 import { Aside } from '@astrojs/starlight/components'
 
@@ -15,6 +16,34 @@ import { Aside } from '@astrojs/starlight/components'
 | 24시간 인기순 |     1,139 |     5.94% | 0.02632 |
 
 다음에 본 영상이 추천 10개 안에 있으면 적중입니다. NDCG는 정답이 위에 있을수록 더 높은 점수를 줍니다. 이 실험만으로 실제 클릭이 얼마나 늘어날지는 알 수 없습니다.
+
+## 추천은 얼마나 빠른가요?
+
+영상 **1만 편**에서 10편을 고르는 데 1,000번 중 950번 이상이 **3.37ms 이내**에 끝났습니다. 이 기준을 p95라고 합니다. 막대가 짧을수록 빠릅니다.
+
+<Latency />
+
+로컬 Apple M4 Pro에서 실행한 **엔진만의 시간**입니다. 요청과 결과의 JSON 변환을 포함합니다. DB 조회와 저장, 네트워크, 엔진 시작 시간은 제외했습니다. 실제 API의 응답 시간은 이보다 길 수 있습니다.
+
+<details>
+<summary>학습과 추론을 어떻게 측정했나요?</summary>
+
+영상마다 한 명씩 다른 영상에서 시작해 순서대로 20편을 보는 합성 기록을 만들었습니다. 마지막 영상 뒤에는 첫 영상이 이어집니다. 1만 편이면 20만 건입니다. 영상별로 뒤따르는 종류가 적어 실제 서비스보다 계산이 가벼울 수 있습니다.
+
+- 학습은 준비된 시청 목록을 받아 모델을 반환합니다. 첫 실행을 제외한 11회의 중앙값입니다.
+- 추론은 최근 시청 20건으로 전체 영상에 점수를 매깁니다. 100회 예열한 뒤 한 번에 한 요청씩 1,000회 측정했습니다. 매번 이미 본 영상과 중복 없이 10개가 나오는지 확인했습니다.
+- macOS ARM64, Node.js 26.15.0, Rust 1.100.1의 릴리스 빌드와 서버 기본 설정인 `ml1m`을 사용했습니다.
+
+[측정 코드](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/latency.ts) · [원시 측정값과 Wasm 해시](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/latency.json)
+
+저장소에서 [빌드 도구](../data/)를 준비한 뒤 루트에서 실행하세요.
+
+```sh
+pnpm build:engine
+node benchmarks/latency.ts
+```
+
+</details>
 
 ## 누구를 대상으로 했나요?
 
