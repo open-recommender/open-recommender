@@ -32,12 +32,11 @@ FROM base
 WORKDIR /app
 RUN mkdir -p /data && chown node:node /data
 COPY --from=dependencies /app/node_modules ./node_modules
-COPY package.json server.ts LICENSE ./
-COPY site/static/NOTICE.txt ./
-COPY api/ ./api/
-COPY runtime/ ./runtime/
+COPY --chmod=u=rwX,go=rX package.json server.ts LICENSE site/static/NOTICE.txt ./
+COPY --chmod=u=rwX,go=rX api/ ./api/
+COPY --chmod=u=rwX,go=rX runtime/ ./runtime/
 COPY --from=engine /app/engine/dist/engine.js /app/engine/dist/engine_bg.wasm ./engine/dist/
-COPY scripts/snapshot.ts ./scripts/
+COPY --chmod=u=rwX,go=rX scripts/snapshot.ts ./scripts/
 ENV HOST=0.0.0.0 DB_PATH=/data/recommender.sqlite
 USER node
 VOLUME ["/data"]

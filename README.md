@@ -78,7 +78,7 @@ node scripts/snapshot.ts backup /safe/path/backup.sqlite
 DB_PATH=/new/path/restored.sqlite node scripts/snapshot.ts restore /safe/path/backup.sqlite
 ```
 
-Use a fresh path for each operation. The snapshot contains private data and project secrets. Protect it, apply deletion requests made after the backup, and verify the restored database in isolation before switching `DB_PATH`. Rotating the environment keys requires a restart.
+Use a fresh path on a filesystem that supports hard links for each output. Restore the single snapshot file directly from read-only storage if needed. The snapshot contains private data and project secrets. Protect it, apply deletion requests made after the backup, and verify the restored database in isolation before switching `DB_PATH`. Rotating the environment keys requires a restart.
 
 ## Check changes
 

@@ -58,7 +58,9 @@ docker run --rm -v recommender:/data -e DB_PATH=/data/restored.sqlite \
   open-recommender:local node scripts/snapshot.ts restore /data/backup.sqlite
 ```
 
-The tool checks SQLite integrity, foreign keys and the presence of a project before copying.
+Both commands check SQLite integrity, foreign keys and the presence of a project in a temporary copy. They publish the checked file without overwriting an existing path. The destination directory must support hard links.
+
+Keep just the single snapshot file. You can restore it from read-only storage to a fresh volume. Use the `backup` command above to capture watches that are still in the running server’s write-ahead log.
 
 :::caution[Protect your backups]
 A copy in the same volume is useful for a rehearsal. Keep an encrypted backup in a separate location for recovery from a lost volume. Snapshots contain private records and project secrets.

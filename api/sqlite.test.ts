@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, backup } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { loadEngine, type Engine } from '../runtime/engine.ts'
 import { openSqlite } from './sqlite.ts'
@@ -227,8 +235,57 @@ await test('failed replacement and corrupted frequencies cannot publish or bill 
 
 function snapshot(mode: 'backup' | 'restore', path: string, file: string) {
   const script = fileURLToPath(new URL('../scripts/snapshot.ts', import.meta.url))
-  execFileSync(process.execPath, [script, mode, file], { env: { ...process.env, DB_PATH: path } })
+  execFileSync(process.execPath, [script, mode, file], {
+    env: { ...process.env, DB_PATH: path },
+    stdio: 'pipe',
+  })
 }
+
+await test('a single read-only snapshot restores without its source directory being writable', async (t) => {
+  const { path, open } = database(t)
+  const store = open('P')
+  store.track(watch('A'), NOW)
+  const directory = path + '.archive'
+  mkdirSync(directory)
+  const file = join(directory, 'snapshot.sqlite')
+  const legacy = join(directory, 'legacy.sqlite')
+  const restored = path + '.restored'
+  snapshot('backup', path, file)
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  {
+    using live = new DatabaseSync(path, { readOnly: true })
+    assert.equal(live.prepare('PRAGMA journal_mode').get()?.['journal_mode'], 'wal')
+    await backup(live, legacy)
+    using saved = new DatabaseSync(file, { readOnly: true })
+    assert.equal(saved.prepare('PRAGMA journal_mode').get()?.['journal_mode'], 'delete')
+  }
+  store.track(watch('B'), NOW)
+  const bytes = readFileSync(file)
+  assert.throws(() => {
+    snapshot('backup', path, file)
+  }, /EEXIST/u)
+  assert.throws(() => {
+    snapshot('restore', path, file)
+  }, /EEXIST/u)
+  chmodSync(file, 0o400)
+  chmodSync(legacy, 0o400)
+  chmodSync(directory, 0o500)
+  try {
+    snapshot('restore', restored, file)
+    snapshot('restore', restored + '.legacy', legacy)
+    assert.deepEqual(readdirSync(directory).toSorted(), ['legacy.sqlite', 'snapshot.sqlite'])
+    assert.deepEqual(readFileSync(file), bytes)
+  } finally {
+    chmodSync(directory, 0o700)
+  }
+  for (const copy of [restored, restored + '.legacy']) {
+    const recovered = openSqlite({ path: copy, projectId: 'P', engine })
+    t.after(recovered.close)
+    assert.equal(recovered.track(watch('A'), NOW).duplicate, true)
+    assert.equal(recovered.status(NOW).usage.events, 1)
+  }
+  assert.equal(store.status(NOW).usage.events, 2)
+})
 
 await test('restore a v1 backup into a fresh file, invalidate truncated rows and retrain on opt-in', (t) => {
   const { path } = database(t)
