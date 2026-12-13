@@ -10,7 +10,7 @@ mkdir -p "$stage"/{static,src/content/docs/ko,src/styles}
 cp site/astro.config.ts "$stage/"
 cp site/static/logo.svg "$stage/static/"
 cp site/src/content.config.ts "$stage/src/"
-cp site/src/styles/docs.css "$stage/src/styles/"
+cp site/src/styles/{docs.css,posters.webp} "$stage/src/styles/"
 for locale in '' 'ko/'; do
   guides="site/src/content/docs/${locale}docs"
   cp "$guides"/{index,ranking,sdk,api,data,operations,integration,results,project}.mdx "$guides/troubleshooting.md" \
@@ -19,6 +19,7 @@ done
 cp site/src/content/docs/docs/_{RankChanges,ScoreChanges,Flow,Cutoff,LocalServer}.astro "$stage/src/content/docs/"
 # Keep the demo's imports relative to its original source.
 ln -s "$root/site/src/content/docs/docs/_Play.tsx" "$stage/src/content/docs/_Play.tsx"
+ln -s "$root/site/src/content/docs/docs/_Latency.astro" "$stage/src/content/docs/_Latency.astro"
 cp openapi.yaml "$stage/static/"
 (
   cd "$stage"

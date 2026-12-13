@@ -16,6 +16,24 @@ Imagine a new service with three videos in its starter list. A is a Moon landing
 
 Did the server know that the Moon and Mars are both in space? All it saw was the sequence **A → C**. C and B got one watch each, so C’s closer position wins. If the other viewer had watched A → B → C, the recipe would have come first.
 
+## From a watch to a recommendation
+
+<Flow
+  steps={[
+    ['Record', 'A → C → B'],
+    ['Train', 'A → C earns 1, A → B earns 0.5'],
+    ['Infer', 'After A, recommend C then B'],
+  ]}
+>
+  A watch updates your history immediately. A separate training run learns patterns across viewers.
+</Flow>
+
+1. **Record** — Your backend sends viewer ID, video ID, timestamp and event ID to `POST /v1/events`. The server groups watches by viewer and sorts by time, breaking ties by event ID.
+2. **Train** — `POST /admin/train` computes and stores video frequencies and transition scores from 28 days of watches. Check the model version and training time with `GET /admin/status`.
+3. **Infer** — On `POST /v1/recommendations`, the server ranks videos using the saved model and this viewer’s recent history. It excludes watched and blocked videos and returns IDs. Your app supplies titles and posters.
+
+[Import watches](../data/) · [API examples](../api/) · [Training and inference timings](../results/)
+
 ## What training learns
 
 The **Probabilistic Collaborative Transition Model (PCTM)** learns connections between videos from the order people watch them. It uses the last 28 days of watches. For each video it counts what the same viewer watched in the next 20 plays. We’ll call the points a video earns for following A its **transition score**.

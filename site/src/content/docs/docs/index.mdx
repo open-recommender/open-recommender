@@ -12,7 +12,11 @@ import { Steps } from '@astrojs/starlight/components'
 
 <PlayDemo ko={false} client:load />
 
-[How does ranking work?](./ranking/) · [See results on real data](./results/)
+[From training to inference](./ranking/) · [Benchmarks](./results/)
+
+**Does it work on real watch histories?** Among 19,183 returning KuaiRand-Pure viewers, the next video appeared in the top ten for **5.99%** with seven-day popularity and **7.28%** with personalization. That’s 247 more correct predictions.
+
+**Ten picks from 10,000 videos** · Local Wasm inference p95 **3.37 ms**. [See the setup and chart](./results/#how-fast-is-ranking)
 
 The demo trains the same engine as the server on eight fictional watch sequences. In your backend, record a watch and ask for the next video IDs.
 

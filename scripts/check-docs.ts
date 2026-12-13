@@ -34,6 +34,7 @@ const expected = [
 const assets = [
   /^_astro\/[\w.-]+\.(css|js|svg)$/u,
   /^_astro\/engine_bg\.[\w-]+\.wasm$/u,
+  /^_astro\/posters\.[\w-]+\.webp$/u,
   /^_astro\/fonts\/[\da-f]+\.woff2$/u,
   /^pagefind\/pagefind-(?:component-ui|modular-ui|ui|highlight|worker)\.(css|js)$/u,
   /^pagefind\/pagefind\.(en|ko)_[\da-f]+\.pf_meta$/u,

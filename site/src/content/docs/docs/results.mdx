@@ -3,6 +3,7 @@ title: Does personalization help?
 description: Compare the next video predicted by PCTM and popularity on KuaiRand-Pure.
 ---
 
+import Latency from './_Latency.astro'
 import { LinkButton } from 'starlight-theme-black/components'
 import { Aside } from '@astrojs/starlight/components'
 
@@ -15,6 +16,34 @@ PCTM predicted the next video in its top ten for **247 more viewers** than seven
 | One-day popularity   | 1,139 |  5.94% | 0.02632 |
 
 A hit means the next video was anywhere in the ten suggestions. NDCG gives more credit for placing it near the top. These offline scores cannot tell us how many people would click.
+
+## How fast is ranking?
+
+With **10,000 videos**, at least 950 of 1,000 calls returned ten recommendations in **3.37 ms or less**. This is the 95th percentile (p95). Shorter bars are faster.
+
+<Latency />
+
+These are **engine timings** on a local Apple M4 Pro. They include JSON conversion in both directions. Database reads and writes, networking and engine startup are excluded. API requests can take longer.
+
+<details>
+<summary>How did we time training and inference?</summary>
+
+One synthetic viewer starts at each video and watches 20 consecutive videos, wrapping at the end. That gives 200,000 watches for 10,000 videos. Each video has few distinct successors, which can make this workload cheaper than real traffic.
+
+- Training takes prepared histories and returns a model. We report the median of 11 runs after one warm-up.
+- Inference scores the catalog using 20 watches. After 100 warm-ups we timed 1,000 sequential calls and checked each for ten distinct unseen IDs.
+- We used macOS ARM64, Node.js 26.15.0, a Rust 1.100.1 release build and the server’s default `ml1m` profile.
+
+[Benchmark code](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/latency.ts) · [Raw samples and Wasm hash](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/latency.json)
+
+Prepare the [build tools](../data/) and run from the repository root.
+
+```sh
+pnpm build:engine
+node benchmarks/latency.ts
+```
+
+</details>
 
 ## What counted?
 
@@ -30,6 +59,30 @@ We trained on 353,332 watches in the 14 days before April 22, 2022 (UTC+8). For 
 <LinkButton href="../data/" icon="right-arrow">
   Evaluate your watch history
 </LinkButton>
+
+## How often should you retrain?
+
+We replayed 14,415 KuaiRand-Pure watches from April 28, May 1 and May 5, 2022 in time order. After each prediction we added the actual watch to the history. Here a viewer can contribute more than one prediction.
+
+| Ranking                     | Top-ten hits | NDCG@10 |
+| --------------------------- | -----------: | ------: |
+| Trained at midnight         |        1,274 | 0.04516 |
+| Trained six days earlier    |        1,167 | 0.04180 |
+| Hourly seven-day popularity |          839 | 0.02939 |
+
+With the same history updates, the fresh model caught 107 more targets than the older model. Three days of observations cannot establish an optimal schedule. [See daily results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/replay.json)
+
+## Did we reproduce the paper’s rankings?
+
+We used the paper’s splits and settings for three Amazon datasets. The target is the next product interaction. Rust and Wasm matched Spotify Research’s Python implementation on Linux x86-64 for **all 77,215 ordered top tens**.
+
+| Dataset | Lists compared | NDCG@10 |  Paper |
+| ------- | -------------: | ------: | -----: |
+| Beauty  |         22,311 |  0.0635 | 0.0635 |
+| Sports  |         35,539 |  0.0368 | 0.0368 |
+| Toys    |         19,365 |  0.0738 | 0.0738 |
+
+[Amazon results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/pctm-paper.json) · [Table 1 in the paper](https://arxiv.org/html/2608.19833v1)
 
 ## Reproduce the comparison
 

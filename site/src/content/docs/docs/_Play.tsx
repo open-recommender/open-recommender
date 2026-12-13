@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, RotateCcw, Play } from 'lucide-react'
 import engineUrl from '../../../../../engine/dist/engine_bg.wasm?url'
 import { Button } from '../../../components/ui/button.tsx'
-import { loadDemo, recommend, video } from '../../../lib/demo.ts'
+import { exampleCatalog, loadDemo, recommend, video } from '../../../lib/demo.ts'
 
 type Session = Awaited<ReturnType<typeof loadDemo>>
 
@@ -33,26 +33,21 @@ export default function PlayDemo({ ko }: { ko: boolean }) {
           : 'The demo could not load. Try the Docker example below.'}
       </p>
     )
-  if (!session)
-    return (
-      <output>
-        {ko ? '추천 엔진을 준비하고 있습니다…' : 'Loading the recommendation engine…'}
-      </output>
-    )
   return <Playground ko={ko} session={session} />
 }
 
-function Playground({ ko, session }: { ko: boolean; session: Session }) {
+function Playground({ ko, session }: { ko: boolean; session: Session | undefined }) {
   const [history, setHistory] = useState<string[]>([])
-  const { engine, data } = session
-  const { results } = recommend(engine, data, history)
+  const results = session
+    ? recommend(session.engine, session.data, history).results
+    : [...exampleCatalog(ko).catalog.values()].map((item, i) => ({ item, popularRank: i + 1 }))
   const last = history.at(-1)
-  const title = last && video(data, last).title
+  const title = session && last && video(session.data, last).title
   const initial = ko ? '시청 전 · 인기순' : 'Before your first watch · Popular'
   const complete = ko ? '16편을 모두 봤습니다.' : 'You’ve watched all 16 videos.'
   const label = title ? after(title, ko) : initial
   return (
-    <div className="watch-demo not-content" data-pagefind-ignore="">
+    <div className="watch-demo not-content" aria-busy={!session} data-pagefind-ignore="">
       <div className="watch-heading">
         <output>
           <strong>{results.length ? label : complete}</strong>
@@ -61,8 +56,12 @@ function Playground({ ko, session }: { ko: boolean; session: Session }) {
           id="watch-reset"
           variant="ghost"
           disabled={!last}
-          onClick={() => {
+          onClick={(event) => {
             setHistory([])
+            if (!event.detail)
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLButtonElement>('.watch-demo [data-pick]')?.focus(),
+              )
           }}
         >
           <RotateCcw size={15} aria-hidden="true" />
@@ -74,7 +73,8 @@ function Playground({ ko, session }: { ko: boolean; session: Session }) {
           <li key={item.id}>
             <Button
               variant="outline"
-              data-pick={item.id}
+              disabled={!session}
+              data-pick={session && item.id}
               onClick={(event) => {
                 setHistory([...history, item.id])
                 if (!event.detail)
@@ -88,6 +88,11 @@ function Playground({ ko, session }: { ko: boolean; session: Session }) {
                   })
               }}
             >
+              <span
+                aria-hidden="true"
+                className="poster"
+                style={{ backgroundPosition: posterPosition(item.id) }}
+              />
               <span className="place">{index + 1}</span>
               <strong>{item.title}</strong>
               <span className="change">
@@ -114,4 +119,10 @@ function after(title: string, ko: boolean) {
 
 function popularity(rank: number, ko: boolean) {
   return ko ? `인기 ${rank}위` : `Popular #${rank}`
+}
+
+// The 4 × 4 sheet follows the example catalog IDs, independent of rank and locale.
+function posterPosition(id: string) {
+  const cell = Number(id) - 1
+  return `${((cell % 4) * 100) / 3}% ${(Math.floor(cell / 4) * 100) / 3}%`
 }
