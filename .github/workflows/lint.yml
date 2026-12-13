@@ -62,9 +62,10 @@ jobs:
       - run: pnpm test
       - name: Build from an owner-only checkout
         run: |
-          chmod 600 package.json server.ts api/*.ts runtime/engine.ts scripts/snapshot.ts
+          chmod 600 package.json server.ts api/*.ts runtime/engine.ts sdk/index.ts scripts/*.ts
           docker build -t open-recommender:local .
       - run: pnpm test:docker
+      - run: pnpm test:databases
       - run: pnpm lint
       - run: pnpm run audit:deps
       - run: ruff check benchmarks

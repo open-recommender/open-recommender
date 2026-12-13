@@ -7,6 +7,7 @@ import { loadEngine } from './runtime/engine.ts'
 const {
   API_KEY: apiKey,
   ADMIN_KEY: adminKey,
+  DATABASE_URL: url,
   DB_PATH: path = 'recommender.sqlite',
   HOST: hostname = '127.0.0.1',
   PORT = '8787',
@@ -16,16 +17,38 @@ const port = Number(PORT)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT')
 process.umask(0o077)
 const engine = loadEngine(readFileSync(new URL('./engine/dist/engine_bg.wasm', import.meta.url)))
-const store = openSqlite({ path, engine })
-const app = createApp({ store, apiKey, ...(adminKey === undefined ? {} : { adminKey }) })
-store.maintain(Date.now())
-
-const timer = setInterval(() => {
+async function openStore() {
+  if (url === undefined) return openSqlite({ path, engine })
+  const { openNetwork } = await import('./api/network.ts')
   try {
-    store.maintain(Date.now())
+    return await openNetwork({ url, engine })
   } catch {
-    process.stderr.write('Scheduled refresh failed. The next refresh will retry.\n')
+    // A driver exception can include credentials or SQL parameters.
+    throw new Error(
+      'Cannot open DATABASE_URL. Check the engine, address, credentials, TLS and schema permissions.',
+    )
   }
+}
+const store = await openStore()
+const app = createApp({ store, apiKey, ...(adminKey === undefined ? {} : { adminKey }) })
+async function maintain() {
+  try {
+    await store.maintain(Date.now())
+  } catch {
+    throw new Error('Database maintenance failed')
+  }
+}
+await maintain()
+let refresh: Promise<void> | undefined
+const timer = setInterval(() => {
+  if (refresh) return
+  refresh = maintain()
+    .catch(() => {
+      process.stderr.write('Scheduled refresh failed. The next refresh will retry.\n')
+    })
+    .finally(() => {
+      refresh = undefined
+    })
 }, 3_600_000)
 timer.unref()
 
@@ -35,7 +58,12 @@ const server = serve({ fetch: app.fetch, port, hostname }, () => {
 function stop() {
   clearInterval(timer)
   server.close(() => {
-    store.close()
+    void Promise.resolve(refresh)
+      .then(() => store.close())
+      .catch(() => {
+        process.stderr.write('Could not close the database.\n')
+        process.exitCode = 1
+      })
   })
 }
 process.once('SIGTERM', stop)

@@ -246,7 +246,8 @@ components:
           description: |
             RFC 3339 timestamp with a time zone, compared at millisecond precision.
             New events must be newer than 28 days and at most 5 minutes ahead.
-            Future times within this tolerance are ordered at receipt time.
+            For an accepted future timestamp, ordering and the 28-day exclusion
+            window use the receipt time. Retries still compare the original instant.
     Query:
       type: object
       additionalProperties: false

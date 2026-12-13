@@ -56,9 +56,9 @@ check_workflow() {
 
 check_workflow lint 'Run cargo test --workspace --locked' 'Run pnpm build' 'Run pnpm build:docs' \
   'Check out the PCTM reference' 'Compare Rust and Wasm with Spotify PCTM' \
-  'Run pnpm check' 'Run pnpm test' 'Run pnpm test:docker' 'Run pnpm lint' 'Run pnpm run audit:deps'
+  'Run pnpm check' 'Run pnpm test' 'Run pnpm test:docker' 'Run pnpm test:databases' 'Run pnpm lint' 'Run pnpm run audit:deps'
 check_workflow formal 'Run kani proofs/ranking.rs --exact --harness ranking_contract' \
-  'Verify PCTM score equivalence over the reals' \
+  'Verify PCTM score equivalence over the reals' 'Verify transactional storage contracts' \
   'Verify the production eligibility predicate' 'Reject invalid proof receipts' 'Save the verified receipt'
 
 run=$(jq -er .id "$stage/formal.json")

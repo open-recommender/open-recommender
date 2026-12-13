@@ -27,6 +27,10 @@ function checkCopy(path: string) {
 const [mode, file] = process.argv.slice(2)
 if ((mode !== 'backup' && mode !== 'restore') || !file)
   throw new Error('Usage: node scripts/snapshot.ts backup|restore SNAPSHOT')
+if (process.env['DATABASE_URL'] !== undefined)
+  throw new Error(
+    'This snapshot command only supports SQLite. Use the configured database backup tools.',
+  )
 const live = process.env['DB_PATH'] ?? 'recommender.sqlite'
 const source = realpathSync(mode === 'backup' ? live : file)
 const destination = mode === 'backup' ? file : live

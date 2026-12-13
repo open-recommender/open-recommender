@@ -27,17 +27,21 @@
     "release:check": "bash scripts/check-release.sh",
     "release:prepare": "bash scripts/prepare-release.sh",
     "test:docker": "bash scripts/docker-test.sh",
+    "test:databases": "bash scripts/test-databases.sh",
     "compare": "node scripts/compare.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "drizzle-orm": "1.0.0-rc.6",
-    "hono": "5.0.2"
+    "hono": "5.0.2",
+    "mysql2": "3.26.6",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@google/design.md": "0.5.0",
     "@open-recommender/sdk": "workspace:*",
     "@types/node": "^26.6.12",
+    "@types/pg": "8.23.1",
     "knip": "6.55.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",

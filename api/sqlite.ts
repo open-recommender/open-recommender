@@ -1,14 +1,16 @@
-import { createHash } from 'node:crypto'
+import {
+  checkQuota,
+  CLOCK_SKEW,
+  digest,
+  duplicate,
+  integer,
+  month,
+  watchIdentity,
+} from './policy.ts'
 import { sql } from 'drizzle-orm'
-import { connect, immediate, integer, type Options, type Project } from './database.ts'
+import { connect, immediate, type Options, type Project } from './database.ts'
 import { current, rank, refreshPopularity, train } from './model.ts'
 import { ApiError, DAY, RETENTION, type Query, type Store, type WatchEvent } from './store.ts'
-
-const CLOCK_SKEW = 5 * 60_000
-
-function month(now: number) {
-  return new Date(now).toISOString().slice(0, 7)
-}
 
 function charge({ queries, limits }: Project, kind: 'events' | 'recommendations', now: number) {
   const row = queries.charge.get({
@@ -16,12 +18,7 @@ function charge({ queries, limits }: Project, kind: 'events' | 'recommendations'
     events: Number(kind === 'events'),
     recommendations: Number(kind === 'recommendations'),
   })
-  const cap = limits[kind]
-  if (cap !== undefined && integer(row[kind]) > cap) {
-    const date = new Date(now)
-    const reset = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)
-    throw new ApiError('quota_exceeded', new Date(reset).toISOString())
-  }
+  checkQuota(integer(row[kind]), limits[kind], now)
 }
 
 function itemCount({ queries }: Project) {
@@ -35,29 +32,18 @@ function register(project: Project, item: string) {
   if (known) return
   if (limits.items !== undefined && itemCount(project) >= limits.items)
     throw new ApiError('quota_exceeded')
-  const tie = createHash('sha256').update(item).digest('hex')
+  const tie = digest(item)
   queries.register.run({ item, tie })
-}
-
-function activeUser({ queries, hash }: Project, userId: string, now: number) {
-  const user = hash('user', userId)
-  if (queries.deleted.get({ user, now })) throw new ApiError('user_deleted')
-  return user
 }
 
 function track(project: Project, event: WatchEvent, now: number) {
   const { queries, hash } = project
   const { eventId, itemId, watchedAt } = event
-  const user = activeUser(project, event.userId, now)
-  const key = hash('event', eventId)
-  const fingerprint = hash('payload', user, itemId, watchedAt)
+  const { key, user, fingerprint } = watchIdentity(hash, event)
+  if (queries.deleted.get({ user, now })) throw new ApiError('user_deleted')
   const cutoff = now - RETENTION
   const previous = queries.previous.get({ key, cutoff })
-  if (previous) {
-    if (previous.fingerprint !== fingerprint) throw new ApiError('idempotency_conflict')
-    return { duplicate: true }
-  }
-  if (watchedAt <= cutoff || watchedAt > now + CLOCK_SKEW) throw new ApiError('invalid_timestamp')
+  if (duplicate(previous?.fingerprint, fingerprint, watchedAt, now)) return { duplicate: true }
 
   // A monthly reset only helps after the item passes the catalog rules.
   register(project, itemId)
@@ -78,7 +64,8 @@ function track(project: Project, event: WatchEvent, now: number) {
 
 function recommend(project: Project, query: Query, now: number) {
   const { queries, hash } = project
-  const user = activeUser(project, query.userId, now)
+  const user = hash('user', query.userId)
+  if (queries.deleted.get({ user, now })) throw new ApiError('user_deleted')
   const key = query.key === undefined ? null : hash('request', query.key)
   const receipt = key && queries.receipt.get({ key, cutoff: now - DAY })
   if (receipt) {

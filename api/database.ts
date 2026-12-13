@@ -1,10 +1,10 @@
-import { createHmac } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-sqlite'
 import type { Engine } from '../runtime/engine.ts'
 import { prepare } from './queries.ts'
-import { ApiError, type Limits } from './store.ts'
+import type { Limits } from './store.ts'
+import { integer, signWith, text, validateOptions } from './policy.ts'
 
 export interface Options {
   path: string
@@ -15,16 +15,6 @@ export interface Options {
 
 export type Project = ReturnType<typeof connect>
 export const immediate = { behavior: 'immediate' } as const
-
-export function integer(value: unknown) {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw new ApiError('unavailable')
-  return value
-}
-
-export function text(value: unknown) {
-  if (typeof value !== 'string') throw new ApiError('unavailable')
-  return value
-}
 
 const schema = `
   CREATE TABLE projects (
@@ -108,10 +98,7 @@ const pctm = `
 `
 
 export function connect({ path, engine, projectId: id = 'default', limits = {} }: Options) {
-  if (!id || !id.isWellFormed() || id.includes('\0')) throw new Error('Invalid project ID')
-  for (const cap of Object.values(limits)) {
-    if (!Number.isSafeInteger(cap) || cap < 0) throw new Error('Invalid usage limit')
-  }
+  validateOptions(id, limits)
   const client = new DatabaseSync(path, { timeout: 5000, enableForeignKeyConstraints: true })
   try {
     client.exec('PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON')
@@ -135,8 +122,7 @@ export function connect({ path, engine, projectId: id = 'default', limits = {} }
       limits,
       db,
       queries: prepare(db, id),
-      hash: (...parts: (number | string)[]) =>
-        createHmac('sha256', secret).update(JSON.stringify(parts)).digest('hex'),
+      hash: signWith(secret),
       close: () => {
         client.close()
       },

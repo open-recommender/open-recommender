@@ -41,6 +41,12 @@ docker run --rm -i --network none open-recommender:local node scripts/compare.ts
 docker exec -i open-recommender node scripts/import.ts - < recent.jsonl
 ```
 
+### Choose a database
+
+SQLite is the default. To use PostgreSQL, MySQL or MariaDB, export a `DATABASE_URL` for a dedicated database and add `-e DATABASE_URL` to `docker run`. Use `postgresql://`, `mysql://` or `mariadb://`. A supplied URL takes precedence over `DB_PATH`. The server creates its own `reco_` tables. Changing the URL does not copy watches, deletion records, keys or models.
+
+See [database configuration](site/src/content/docs/docs/operations.mdx) for TLS, backups and Docker networking. You can also keep your application's data store separate and call the HTTP API from your backend.
+
 ## Develop locally
 
 Use Node 26.15, pnpm 12.29, stable Rust with rustup, and OpenSSL.
@@ -55,9 +61,9 @@ export ADMIN_KEY=$(openssl rand -hex 32)
 pnpm start
 ```
 
-The server uses Drizzle ORM with Node’s built-in SQLite driver. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. The [type patch](patches/drizzle-orm@1.0.0-rc.6.patch) restores missing builder declarations for strict TypeScript checks. It leaves runtime code and the SQLite file format unchanged.
+The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. The [type patch](patches/drizzle-orm@1.0.0-rc.6.patch) restores missing builder declarations for strict TypeScript checks. It leaves runtime code and the SQLite file format unchanged.
 
-The development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
+By default the development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 
 Each successful watch affects the next request. After opt-in, returning viewers get full-catalogue [PCTM](https://arxiv.org/abs/2608.19833) rankings using the published MovieLens 1M settings. The latest 200 watches contribute to scores. Every watch in the retained 28 days excludes that video. Viewers without history and projects without an active model use seven-day popularity and the starter list. Maintenance refreshes popularity hourly.
 
@@ -99,7 +105,14 @@ pnpm test
 pnpm lint
 docker build -t open-recommender:local .
 pnpm test:docker
+pnpm test:databases
 ```
+
+`pnpm test:databases` uses disposable loopback containers for PostgreSQL 18, MySQL 8.4 and MariaDB 11.8. It compares ordered PCTM results and fallback lists with SQLite and checks concurrent retries, quotas, tenant isolation, model changes and deletion. Run `pnpm test:databases postgres` for a single engine. Each run replaces the application container and checks the saved state through the SDK.
+
+To add an engine, implement the [project store](api/store.ts). The [Drizzle connections](api/network-db.ts) share [transaction rules](api/network.ts) and parameterized SQL across the network drivers. The synchronous SQLite store keeps its prepared statements. Both paths use the same [watch rules](api/policy.ts), [PCTM scoring and model validation](api/ranking.ts). Add the engine to the [database tests](scripts/test-databases.sh) and run the same [contract](scripts/test-databases.ts) before documenting support.
+
+Run `z3 -T:10 proofs/storage.smt2` for the storage model. Expect three `sat`, `unsat` pairs. They cover charging under serialized retries, stale publication after a change, and retention of late and future watches. The model assumes atomic transactions, project locks and collision-free hashes. The integration tests exercise the drivers and database engines separately.
 
 The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python is only used for offline comparisons. If you trained a model with an earlier development build, run `POST /admin/train` once after upgrading to regenerate its transition scores.
 
@@ -109,7 +122,7 @@ Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable in
 
 Run `pnpm release:prepare` from a clean checkout with Docker configured to build and run both Linux arm64 and amd64. It builds from the committed source, loads each image archive and tests it with the same packed SDK in an isolated app. The test sends 100 concurrent retries per endpoint and checks usage before and after restart and restore.
 
-The script compares the Wasm module and JS bindings in both reloaded images. It uses that engine for the test suite and bilingual demo. It builds `site.tar.gz` for a web root with fictional data and `docs.tar.gz` for the documentation at `/open-recommender/`. The research snapshot stays local.
+Each reloaded server image also runs against the three disposable database engines. The script compares the Wasm module and JS bindings in both reloaded images. It uses that engine for the test suite and bilingual demo. It builds `site.tar.gz` for a web root with fictional data and `docs.tar.gz` for the documentation at `/open-recommender/`. The research snapshot stays local.
 
 `dist/releases/<commit>/` contains both sites, the source, SDK, Docker archives, API specification, license, revision and checksums. Run `shasum -a 256 -c SHA256SUMS` in that directory to check the files. The command uses the SDK version and creates no Git tags or public uploads. Keep the checkout clean for verification.
 

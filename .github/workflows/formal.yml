@@ -29,6 +29,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends z3
           z3 -T:10 proofs/pctm.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
+      - name: Verify transactional storage contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          z3 -T:10 proofs/storage.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\nsat\nunsat\n') -
       - name: Install and verify Kani
         shell: bash
         run: |

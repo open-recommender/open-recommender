@@ -55,6 +55,7 @@ prepare_image() (
     fi
   done
   bash scripts/docker-test.sh "$image" "$out/sdk.tgz"
+  DATABASE_TEST_IMAGE="$image" bash scripts/test-databases.sh
 )
 
 mkdir -p engine/dist
