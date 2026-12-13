@@ -1,0 +1,773 @@
+{
+  "commit": "705710f78abd613cd8ee139f7435d813eef2f8ab",
+  "inputSha256": "c814bf6f3624c0cfae83c57de3df26b2ed206e5c57bab4c4dcbfabbabe20cbf0",
+  "validation": {
+    "full": {
+      "baseline": "day",
+      "ndcg": {
+        "week": 0.03161130461990489,
+        "day": 0.03387057920298644,
+        "last": 0.022704442560874425
+      }
+    },
+    "5000": {
+      "baseline": "week",
+      "ndcg": {
+        "week": 0.18762213033345532,
+        "day": 0.15176645884918916,
+        "last": 0.13016325388258082
+      }
+    },
+    "50000": {
+      "baseline": "week",
+      "ndcg": {
+        "week": 0.054382838651471005,
+        "day": 0.04825086542256205,
+        "last": 0.02881559548337907
+      }
+    }
+  },
+  "test": {
+    "full": [
+      {
+        "seed": null,
+        "events": 431008,
+        "viewers": 26016,
+        "items": 6635,
+        "requests": 8105,
+        "eligible": 7947,
+        "excluded": {
+          "cold": 141,
+          "unknown": 13,
+          "repeat": 4
+        },
+        "allTargetsOutsideCatalog": 14,
+        "personalized": 7964,
+        "popular": 141,
+        "coldResults": {
+          "hits": 11,
+          "hit": 0.07801418439716312,
+          "ndcg": 0.05026578517868434,
+          "unique": 10,
+          "coverage": 0.0015071590052750565,
+          "empty": 0
+        },
+        "returningResults": {
+          "hits": 598,
+          "hit": 0.07508789552988449,
+          "ndcg": 0.03888490354341665,
+          "unique": 4124,
+          "coverage": 0.6215523737754333,
+          "empty": 0
+        },
+        "personalizedListsSha256": "dfe8d29e32d57ff2affc1aa943aa857c0ac85732ed463e6c3133a977c01bb31f",
+        "allRequests": {
+          "hits": 609,
+          "hit": 0.07513880320789636,
+          "ndcg": 0.0390828929710012,
+          "unique": 4124,
+          "coverage": 0.6215523737754333,
+          "empty": 0
+        },
+        "historyMedianP95Max": [19.0, 55.69999999999982, 122.0],
+        "history": {
+          "1-5": {
+            "eligible": 975,
+            "ndcg": 0.04774046368204529,
+            "baseline": 0.035888433747545787
+          },
+          "6-20": {
+            "eligible": 3326,
+            "ndcg": 0.046627594424442066,
+            "baseline": 0.03638486683970588
+          },
+          "21+": {
+            "eligible": 3646,
+            "ndcg": 0.02963495355844261,
+            "baseline": 0.030849172693100363
+          }
+        },
+        "pctm": {
+          "hits": 598,
+          "hit": 0.07524852145463697,
+          "ndcg": 0.03896808504086702,
+          "unique": 4107,
+          "coverage": 0.6189902034664657,
+          "empty": 0,
+          "listsSha256": "803dbf655d79027b79e7752064996b531b73436cb8016c8cf22bf98cce6921f1"
+        },
+        "baselines": {
+          "week": {
+            "hits": 377,
+            "hit": 0.04743928526487983,
+            "ndcg": 0.025900580869102647,
+            "unique": 20,
+            "coverage": 0.003014318010550113,
+            "empty": 0
+          },
+          "day": {
+            "hits": 502,
+            "hit": 0.06316849125456148,
+            "ndcg": 0.03378424231178593,
+            "unique": 19,
+            "coverage": 0.0028636021100226076,
+            "empty": 0
+          },
+          "last": {
+            "hits": 390,
+            "hit": 0.04907512268780672,
+            "ndcg": 0.026405954724612993,
+            "unique": 3011,
+            "coverage": 0.45380557648831954,
+            "empty": 0
+          }
+        },
+        "relativeGain": 0.15343966223189964,
+        "difference95": [0.0014354579463641182, 0.008728295464034572],
+        "passes": true
+      }
+    ],
+    "5000": [
+      {
+        "seed": 42,
+        "events": 5000,
+        "viewers": 2320,
+        "items": 386,
+        "requests": 8105,
+        "eligible": 69,
+        "excluded": {
+          "cold": 7266,
+          "unknown": 770,
+          "repeat": 0
+        },
+        "allTargetsOutsideCatalog": 7456,
+        "personalized": 839,
+        "popular": 7266,
+        "coldResults": {
+          "hits": 98,
+          "hit": 0.01348747591522158,
+          "ndcg": 0.006751527052927359,
+          "unique": 10,
+          "coverage": 0.025906735751295335,
+          "empty": 0
+        },
+        "returningResults": {
+          "hits": 9,
+          "hit": 0.010727056019070322,
+          "ndcg": 0.005472674639470562,
+          "unique": 314,
+          "coverage": 0.8134715025906736,
+          "empty": 0
+        },
+        "personalizedListsSha256": "bb92703fc612c7c940fbf197f5a9deed1e2ab3bc392805f45d07106254e9c4da",
+        "allRequests": {
+          "hits": 107,
+          "hit": 0.013201727328809377,
+          "ndcg": 0.006619144921540529,
+          "unique": 314,
+          "coverage": 0.8134715025906736,
+          "empty": 0
+        },
+        "historyMedianP95Max": [3.0, 5.0, 6.0],
+        "history": {
+          "1-5": {
+            "eligible": 68,
+            "ndcg": 0.052817265036997074,
+            "baseline": 0.15704347865653134
+          },
+          "6-20": {
+            "eligible": 1,
+            "ndcg": 1.0,
+            "baseline": 0.0
+          }
+        },
+        "pctm": {
+          "hits": 9,
+          "hit": 0.13043478260869565,
+          "ndcg": 0.06654455105095362,
+          "unique": 212,
+          "coverage": 0.5492227979274611,
+          "empty": 0,
+          "listsSha256": "0488544fd48ca80ce408a7d7435475eeb0ad627136666be8cf74860b3fbf03de"
+        },
+        "baselines": {
+          "week": {
+            "hits": 21,
+            "hit": 0.30434782608695654,
+            "ndcg": 0.15476748621223377,
+            "unique": 14,
+            "coverage": 0.03626943005181347,
+            "empty": 0
+          },
+          "day": {
+            "hits": 13,
+            "hit": 0.18840579710144928,
+            "ndcg": 0.10379878593702321,
+            "unique": 12,
+            "coverage": 0.031088082901554404,
+            "empty": 0
+          },
+          "last": {
+            "hits": 16,
+            "hit": 0.2318840579710145,
+            "ndcg": 0.10908489101577566,
+            "unique": 146,
+            "coverage": 0.37823834196891193,
+            "empty": 0
+          }
+        },
+        "relativeGain": -0.5700353305493339,
+        "difference95": [-0.1632572315808376, -0.019673295744779988],
+        "passes": false
+      },
+      {
+        "seed": 73,
+        "events": 5000,
+        "viewers": 2474,
+        "items": 389,
+        "requests": 8105,
+        "eligible": 65,
+        "excluded": {
+          "cold": 7199,
+          "unknown": 840,
+          "repeat": 1
+        },
+        "allTargetsOutsideCatalog": 7590,
+        "personalized": 906,
+        "popular": 7199,
+        "coldResults": {
+          "hits": 99,
+          "hit": 0.013751909987498263,
+          "ndcg": 0.008240997118493682,
+          "unique": 10,
+          "coverage": 0.02570694087403599,
+          "empty": 0
+        },
+        "returningResults": {
+          "hits": 4,
+          "hit": 0.004415011037527594,
+          "ndcg": 0.001870514844900794,
+          "unique": 305,
+          "coverage": 0.7840616966580977,
+          "empty": 0
+        },
+        "personalizedListsSha256": "87e6c48a225e9f90730aea9ea1d8b2984fc11805a00f887fc02913deaa2da932",
+        "allRequests": {
+          "hits": 103,
+          "hit": 0.01270820481184454,
+          "ndcg": 0.0075288864534874935,
+          "unique": 305,
+          "coverage": 0.7840616966580977,
+          "empty": 0
+        },
+        "historyMedianP95Max": [2.0, 6.0, 7.0],
+        "history": {
+          "1-5": {
+            "eligible": 60,
+            "ndcg": 0.02824477415800199,
+            "baseline": 0.10652799479087877
+          },
+          "6-20": {
+            "eligible": 5,
+            "ndcg": 0.0,
+            "baseline": 0.4
+          }
+        },
+        "pctm": {
+          "hits": 4,
+          "hit": 0.06153846153846154,
+          "ndcg": 0.02607209922277107,
+          "unique": 196,
+          "coverage": 0.5038560411311054,
+          "empty": 0,
+          "listsSha256": "a2d4dec54ba930ba2a7f0ea7020f97711c7fb3f782c0fe159a99686b19f55e42"
+        },
+        "baselines": {
+          "week": {
+            "hits": 14,
+            "hit": 0.2153846153846154,
+            "ndcg": 0.12910276442234964,
+            "unique": 14,
+            "coverage": 0.03598971722365039,
+            "empty": 0
+          },
+          "day": {
+            "hits": 10,
+            "hit": 0.15384615384615385,
+            "ndcg": 0.11613451157422047,
+            "unique": 12,
+            "coverage": 0.030848329048843187,
+            "empty": 0
+          },
+          "last": {
+            "hits": 10,
+            "hit": 0.15384615384615385,
+            "ndcg": 0.0851797763340145,
+            "unique": 123,
+            "coverage": 0.3161953727506427,
+            "empty": 0
+          }
+        },
+        "relativeGain": -0.7980515805418524,
+        "difference95": [-0.17035786558532207, -0.04521908732635715],
+        "passes": false
+      },
+      {
+        "seed": 123,
+        "events": 5000,
+        "viewers": 2267,
+        "items": 366,
+        "requests": 8105,
+        "eligible": 81,
+        "excluded": {
+          "cold": 7259,
+          "unknown": 765,
+          "repeat": 0
+        },
+        "allTargetsOutsideCatalog": 7449,
+        "personalized": 846,
+        "popular": 7259,
+        "coldResults": {
+          "hits": 201,
+          "hit": 0.02768976443036231,
+          "ndcg": 0.012620749495221854,
+          "unique": 10,
+          "coverage": 0.0273224043715847,
+          "empty": 0
+        },
+        "returningResults": {
+          "hits": 13,
+          "hit": 0.015366430260047281,
+          "ndcg": 0.0075544587330763175,
+          "unique": 297,
+          "coverage": 0.8114754098360656,
+          "empty": 0
+        },
+        "personalizedListsSha256": "b381d5d3a0c82ce999156f9b12aaeb8367e23698d8923e20c50ea16aaf7fbda3",
+        "allRequests": {
+          "hits": 214,
+          "hit": 0.026403454657618754,
+          "ndcg": 0.012091930002960891,
+          "unique": 297,
+          "coverage": 0.8114754098360656,
+          "empty": 0
+        },
+        "historyMedianP95Max": [2.0, 6.0, 10.0],
+        "history": {
+          "1-5": {
+            "eligible": 76,
+            "ndcg": 0.08409305379187586,
+            "baseline": 0.12963647623253632
+          },
+          "6-20": {
+            "eligible": 5,
+            "ndcg": 0.0,
+            "baseline": 0.0
+          }
+        },
+        "pctm": {
+          "hits": 13,
+          "hit": 0.16049382716049382,
+          "ndcg": 0.07890212454546376,
+          "unique": 215,
+          "coverage": 0.587431693989071,
+          "empty": 0,
+          "listsSha256": "73f66f3a5ff7004ebdc07caa8744a5ffd33dce896d7969dc84991baf206c3d76"
+        },
+        "baselines": {
+          "week": {
+            "hits": 23,
+            "hit": 0.2839506172839506,
+            "ndcg": 0.12163422461324393,
+            "unique": 13,
+            "coverage": 0.03551912568306011,
+            "empty": 0
+          },
+          "day": {
+            "hits": 20,
+            "hit": 0.24691358024691357,
+            "ndcg": 0.1759066061608831,
+            "unique": 14,
+            "coverage": 0.03825136612021858,
+            "empty": 0
+          },
+          "last": {
+            "hits": 21,
+            "hit": 0.25925925925925924,
+            "ndcg": 0.12931978444029604,
+            "unique": 141,
+            "coverage": 0.38524590163934425,
+            "empty": 0
+          }
+        },
+        "relativeGain": -0.35131641775704103,
+        "difference95": [-0.10219687929959631, 0.014451632200608404],
+        "passes": false
+      }
+    ],
+    "50000": [
+      {
+        "seed": 42,
+        "events": 50000,
+        "viewers": 6670,
+        "items": 2530,
+        "requests": 8105,
+        "eligible": 833,
+        "excluded": {
+          "cold": 5993,
+          "unknown": 1279,
+          "repeat": 0
+        },
+        "allTargetsOutsideCatalog": 4792,
+        "personalized": 2112,
+        "popular": 5993,
+        "coldResults": {
+          "hits": 184,
+          "hit": 0.030702486233939598,
+          "ndcg": 0.012334227519052896,
+          "unique": 10,
+          "coverage": 0.003952569169960474,
+          "empty": 0
+        },
+        "returningResults": {
+          "hits": 60,
+          "hit": 0.028409090909090908,
+          "ndcg": 0.014094986343188424,
+          "unique": 2253,
+          "coverage": 0.8905138339920948,
+          "empty": 0
+        },
+        "personalizedListsSha256": "c91ed90a53dcef60a0466a5ee421c24baae768bb79589d2118a0676e9dd58f9d",
+        "allRequests": {
+          "hits": 244,
+          "hit": 0.03010487353485503,
+          "ndcg": 0.012793045857926955,
+          "unique": 2253,
+          "coverage": 0.8905138339920948,
+          "empty": 0
+        },
+        "historyMedianP95Max": [8.0, 23.0, 39.0],
+        "history": {
+          "1-5": {
+            "eligible": 273,
+            "ndcg": 0.03876008798393539,
+            "baseline": 0.024954510447794308
+          },
+          "6-20": {
+            "eligible": 496,
+            "ndcg": 0.03183922054024801,
+            "baseline": 0.042410255983984714
+          },
+          "21+": {
+            "eligible": 64,
+            "ndcg": 0.05304458983182154,
+            "baseline": 0.03658334805211516
+          }
+        },
+        "pctm": {
+          "hits": 60,
+          "hit": 0.07202881152460984,
+          "ndcg": 0.035736628039392496,
+          "unique": 1850,
+          "coverage": 0.7312252964426877,
+          "empty": 0,
+          "listsSha256": "dff30ebbb0e1b32c4c9afd21a6c693e40bbdef5dba1b8f060d13182c19a0a067"
+        },
+        "baselines": {
+          "week": {
+            "hits": 69,
+            "hit": 0.08283313325330131,
+            "ndcg": 0.03624177982669824,
+            "unique": 17,
+            "coverage": 0.0067193675889328066,
+            "empty": 0
+          },
+          "day": {
+            "hits": 63,
+            "hit": 0.07563025210084033,
+            "ndcg": 0.040075163996423205,
+            "unique": 16,
+            "coverage": 0.006324110671936759,
+            "empty": 0
+          },
+          "last": {
+            "hits": 46,
+            "hit": 0.055222088835534214,
+            "ndcg": 0.026917691367454845,
+            "unique": 1047,
+            "coverage": 0.41383399209486166,
+            "empty": 0
+          }
+        },
+        "relativeGain": -0.013938382433790197,
+        "difference95": [-0.01201046451723248, 0.011238337238454667],
+        "passes": false
+      },
+      {
+        "seed": 73,
+        "events": 50000,
+        "viewers": 6537,
+        "items": 2508,
+        "requests": 8105,
+        "eligible": 922,
+        "excluded": {
+          "cold": 6049,
+          "unknown": 1133,
+          "repeat": 1
+        },
+        "allTargetsOutsideCatalog": 4477,
+        "personalized": 2056,
+        "popular": 6049,
+        "coldResults": {
+          "hits": 177,
+          "hit": 0.029261034881798643,
+          "ndcg": 0.01278017787208639,
+          "unique": 10,
+          "coverage": 0.003987240829346092,
+          "empty": 0
+        },
+        "returningResults": {
+          "hits": 65,
+          "hit": 0.0316147859922179,
+          "ndcg": 0.018654512433876974,
+          "unique": 2200,
+          "coverage": 0.8771929824561403,
+          "empty": 0
+        },
+        "personalizedListsSha256": "01625e09dfa8a5d8ff7331e1ad365c0d0f07e584d8d9d6ecfd0cf55925610b83",
+        "allRequests": {
+          "hits": 242,
+          "hit": 0.029858112276372608,
+          "ndcg": 0.014270323690598597,
+          "unique": 2200,
+          "coverage": 0.8771929824561403,
+          "empty": 0
+        },
+        "historyMedianP95Max": [9.0, 26.0, 43.0],
+        "history": {
+          "1-5": {
+            "eligible": 308,
+            "ndcg": 0.046576902536349225,
+            "baseline": 0.028738622745583264
+          },
+          "6-20": {
+            "eligible": 514,
+            "ndcg": 0.0429494782755254,
+            "baseline": 0.03750991859370317
+          },
+          "21+": {
+            "eligible": 100,
+            "ndcg": 0.019319597492354387,
+            "baseline": 0.04315378981044123
+          }
+        },
+        "pctm": {
+          "hits": 65,
+          "hit": 0.07049891540130152,
+          "ndcg": 0.04159834876795125,
+          "unique": 1839,
+          "coverage": 0.7332535885167464,
+          "empty": 0,
+          "listsSha256": "936bcd91e7a1adc489c4affee47c0a36b11ed6f0e70d0e1a1951ce2a7c273289"
+        },
+        "baselines": {
+          "week": {
+            "hits": 78,
+            "hit": 0.08459869848156182,
+            "ndcg": 0.035191944624563126,
+            "unique": 18,
+            "coverage": 0.007177033492822967,
+            "empty": 0
+          },
+          "day": {
+            "hits": 74,
+            "hit": 0.08026030368763558,
+            "ndcg": 0.04511415605948508,
+            "unique": 17,
+            "coverage": 0.006778309409888357,
+            "empty": 0
+          },
+          "last": {
+            "hits": 53,
+            "hit": 0.057483731019522775,
+            "ndcg": 0.03028798776166081,
+            "unique": 1069,
+            "coverage": 0.4262360446570973,
+            "empty": 0
+          }
+        },
+        "relativeGain": 0.18204177722297876,
+        "difference95": [-0.004903539190226216, 0.01827480976762393],
+        "passes": false
+      },
+      {
+        "seed": 123,
+        "events": 50000,
+        "viewers": 6354,
+        "items": 2532,
+        "requests": 8105,
+        "eligible": 910,
+        "excluded": {
+          "cold": 6072,
+          "unknown": 1123,
+          "repeat": 0
+        },
+        "allTargetsOutsideCatalog": 4511,
+        "personalized": 2033,
+        "popular": 6072,
+        "coldResults": {
+          "hits": 193,
+          "hit": 0.03178524374176548,
+          "ndcg": 0.01350188618328093,
+          "unique": 10,
+          "coverage": 0.0039494470774091624,
+          "empty": 0
+        },
+        "returningResults": {
+          "hits": 82,
+          "hit": 0.04033448106246926,
+          "ndcg": 0.02121389548274047,
+          "unique": 2223,
+          "coverage": 0.8779620853080569,
+          "empty": 0
+        },
+        "personalizedListsSha256": "f30704c44c663b729dac0d91b0c9187da57e2f553ba4fd42b54c1454230e62d2",
+        "allRequests": {
+          "hits": 275,
+          "hit": 0.03392967304133251,
+          "ndcg": 0.015436311217926364,
+          "unique": 2223,
+          "coverage": 0.8779620853080569,
+          "empty": 0
+        },
+        "historyMedianP95Max": [9.0, 26.549999999999955, 52.0],
+        "history": {
+          "1-5": {
+            "eligible": 283,
+            "ndcg": 0.042829931157269664,
+            "baseline": 0.04905257974381572
+          },
+          "6-20": {
+            "eligible": 517,
+            "ndcg": 0.05407360670298502,
+            "baseline": 0.029183244287805395
+          },
+          "21+": {
+            "eligible": 110,
+            "ndcg": 0.027735675758734573,
+            "baseline": 0.026467845326991903
+          }
+        },
+        "pctm": {
+          "hits": 82,
+          "hit": 0.09010989010989011,
+          "ndcg": 0.047393241226825686,
+          "unique": 1890,
+          "coverage": 0.7464454976303317,
+          "empty": 0,
+          "listsSha256": "292a81c6b77cadc2b63f7e43deee10f0954a332c806507aea7f94cbfe8bf9388"
+        },
+        "baselines": {
+          "week": {
+            "hits": 77,
+            "hit": 0.08461538461538462,
+            "ndcg": 0.035034154231059725,
+            "unique": 18,
+            "coverage": 0.0071090047393364926,
+            "empty": 0
+          },
+          "day": {
+            "hits": 105,
+            "hit": 0.11538461538461539,
+            "ndcg": 0.062489332911782124,
+            "unique": 16,
+            "coverage": 0.00631911532385466,
+            "empty": 0
+          },
+          "last": {
+            "hits": 71,
+            "hit": 0.07802197802197802,
+            "ndcg": 0.03737933661945129,
+            "unique": 1086,
+            "coverage": 0.42890995260663506,
+            "empty": 0
+          }
+        },
+        "relativeGain": 0.3527725234710801,
+        "difference95": [0.0005161092675596628, 0.023855534273772287],
+        "passes": true
+      }
+    ]
+  },
+  "age": {
+    "days": [
+      {
+        "dayOfMay": 6,
+        "requests": 3178,
+        "cold": 52,
+        "trainingPerFit": 396365,
+        "trainingViewers": 25535,
+        "fresh": {
+          "items": 6591,
+          "unfitted": 8,
+          "hits": 227,
+          "ndcg": 0.0383259485,
+          "listsSha256": "0f9897c899da0726c2790fb26f641f7d18d4c68bfe03aa7ddac4dddd906de56d"
+        },
+        "sixDays": {
+          "items": 6591,
+          "unfitted": 9,
+          "hits": 211,
+          "ndcg": 0.0359304911,
+          "listsSha256": "21fa919ce38d15f5e98f915070f80435bfeb7872f136e675118627c989bf25ec"
+        }
+      },
+      {
+        "dayOfMay": 7,
+        "requests": 3298,
+        "cold": 46,
+        "trainingPerFit": 403092,
+        "trainingViewers": 25649,
+        "fresh": {
+          "items": 6601,
+          "unfitted": 6,
+          "hits": 251,
+          "ndcg": 0.0385397404,
+          "listsSha256": "274bef38eab491a384371cf5a039402060ba196db8fe874b62a3576ea4a33b32"
+        },
+        "sixDays": {
+          "items": 6604,
+          "unfitted": 5,
+          "hits": 255,
+          "ndcg": 0.0384867026,
+          "listsSha256": "5c6e35ecf0f73f19425bafadc5e5233622436550c2cd872b6dc0dd369039bfec"
+        }
+      },
+      {
+        "dayOfMay": 8,
+        "requests": 3765,
+        "cold": 44,
+        "trainingPerFit": 400371,
+        "trainingViewers": 25723,
+        "fresh": {
+          "items": 6582,
+          "unfitted": 3,
+          "hits": 299,
+          "ndcg": 0.0407055237,
+          "listsSha256": "1fc533a220eb050cf258b3858cbce22eaf73238f1ad2e0bee86f0867d6478b38"
+        },
+        "sixDays": {
+          "items": 6591,
+          "unfitted": 2,
+          "hits": 272,
+          "ndcg": 0.0355821257,
+          "listsSha256": "eae2f0292f5a3b059fccfede87043246ba1362b9cd0e994b51ea9fe0d40065a6"
+        }
+      }
+    ],
+    "viewers": 8105,
+    "fresh": 0.03987236764248154,
+    "sixDays": 0.03712838828338215,
+    "sixDaysMinusFresh95": [-0.0041751007726199855, -0.0012697945825675338]
+  }
+}

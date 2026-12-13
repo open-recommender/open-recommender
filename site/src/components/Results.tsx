@@ -1,4 +1,5 @@
 import benchmark from '../../../benchmarks/expected.json'
+import holdout from '../../../benchmarks/holdout.json'
 import reference from '../../../benchmarks/pctm.json'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.tsx'
 
@@ -133,6 +134,53 @@ export function SampleResults({ ko }: { ko: boolean }) {
             <TableCell className="text-right">{count.format(pctmHits)}</TableCell>
           </TableRow>
         ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+export function HoldoutResults({ ko }: { ko: boolean }) {
+  const count = new Intl.NumberFormat(ko ? 'ko-KR' : 'en-US')
+  const sizes = ['full', '5000', '50000'] as const
+  return (
+    <Table className="mt-3" aria-label={ko ? '5월 6~8일 추천 품질' : 'May 6–8 ranking quality'}>
+      <TableHeader>
+        <TableRow>
+          {[
+            ko ? '시청 건수 / 시드' : 'Watches / seed',
+            ko ? '개인화' : 'Personalized',
+            ko ? '평가 인원' : 'Eligible',
+            ko ? '인기순 NDCG' : 'Popular NDCG',
+            'PCTM NDCG',
+            ko ? '차이의 95% 구간' : '95% interval for difference',
+          ].map((label) => (
+            <TableHead scope="col" key={label} className="text-right">
+              {label}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {sizes.map((size) =>
+          holdout.test[size].map((row) => {
+            const baseline = size === 'full' ? row.baselines.day : row.baselines.week
+            return (
+              <TableRow key={`${size}-${row.seed}`}>
+                <TableHead scope="row" className="text-right">
+                  {count.format(row.events)}
+                  {row.seed === null ? '' : ` / ${row.seed}`}
+                </TableHead>
+                <TableCell className="text-right">{count.format(row.personalized)}</TableCell>
+                <TableCell className="text-right">{count.format(row.eligible)}</TableCell>
+                <TableCell className="text-right">{baseline.ndcg.toFixed(5)}</TableCell>
+                <TableCell className="text-right">{row.pctm.ndcg.toFixed(5)}</TableCell>
+                <TableCell className="text-right">
+                  {row.difference95.map((n) => n.toFixed(5)).join(' ~ ')}
+                </TableCell>
+              </TableRow>
+            )
+          }),
+        )}
       </TableBody>
     </Table>
   )

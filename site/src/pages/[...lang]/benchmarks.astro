@@ -2,10 +2,11 @@
 export { getStaticPaths } from '../../lib/pages.ts'
 import benchmark from '../../../../benchmarks/expected.json'
 import reference from '../../../../benchmarks/pctm.json'
+import holdout from '../../../../benchmarks/holdout.json'
 import replay from '../../../../benchmarks/replay.json'
 import paper from '../../../../benchmarks/pctm-paper.json'
 import Layout from '../../components/Layout.astro'
-import Results, { SampleResults } from '../../components/Results.tsx'
+import Results, { HoldoutResults, SampleResults } from '../../components/Results.tsx'
 import Credit from '../../components/Credit.astro'
 
 const ko = Astro.currentLocale === 'ko'
@@ -22,6 +23,8 @@ const runs = profiles.length + reference.samples.length + paperResults.length
 const lists = fullLists + sampleLists + paperLists
 const upstream = `https://github.com/spotify-research/sequential-capacity-probes/tree/${reference.commit}`
 const reports = 'https://github.com/open-recommender/open-recommender/blob/main/benchmarks'
+const later = holdout.test.full[0]
+const ageLoss = ((1 - holdout.age.sixDays / holdout.age.fresh) * 100).toFixed(2)
 const days = Object.values(replay.days)
 const watches = days.reduce((total, day) => total + day.requests, 0)
 const personalized = watches - days.reduce((total, day) => total + day.cold, 0)
@@ -116,6 +119,28 @@ const interval = demo.diff_vs_pop.map(value => value.toFixed(5)).join('–')
         `We included repeats and videos absent from training. For the ${count(watches - personalized)} requests without history we used popularity, updated hourly. For the rest we used the authors’ PCTM with updated histories. Across the two fits per day, ${count(personalized * 2)} personalized lists and ${count(personalized * 20)} scores matched the reference. We count these separately from the fixed-history runs below.`,
         `다시 본 영상이나 학습 당시에 없던 영상도 평가했습니다. 이력이 없는 ${count(watches - personalized)}건에는 한 시간마다 갱신하는 인기순을 적용했습니다. 나머지는 시청 이력을 갱신하며 저자의 PCTM으로 계산했습니다. 두 모델을 합쳐 개인화 목록 ${count(personalized * 2)}개와 점수 ${count(personalized * 20)}개가 원본과 일치했습니다. 아래 고정 이력 실험과 별도로 집계했습니다.`
       )} <a href={`${reports}/replay.json`}>{t('Daily results', '날짜별 결과')}</a></p>
+    </details>
+
+    <h2>{t('Did the results hold up on later dates?', '다른 날짜에도 개인화 추천이 앞섰나요?')}</h2>
+    <p>{t(
+      `For May 6–8 we picked our baseline using only the prior three days. One-day popularity led on the full sample. It predicted ${count(later.baselines.day.hits)} next videos among ${count(later.eligible)} eligible viewers. PCTM predicted ${count(later.pctm.hits)}, with ${(later.relativeGain * 100).toFixed(2)}% higher NDCG@10. Only one of six smaller samples passed both checks below.`,
+      `5월 6~8일의 결과를 보기 전에 직전 사흘의 성적으로 비교 기준을 정했습니다. 전체 표본에서는 하루 인기순이 가장 강했습니다. 평가 대상 ${count(later.eligible)}명 중 하루 인기순은 ${count(later.baselines.day.hits)}명, PCTM은 ${count(later.pctm.hits)}명의 다음 영상을 맞혔습니다. PCTM의 NDCG@10은 ${(later.relativeGain * 100).toFixed(2)}% 높았습니다. 작은 표본 여섯 개 중 아래 두 조건을 모두 충족한 표본은 하나였습니다.`
+    )}</p>
+    <details id="holdout">
+      <summary>{t('Compare the seven samples and check uncertainty', '일곱 표본과 차이의 범위 확인하기')}</summary>
+      <p>{t(
+        'We compared the first watch per viewer with a fixed model. Personalized counts viewers with history. Eligible excludes repeat targets and videos absent from training. The baseline is one-day popularity for the full sample and seven-day popularity for the smaller samples. All scores use the top ten.',
+        '시청자마다 첫 시청을 한 번씩 예측했습니다. 개인화 인원은 이력이 있는 사람 수입니다. 이 중 다시 본 영상이나 학습에 없던 영상을 정답으로 가진 시청자는 평가에서 뺐습니다. 전체 표본은 하루 인기순, 작은 표본은 7일 인기순과 비교했습니다. 점수는 상위 10개 기준입니다.'
+      )}</p>
+      <HoldoutResults ko={ko} />
+      <p>{t(
+        'We required at least a 5% relative gain and a 95% interval entirely above zero. We resampled viewers 2,000 times, keeping each viewer’s two scores together. The last column shows the middle 95% of the resulting differences in average points, PCTM minus popularity. Samples overlap.',
+        '점수가 상대적으로 5% 이상 높고 차이의 95% 구간 전체가 0보다 높아야 통과로 봤습니다. 한 사람의 두 점수를 묶어서 시청자들을 2,000번 다시 뽑았습니다. 마지막 열은 매번 PCTM 평균에서 인기순 평균을 뺀 값 중 가운데 95%의 범위입니다. 표본 간 일부 시청자가 겹칩니다.'
+      )}</p>
+      <p>{t(
+        `In a separate comparison we matched the training watch count per viewer and predicted the first watch of each day. Averaging each viewer’s active days first, the six-day-old model scored ${ageLoss}% below the fresh model. The videos changed too. Three dates cannot tell us how often your service should retrain.`,
+        `별도 비교에서는 시청자별 학습 건수를 두 모델에 똑같이 맞추고 매일 첫 시청을 예측했습니다. 각 시청자가 활동한 날의 점수를 먼저 평균 내면, 6일 전 모델의 점수는 당일 모델보다 ${ageLoss}% 낮았습니다. 학습한 영상도 달라지므로 이 사흘만으로 적절한 재학습 주기를 정하기는 어렵습니다.`
+      )} <a href={`${reports}/holdout.md`}>{t('Protocol', '실험 조건')}</a> · <a href={`${reports}/holdout.json`}>{t('Results', '결과')}</a></p>
     </details>
 
     <h2 id="comparison">{t('Did rankings and scores match the reference?', '원본 구현과 순위·점수가 같았나요?')}</h2>
@@ -258,11 +283,12 @@ uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes</
       <pre><code>curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
 uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
 UV_PYTHON=3.10.12 pnpm benchmark .tools/KuaiRand-Pure.tar.gz
-uv run --no-project --python 3.10.12 --script benchmarks/replay.py .tools/probes .tools/KuaiRand-Pure.tar.gz --api</code></pre>
+uv run --no-project --python 3.10.12 --script benchmarks/replay.py .tools/probes .tools/KuaiRand-Pure.tar.gz --api
+uv run --no-project --python 3.10.12 --script benchmarks/holdout.py .tools/probes .tools/KuaiRand-Pure.tar.gz</code></pre>
       <p><a href="https://zenodo.org/records/10439422">KuaiRand-Pure.tar.gz</a> · SHA-256 <code>{reference.inputSha256}</code></p>
       <p>{t(
-        'The PCTM script checks the archive, all five settings and the six smaller samples against pctm.json. The pnpm command checks the simple methods and earlier approximations against expected.json and writes benchmarks/dist/results.json. The last command replays the three dates and checks the local SQLite API against each reference list.',
-        'PCTM 스크립트는 원본 파일의 해시를 확인하고 다섯 가지 설정과 소표본 여섯 개의 결과를 pctm.json과 대조합니다. pnpm 명령은 인기순, 마지막 영상 기준, 이전 근사 방식의 결과를 expected.json과 대조한 뒤 benchmarks/dist/results.json에 저장합니다. 마지막 명령은 세 날짜의 기록을 순서대로 재생해 로컬 SQLite API의 응답을 원본 목록과 하나씩 대조합니다.'
+        'The PCTM script checks the archive, all five settings and the six smaller samples against pctm.json. The pnpm command checks the simple methods and earlier approximations against expected.json and writes benchmarks/dist/results.json. The replay command checks each SQLite API response. The final command evaluates May 6–8.',
+        'PCTM 스크립트는 원본 파일의 해시를 확인하고 다섯 가지 설정과 소표본 여섯 개의 결과를 pctm.json과 대조합니다. pnpm 명령은 인기순, 마지막 영상 기준, 이전 근사 방식의 결과를 expected.json과 대조한 뒤 benchmarks/dist/results.json에 저장합니다. replay.py는 SQLite API의 응답을 원본 목록과 하나씩 대조합니다. 마지막 명령은 5월 6~8일을 평가합니다.'
       )}</p>
     </details>
 

@@ -55,6 +55,37 @@ With the same ML1M settings, seven-day popularity won five of the six smaller [s
 | 50,000  | 73   |    2,674 |             242 |       219 |
 | 50,000  | 123  |    2,568 |             209 |       169 |
 
+## Later dates with a frozen baseline
+
+**PCTM passed the proposed quality check on the full sample. Neither smaller size passed consistently.** The [protocol](holdout.md) fixes how to pick the simple baseline and which viewers to compare. We used May 3–5 only to choose between 24-hour popularity, seven-day popularity and last-video transitions. The strongest validation baseline was 24-hour popularity for the full catalog and seven-day popularity for both smaller sizes. We kept those choices for May 6–8. The [aggregate file](holdout.json) reports all three simple methods and their catalog coverage.
+
+In each row we predicted each eligible viewer’s first watch once, with a model frozen at midnight UTC+8 on May 6. A hit earns more NDCG@10 credit nearer the top. The interval is for **PCTM minus the selected baseline** in NDCG points, using 2,000 paired viewer resamples. We require a relative gain of at least 5% and a positive lower bound for each seed.
+
+| Training watches / seed | Personalized | Eligible | Baseline hits | PCTM hits | Baseline NDCG | PCTM NDCG | Relative gain | 95% interval for difference |
+| ----------------------- | -----------: | -------: | ------------: | --------: | ------------: | --------: | ------------: | --------------------------: |
+| 431,008                 |        7,964 |    7,947 |           502 |       598 |       0.03378 |   0.03897 |       +15.34% |        +0.00144 to +0.00873 |
+| 5,000 / 42              |          839 |       69 |            21 |         9 |       0.15477 |   0.06654 |       −57.00% |        −0.16326 to −0.01967 |
+| 5,000 / 73              |          906 |       65 |            14 |         4 |       0.12910 |   0.02607 |       −79.81% |        −0.17036 to −0.04522 |
+| 5,000 / 123             |          846 |       81 |            23 |        13 |       0.12163 |   0.07890 |       −35.13% |        −0.10220 to +0.01445 |
+| 50,000 / 42             |        2,112 |      833 |            69 |        60 |       0.03624 |   0.03574 |        −1.39% |        −0.01201 to +0.01124 |
+| 50,000 / 73             |        2,056 |      922 |            78 |        65 |       0.03519 |   0.04160 |       +18.20% |        −0.00490 to +0.01827 |
+| 50,000 / 123            |        2,033 |      910 |            77 |        82 |       0.03503 |   0.04739 |       +35.28% |        +0.00052 to +0.02386 |
+
+Each sample starts with the same 8,105 first requests. The full fit covers 26,016 training viewers and 6,635 videos. We used popularity for 141 viewers without history and PCTM for 7,964 returning viewers. Of those, 13 watched unfitted videos and four watched repeats. This leaves 7,947 eligible viewers. On that group PCTM recommended 4,107 different videos versus 19 for the selected baseline. The command-line comparator uses seven-day popularity, which scored 377 hits here. No first request returned an empty list.
+
+Viewer history also matters. In the full fit, PCTM scored 0.04774 versus 0.03589 for viewers with 1–5 watches and 0.04663 versus 0.03638 with 6–20. At 21 or more watches the baseline scored slightly higher, 0.03085 versus 0.02963. These subgroups are descriptive. Restricting the small catalogs leaves many targets outside them. For example, among the 839 personalized requests at 5,000 watches with seed 42, just 69 had an eligible answer. Nine hits correspond to 13.04% of eligible viewers and 1.07% of all returning viewers.
+
+### Does model age matter at equal volume?
+
+On each of May 6, 7 and 8 we compared fresh and six-day-old fits with the same training viewers and watch count per viewer. The pairs used 396,365, 403,092 and 400,371 watches per fit respectively. We predicted the first watch of each day with the same current history for both models. Each viewer gets one vote by averaging over their active days, including misses and cold starts. Mean NDCG@10 was 0.03987 for the fresh model and 0.03713 for the older one, down 6.88%. The paired 95% interval for older minus fresh was −0.00418 to −0.00127. The underlying videos and their popularity still changed. These three dates cannot establish the best refresh interval or an increase in live plays.
+
+The seven fixed fits and six age comparisons added 36,954 personalized top tens and 369,540 scores. All matched the authors’ Linux x86-64 code with the changing input histories described in the [protocol](holdout.md). After [preparing the engines and inputs](#reproduce-locally), run the tests and full comparison.
+
+```sh
+uv run --no-project --python 3.10.12 --script benchmarks/test_holdout.py
+uv run --no-project --python 3.10.12 --script benchmarks/holdout.py .tools/probes .tools/KuaiRand-Pure.tar.gz
+```
+
 ## Earlier experiment and baselines
 
 For the earlier approximation, the frozen Python experiment, native Rust engine and WebAssembly engine agreed on all ten IDs in order for every eligible viewer, with and without the demo filter. The small samples also matched. That is 54,820 ranking comparisons across 14 model runs, including repeated viewers.
