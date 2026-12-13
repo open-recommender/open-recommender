@@ -33,7 +33,7 @@ async function resource(path: string) {
 }
 
 // Small fictional catalog for builds that omit the separately licensed aggregate.
-export function example(engine: Engine, ko = false): DemoData {
+export function exampleCatalog(ko: boolean) {
   const videos: [string, string, number][] = [
     ['Night market', '야시장', 50],
     ['First snow', '첫눈', 12],
@@ -73,6 +73,11 @@ export function example(engine: Engine, ko = false): DemoData {
       })
       .toSorted(([a], [b]) => count(b) - count(a)),
   )
+  return { catalog, histories, count }
+}
+
+export function example(engine: Engine, ko = false): DemoData {
+  const { catalog, histories, count } = exampleCatalog(ko)
   const { rows } = engine.train({ histories, minSupport: 1, width: 0, profile: 'ml1m' })
   const links: DemoData['links'] = new Map()
   for (const [from, list] of rows)

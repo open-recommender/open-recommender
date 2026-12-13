@@ -30,6 +30,30 @@ import { Aside } from '@astrojs/starlight/components'
   내 시청 기록으로 비교하기
 </LinkButton>
 
+## 모델을 얼마나 자주 학습해야 할까요?
+
+KuaiRand-Pure에서 2022년 4월 28일, 5월 1일과 5일의 시청 14,415건을 시간순으로 재생했습니다. 매번 다음 영상을 예측한 뒤 실제로 본 영상을 이력에 추가했습니다. 앞의 실험과 달리 한 사람이 여러 번 등장합니다.
+
+| 추천 방식                | 10개 안에 적중한 횟수 | NDCG@10 |
+| ------------------------ | --------------------: | ------: |
+| 당일 자정에 학습         |                 1,274 | 0.04516 |
+| 6일 전에 학습            |                 1,167 | 0.04180 |
+| 매시간 갱신한 7일 인기순 |                   839 | 0.02939 |
+
+같은 시청 이력을 반영해도 당일 학습한 모델이 107건 더 맞혔습니다. 이 사흘의 결과만으로 최적의 학습 주기를 정할 수는 없습니다. [날짜별 결과 보기](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/replay.json)
+
+## 논문의 추천 순위도 재현했나요?
+
+Amazon 상품 데이터 3종에 논문과 같은 데이터 분할과 설정을 적용했습니다. 시청 영상 대신 다음에 상호작용한 상품을 예측합니다. Rust와 Wasm 모두 Spotify Research의 Linux x86-64 Python 구현과 **77,215개 목록의 상위 10개 상품과 순서가 모두 일치**했습니다.
+
+| 데이터 | 비교한 목록 | NDCG@10 | 논문 값 |
+| ------ | ----------: | ------: | ------: |
+| Beauty |      22,311 |  0.0635 |  0.0635 |
+| Sports |      35,539 |  0.0368 |  0.0368 |
+| Toys   |      19,365 |  0.0738 |  0.0738 |
+
+[Amazon 실측 기록](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/pctm-paper.json) · [논문 표 1](https://arxiv.org/html/2608.19833v1)
+
 ## 실험 재현하기
 
 [실험 가이드](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/README.md)에는 데이터 출처, 제외 규칙, 실행 명령과 원본 구현이 정리되어 있습니다. [결과 파일](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/pctm.json)에서 입력과 순위의 해시를 확인할 수 있습니다. [첫 화면 예시](../)는 가상의 시청 기록을 사용합니다.

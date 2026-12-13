@@ -10,7 +10,7 @@ mkdir -p "$stage"/{static,src/content/docs/ko,src/styles}
 cp site/astro.config.ts "$stage/"
 cp site/static/logo.svg "$stage/static/"
 cp site/src/content.config.ts "$stage/src/"
-cp site/src/styles/docs.css "$stage/src/styles/"
+cp site/src/styles/{docs.css,posters.webp} "$stage/src/styles/"
 for locale in '' 'ko/'; do
   guides="site/src/content/docs/${locale}docs"
   cp "$guides"/{index,ranking,sdk,api,data,operations,integration,results,project}.mdx "$guides/troubleshooting.md" \
