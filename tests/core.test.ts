@@ -56,3 +56,45 @@ void test('embedded matches the reference top ten and scores for every profile',
     }),
   )
 })
+
+void test('snapshots restore every profile and survive disposal of the original', async () => {
+  const history = fixture.histories[0]
+  assert.ok(history)
+  const profiles = ['ml1m', 'ml20m', 'beauty', 'sports', 'toys'] as const
+  await Promise.all(
+    profiles.map(async (profile) => {
+      const model = await Recommender.fit(fixture.histories, profile)
+      const expected = model.recommendWithScores(history)
+      const bytes = model.serialize()
+      model.dispose()
+      assert.throws(() => model.serialize(), /disposed/)
+      const restored = await Recommender.deserialize(Buffer.from(bytes))
+      try {
+        assert.deepEqual(restored.serialize(), bytes)
+        assert.deepEqual(restored.recommendWithScores(history), expected)
+        await assert.rejects(Recommender.deserialize(bytes.subarray(1)), Error)
+        bytes.fill(0)
+        await assert.rejects(Recommender.deserialize(bytes), Error)
+        assert.deepEqual(restored.recommend(history), fixture.expected[profile])
+      } finally {
+        restored.dispose()
+      }
+    }),
+  )
+  await assert.rejects(Recommender.deserialize(new Uint8Array(64 * 1024 * 1024 + 1)), RangeError)
+})
+
+void test('v1 bytes remain readable when the encoder changes', async () => {
+  // ml1m histories A → B and A → C, frozen at the first snapshot release.
+  const snapshot = Buffer.from(
+    '5043544d010003000000014183e858bf02000000010000001e39a23c020000001e39a23c0143895aa0bf000000000142895aa0bf00000000c6e94b20c2b14d37756b217f295ee920fe2042895c32681ac8eb84efece6813b',
+    'hex',
+  )
+  const model = await Recommender.deserialize(snapshot)
+  try {
+    assert.deepEqual(model.recommend(['A']), ['C', 'B'])
+    assert.deepEqual(Buffer.from(model.serialize()), snapshot)
+  } finally {
+    model.dispose()
+  }
+})

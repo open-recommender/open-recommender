@@ -3,7 +3,9 @@ title: Embed the recommendation engine
 description: Fit a model from watch histories and rank items inside a Node.js or Rust app.
 ---
 
-Use the v0.2 engine from the `main` branch when your app already stores watch history and can run ranking in its own process. The engine fits a model in memory. Your app supplies the histories, decides when to fit a replacement model, and looks up each result's title and other details by ID.
+import Scale from './_Scale.astro'
+
+Use the v0.3 engine from the `main` branch when your app already stores watch history and can run ranking in its own process. The engine fits a model in memory. Your app supplies the histories, decides when to fit a replacement model, and looks up each result's title and other details by ID.
 
 The [self-hosted server](../#run-locally) and [TypeScript HTTP SDK](../sdk/) are available as v0.1.0. Use them when you want OpenRecommender to record watches and serve recommendations over HTTP.
 
@@ -27,7 +29,7 @@ npm pack ./core --ignore-scripts
 From your app directory, install the tarball. Replace the path with the location of the file created by `npm pack`.
 
 ```sh
-npm install /path/to/open-recommender-core-0.2.0.tgz
+npm install /path/to/open-recommender-core-0.3.0.tgz
 ```
 
 ### Fit and rank
@@ -54,9 +56,42 @@ try {
 
 Reuse the fitted model across queries. Call `dispose()` when you finish with it to release its Wasm resources. `recommendWithScores()` returns `[string, number][]` with the score used to rank each item. Fitting and ranking run on the calling thread once Wasm is loaded. You can use a worker thread for larger workloads.
 
+### Save and restore
+
+The model can be saved as a portable, versioned binary shared between Node.js and Rust. It is limited to 64 MiB and includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
+
+```js
+import { readFile, writeFile } from 'node:fs/promises'
+import { Recommender } from '@open-recommender/core'
+
+const model = await Recommender.fit([
+  ['A', 'B'],
+  ['A', 'C'],
+])
+try {
+  const bytes = model.serialize() // Uint8Array
+  await writeFile('model.bin', bytes)
+} finally {
+  model.dispose()
+}
+
+const restored = await Recommender.deserialize(await readFile('model.bin'))
+try {
+  console.log(restored.recommend(['A'], { limit: 2 }))
+} finally {
+  restored.dispose()
+}
+```
+
 ### Recommendation latency
 
-On an Apple M4 Pro with Node 26.15, a model kept in memory ranked the top 10 from 10,000 synthetic items with a 20-item history in **0.109 ms p95**. The existing engine path that reconstructs ranking state from model rows took **3.888 ms p95** for the same queries. Measurements used 1,000 paired calls after 100 warmup pairs and excluded database and network time. [Benchmark setup and raw samples](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#embedded-recommendation-latency)
+When few videos connect to the viewer’s history, the engine reuses the order of videos without connections. For a top ten, the eleventh eligible video in that group already trails ten others, so it can’t make the cut. Dense queries still use a full scan.
+
+<Scale />
+
+We trained on synthetic groups of ten videos on an Apple M4 Pro running Node 26.15. Each condition used 20 warmups and 100 measurements. Zero watches measures the model’s prior ranking. More connections can make real catalogs slower. Timings exclude database and network access. Peak RSS covers the whole Node process including training and restore.
+
+[Comparison method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) · [Measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/scale.json)
 
 ## Rust
 
@@ -64,7 +99,7 @@ Add the engine from `main` to your app's `Cargo.toml`. Commit your app's `Cargo.
 
 ```toml
 [dependencies]
-recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.2.0" }
+recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.3.0" }
 ```
 
 ```rust
@@ -81,6 +116,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 This prints `C` and then `B`, each with its score. The results borrow their IDs from the model.
+
+### Save and restore
+
+The same portable, versioned binary works in Rust and Node.js. It is limited to 64 MiB and has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+
+```rust
+use recommender_engine::{Pctm, Profile};
+use std::fs;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
+    let bytes = model.serialize()?;
+    fs::write("model.bin", &bytes)?;
+    let bytes = fs::read("model.bin")?;
+    let restored = Pctm::deserialize(&bytes)?;
+    println!("{:?}", restored.recommend(&["A"], &[], 2)?);
+    Ok(())
+}
+```
 
 ## Prepare watch histories
 

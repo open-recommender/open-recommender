@@ -14,7 +14,7 @@ On an Apple M4 Pro, macOS ARM64, Node 26.15.0, the recorded single-process resul
 
 Each row uses 100 warmup pairs and 1,000 measured pairs, alternating which path runs first. Percentiles use the nearest-rank 500th and 950th sorted samples, rounded to microseconds. [Raw samples and machine metadata](embedded.json) are included. The timer covers each recommendation call, including JSON serialization and parsing. The existing path's per-history row selection and request construction happen before timing. Model fitting and initialization are excluded from both paths. This is a small, regular synthetic workload in one process, not an HTTP, concurrent-load, memory, or training benchmark. Results depend on hardware, runtime and data shape.
 
-To reproduce from the repository root, install dependencies and build the engine and core, then run:
+To reproduce the v0.2 timings, use commit `a97f829`. From the repository root, install dependencies and build the engine and core, then run:
 
 ```sh
 pnpm build:engine
@@ -23,6 +23,46 @@ node benchmarks/embedded.ts > /tmp/open-recommender-embedded.json
 ```
 
 Use Node 26 as specified in the root package. Re-running replaces the recorded samples with measurements from the current machine.
+
+## Node resident scaling and snapshots
+
+[Scale results](scale.json) compare core 0.2.0 and 0.3.0 on an Apple M4 Pro with macOS arm64 and Node 26.15.0. The ML1M fixture groups consecutive IDs into disjoint 10-item training histories and repeats every fourth history once to vary popularity. Each query has a deterministic start, strides through the catalog by seven and supplies one explicit exclusion. With no history, it measures the model’s popularity correction alone. This fixture keeps transition rows sparse even at one million items.
+
+|   Catalog | Query history | 0.2 p50 / p95 (µs) | 0.3 p50 / p95 (µs) |
+| --------: | ------------: | -----------------: | -----------------: |
+|     1,000 |             0 |        13.3 / 17.9 |          3.2 / 4.2 |
+|     1,000 |             5 |        13.5 / 14.7 |          6.3 / 7.3 |
+|     1,000 |            20 |        14.9 / 17.7 |        13.8 / 19.9 |
+|     1,000 |           200 |        29.8 / 32.4 |        31.2 / 36.7 |
+|    10,000 |             0 |        71.6 / 77.4 |          2.5 / 3.5 |
+|    10,000 |             5 |        74.7 / 77.3 |          6.1 / 8.1 |
+|    10,000 |            20 |        75.1 / 80.1 |        13.4 / 19.2 |
+|    10,000 |           200 |        85.5 / 93.5 |        82.0 / 90.6 |
+|   100,000 |             0 |      695.0 / 715.3 |          2.7 / 6.0 |
+|   100,000 |             5 |      700.3 / 729.0 |         9.3 / 10.9 |
+|   100,000 |            20 |      705.2 / 717.6 |        18.5 / 24.7 |
+|   100,000 |           200 |      746.6 / 766.2 |      107.4 / 122.7 |
+| 1,000,000 |             0 |  6,993.2 / 7,166.4 |          3.0 / 6.1 |
+| 1,000,000 |             5 |  7,225.5 / 9,227.8 |        10.0 / 11.1 |
+| 1,000,000 |            20 |  7,218.5 / 7,664.5 |        21.5 / 28.3 |
+| 1,000,000 |           200 |  7,276.5 / 7,569.5 |      129.2 / 145.2 |
+
+Each version and catalog size runs sequentially in its own Node process. The timer covers the public `recommend` call for ten IDs. Each history length uses 20 warmups and 100 measured calls, with nearest-rank percentiles. All 1,600 measured lists matched in order, including all 16,000 scores. Scored calls run outside the timing window. Each list also has ten distinct IDs and honors history and explicit exclusions.
+
+|   Catalog | 0.2 / 0.3 fit (ms) | 0.2 / 0.3 peak through serving (MiB) | 0.3 peak through restore (MiB) | 0.3 snapshot (MiB) | 0.3 serialize / restore (ms) |
+| --------: | -----------------: | -----------------------------------: | -----------------------------: | -----------------: | ---------------------------: |
+|     1,000 |          6.7 / 6.7 |                          90.2 / 91.3 |                           92.8 |               0.05 |                    0.4 / 0.8 |
+|    10,000 |        21.6 / 22.8 |                          96.0 / 96.9 |                           97.6 |               0.47 |                    2.1 / 4.7 |
+|   100,000 |      152.0 / 203.2 |                        134.3 / 137.1 |                          142.3 |               4.76 |                  18.0 / 42.1 |
+| 1,000,000 |  3,558.6 / 4,114.0 |                        519.2 / 524.6 |                          575.8 |              48.53 |                170.1 / 483.3 |
+
+Fit time includes first-use Wasm initialization. Peak RSS is the process high-water mark and includes fixture generation and fitting. Core 0.3 serializes in memory, disposes the original model, then restores in the same initialized Node process. The restore check repeats every measured query and verifies exact IDs and scores against the fitted model. Core 0.2 has no snapshot API. The results describe single-process synthetic workloads. Catalogs with denser transitions can reach the 64 MiB snapshot limit sooner.
+
+To reproduce, build the engine and core at `a97f829` in a separate checkout, then build the current engine and core. Point `SCALE_BASELINE` at the baseline checkout's built `core` directory and run this from the current repository root.
+
+```sh
+SCALE_BASELINE=/path/to/baseline/core node benchmarks/scale.ts > /tmp/open-recommender-scale.json
+```
 
 ## Check PCTM against Spotify Research
 

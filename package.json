@@ -67,6 +67,7 @@
         "entry": [
           "benchmarks/compare.ts",
           "benchmarks/embedded.ts",
+          "benchmarks/scale.ts",
           "examples/*.mjs",
           "benchmarks/latency.ts",
           "benchmarks/pctm.ts",

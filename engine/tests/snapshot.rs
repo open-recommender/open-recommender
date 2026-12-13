@@ -1,0 +1,143 @@
+use recommender_engine::{Pctm, Profile};
+use sha2::{Digest, Sha256};
+
+#[test]
+fn snapshot_round_trips_deterministically() -> Result<(), Box<dyn std::error::Error>> {
+    let histories = [vec!["a", "é", "b"], vec!["b", "é", "c"], vec!["only"]];
+    for profile in [
+        Profile::Ml1m,
+        Profile::Ml20m,
+        Profile::Beauty,
+        Profile::Sports,
+        Profile::Toys,
+    ] {
+        let original = Pctm::fit_histories(profile, &histories)?;
+        let bytes = original.serialize()?;
+        let reverse_order =
+            Pctm::fit_histories(profile, &[&histories[2], &histories[1], &histories[0]])?;
+        assert_eq!(bytes, reverse_order.serialize()?);
+
+        let restored = Pctm::deserialize(&bytes)?;
+        assert_eq!(bytes, restored.serialize()?);
+        for history in [&[][..], &["é"], &["a", "unknown", "a", "b"], &["only"]] {
+            let expected = original.recommend(history, &["c"], 50)?;
+            let actual = restored.recommend(history, &["c"], 50)?;
+            let with_score_bits = |items: &[recommender_engine::Recommendation<'_>]| {
+                items
+                    .iter()
+                    .map(|item| (item.id.to_owned(), item.score.to_bits()))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(with_score_bits(&actual), with_score_bits(&expected));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn snapshot_supports_empty_and_single_item_catalogs() -> Result<(), Box<dyn std::error::Error>> {
+    for histories in [&[vec![]][..], &[vec!["one"]]] {
+        let original = Pctm::fit_histories(Profile::Ml1m, histories)?;
+        let restored = Pctm::deserialize(&original.serialize()?)?;
+        assert_eq!(
+            original.recommend(&[], &[], 50)?,
+            restored.recommend(&[], &[], 50)?
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn snapshot_rejects_corruption() -> Result<(), Box<dyn std::error::Error>> {
+    let model = Pctm::fit_histories(Profile::Beauty, &[["a", "b", "c"]])?;
+    let mut bytes = model.serialize()?;
+    for length in 0..bytes.len() {
+        assert!(
+            Pctm::deserialize(&bytes[..length]).is_err(),
+            "accepted truncation at {length}"
+        );
+    }
+
+    bytes[12] ^= 1;
+    assert_eq!(
+        Pctm::deserialize(&bytes).err().as_deref(),
+        Some("PCTM snapshot checksum mismatch")
+    );
+    assert!(Pctm::deserialize(&vec![0; 64 * 1024 * 1024 + 1]).is_err());
+    Ok(())
+}
+
+#[test]
+fn snapshot_rejects_malformed_payload_with_valid_checksum() -> Result<(), Box<dyn std::error::Error>>
+{
+    let bytes = Pctm::fit_histories(
+        Profile::Beauty,
+        &[["a", "b", "c"], ["b", "c", "a"], ["c", "a", "b"]],
+    )?
+    .serialize()?;
+    let payload = &bytes[..bytes.len() - 32];
+    // All IDs have length one and each row has two edges.
+    let first_id = 11;
+    let first_prior = 12;
+    let first_count = 16;
+    let first_edge = 20;
+    let first_evidence = 24;
+    let second_edge = 28;
+    let second_id = 37;
+    for (offset, replacement) in [
+        (0, &b"BAD!"[..]),
+        (4, &[255]),
+        (5, &[255]),
+        (6, &u32::MAX.to_le_bytes()),
+        (10, &[0]),
+        (10, &[129]),
+        (first_id, &[255]),
+        (first_prior, &f32::NAN.to_le_bytes()),
+        (first_prior, &1_f32.to_le_bytes()),
+        (first_count, &u32::MAX.to_le_bytes()),
+        (first_edge, &3_u32.to_le_bytes()),
+        (first_evidence, &f32::INFINITY.to_le_bytes()),
+        (first_evidence, &0_f32.to_le_bytes()),
+        (second_edge, &payload[first_edge..first_edge + 4]),
+        (second_id, &payload[first_id..=first_id]),
+    ] {
+        let mut malformed = payload.to_vec();
+        malformed[offset..offset + replacement.len()].copy_from_slice(replacement);
+        assert!(
+            Pctm::deserialize(&with_checksum(malformed)).is_err(),
+            "accepted mutation at {offset}"
+        );
+    }
+    let mut extra = payload.to_vec();
+    extra.push(0);
+    assert!(
+        Pctm::deserialize(&with_checksum(extra)).is_err(),
+        "accepted trailing data"
+    );
+    assert!(
+        Pctm::deserialize(&with_checksum(payload[..payload.len() - 1].to_vec())).is_err(),
+        "accepted a truncated row"
+    );
+    Ok(())
+}
+
+fn with_checksum(mut payload: Vec<u8>) -> Vec<u8> {
+    let hash = Sha256::digest(&payload);
+    payload.extend_from_slice(&hash);
+    payload
+}
+
+#[test]
+fn rehashed_bit_mutations_are_rejected_or_round_trip() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?.serialize()?;
+    for position in 0..(bytes.len() - 32) * 8 {
+        let mut data = bytes[..bytes.len() - 32].to_vec();
+        data[position / 8] ^= 1 << (position % 8);
+        let candidate = with_checksum(data);
+        if let Ok(model) = Pctm::deserialize(&candidate) {
+            assert_eq!(model.serialize()?, candidate);
+            let _ = model.recommend(&["A"], &[], 2)?;
+        }
+    }
+    Ok(())
+}

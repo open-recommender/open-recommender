@@ -1,0 +1,296 @@
+{
+  "cpu": "Apple M4 Pro",
+  "os": "darwin",
+  "release": "27.2.0",
+  "arch": "arm64",
+  "node": "v26.15.0",
+  "baseline": {
+    "version": "0.2.0",
+    "wasmSha256": "2d0612c398235d3284f7ece55be3817d7cc6c867b796d674292d7e95817949d3"
+  },
+  "current": {
+    "version": "0.3.0",
+    "wasmSha256": "f08af03643db0854d32170215266542b5614a1801eb4de256845f62324622644"
+  },
+  "samplesPerHistoryLength": 100,
+  "warmupsPerHistoryLength": 20,
+  "limit": 10,
+  "runs": [
+    {
+      "size": 1000,
+      "trainingHistories": 125,
+      "baseline": {
+        "fitMs": 6.746333999999997,
+        "servingPeakRssKiB": 92384,
+        "peakRssKiB": 92672,
+        "snapshot": null,
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 13.333000000002926,
+            "p95Us": 17.875000000003638
+          },
+          {
+            "length": 5,
+            "p50Us": 13.542000000001053,
+            "p95Us": 14.666999999995767
+          },
+          {
+            "length": 20,
+            "p50Us": 14.917000000004066,
+            "p95Us": 17.707999999998947
+          },
+          {
+            "length": 200,
+            "p50Us": 29.792000000000485,
+            "p95Us": 32.37500000000182
+          }
+        ]
+      },
+      "current": {
+        "fitMs": 6.676708000000005,
+        "servingPeakRssKiB": 93520,
+        "peakRssKiB": 95072,
+        "snapshot": {
+          "bytes": 47935,
+          "serializeMs": 0.35470800000000224,
+          "restoreMs": 0.8160829999999919
+        },
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 3.1669999999976994,
+            "p95Us": 4.2089999999959105
+          },
+          {
+            "length": 5,
+            "p50Us": 6.250000000001421,
+            "p95Us": 7.3330000000026985
+          },
+          {
+            "length": 20,
+            "p50Us": 13.790999999997666,
+            "p95Us": 19.91699999999952
+          },
+          {
+            "length": 200,
+            "p50Us": 31.165999999998917,
+            "p95Us": 36.66700000000134
+          }
+        ]
+      },
+      "parity": {
+        "lists": 400,
+        "scores": 4000,
+        "rankedScoresSha256": "9524f66bd57c666dbdd566f8515d21345664a0ae4a475f1d5ff9f02f20c6d010"
+      }
+    },
+    {
+      "size": 10000,
+      "trainingHistories": 1250,
+      "baseline": {
+        "fitMs": 21.609707999999998,
+        "servingPeakRssKiB": 98320,
+        "peakRssKiB": 98432,
+        "snapshot": null,
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 71.58400000000142,
+            "p95Us": 77.41599999999949
+          },
+          {
+            "length": 5,
+            "p50Us": 74.66600000000767,
+            "p95Us": 77.29199999999992
+          },
+          {
+            "length": 20,
+            "p50Us": 75.08299999999224,
+            "p95Us": 80.12499999999534
+          },
+          {
+            "length": 200,
+            "p50Us": 85.45900000000017,
+            "p95Us": 93.50000000000591
+          }
+        ]
+      },
+      "current": {
+        "fitMs": 22.773583000000002,
+        "servingPeakRssKiB": 99248,
+        "peakRssKiB": 99904,
+        "snapshot": {
+          "bytes": 488936,
+          "serializeMs": 2.137999999999991,
+          "restoreMs": 4.654959000000005
+        },
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 2.45800000000429,
+            "p95Us": 3.5419999999959373
+          },
+          {
+            "length": 5,
+            "p50Us": 6.083000000003835,
+            "p95Us": 8.12499999999261
+          },
+          {
+            "length": 20,
+            "p50Us": 13.415999999992323,
+            "p95Us": 19.165999999998462
+          },
+          {
+            "length": 200,
+            "p50Us": 82.04200000000128,
+            "p95Us": 90.5830000000094
+          }
+        ]
+      },
+      "parity": {
+        "lists": 400,
+        "scores": 4000,
+        "rankedScoresSha256": "a028d42a589f0ffc6a4f9ba82bfc9f46fa514413fe9a758aadcda2b6d81e8b5e"
+      }
+    },
+    {
+      "size": 100000,
+      "trainingHistories": 12500,
+      "baseline": {
+        "fitMs": 151.984625,
+        "servingPeakRssKiB": 137488,
+        "peakRssKiB": 137648,
+        "snapshot": null,
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 694.9580000000424,
+            "p95Us": 715.2910000000077
+          },
+          {
+            "length": 5,
+            "p50Us": 700.333999999998,
+            "p95Us": 728.999999999985
+          },
+          {
+            "length": 20,
+            "p50Us": 705.2499999999782,
+            "p95Us": 717.5830000001042
+          },
+          {
+            "length": 200,
+            "p50Us": 746.5829999999869,
+            "p95Us": 766.208000000006
+          }
+        ]
+      },
+      "current": {
+        "fitMs": 203.177,
+        "servingPeakRssKiB": 140368,
+        "peakRssKiB": 145696,
+        "snapshot": {
+          "bytes": 4988937,
+          "serializeMs": 18.036292000000003,
+          "restoreMs": 42.10641599999997
+        },
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 2.7080000000125892,
+            "p95Us": 6.041000000010399
+          },
+          {
+            "length": 5,
+            "p50Us": 9.25000000000864,
+            "p95Us": 10.916000000008808
+          },
+          {
+            "length": 20,
+            "p50Us": 18.50000000001728,
+            "p95Us": 24.749999999983174
+          },
+          {
+            "length": 200,
+            "p50Us": 107.37499999999045,
+            "p95Us": 122.66699999997854
+          }
+        ]
+      },
+      "parity": {
+        "lists": 400,
+        "scores": 4000,
+        "rankedScoresSha256": "fcc4893ed9e532e5061d0bd4eaf1a67ba763fdd29dd9f32b0f67622a0a4dc2ee"
+      }
+    },
+    {
+      "size": 1000000,
+      "trainingHistories": 125000,
+      "baseline": {
+        "fitMs": 3558.585709,
+        "servingPeakRssKiB": 531712,
+        "peakRssKiB": 531712,
+        "snapshot": null,
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 6993.207999999868,
+            "p95Us": 7166.4160000000265
+          },
+          {
+            "length": 5,
+            "p50Us": 7225.459000000228,
+            "p95Us": 9227.791999999681
+          },
+          {
+            "length": 20,
+            "p50Us": 7218.499999999949,
+            "p95Us": 7664.499999999862
+          },
+          {
+            "length": 200,
+            "p50Us": 7276.499999999942,
+            "p95Us": 7569.499999999607
+          }
+        ]
+      },
+      "current": {
+        "fitMs": 4113.992958,
+        "servingPeakRssKiB": 537200,
+        "peakRssKiB": 589616,
+        "snapshot": {
+          "bytes": 50888938,
+          "serializeMs": 170.10483300000033,
+          "restoreMs": 483.2745420000001
+        },
+        "serving": [
+          {
+            "length": 0,
+            "p50Us": 3.0000000006111804,
+            "p95Us": 6.083000000216998
+          },
+          {
+            "length": 5,
+            "p50Us": 10.04099999954633,
+            "p95Us": 11.124999999992724
+          },
+          {
+            "length": 20,
+            "p50Us": 21.458999999595108,
+            "p95Us": 28.250000000298314
+          },
+          {
+            "length": 200,
+            "p50Us": 129.2089999997188,
+            "p95Us": 145.249999999578
+          }
+        ]
+      },
+      "parity": {
+        "lists": 400,
+        "scores": 4000,
+        "rankedScoresSha256": "06dfd17cf5545fabf07ef8feb18849a7d45916d138e214addf3b4e69de45c2a5"
+      }
+    }
+  ]
+}

@@ -23,8 +23,10 @@ cp examples/embedded.mjs "$stage/"
   cd "$stage"
   echo '{"private":true,"type":"module"}' >package.json
   npm install --offline --ignore-scripts --no-fund --no-audit "./$package"
-  node embedded.mjs
+  node embedded.mjs export
 )
+cargo run --locked -p recommender-engine --example snapshot -- "$stage"
+(cd "$stage" && node embedded.mjs verify)
 
 cargo package --locked -p recommender-engine --target-dir "$stage/target"
 cp "$stage/target/package/$crate" "$stage/$package" LICENSE "$out/"

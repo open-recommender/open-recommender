@@ -40,6 +40,27 @@ export class Recommender {
     return new Recommender(call(() => Pctm.fit(input)))
   }
 
+  /** Restore a trusted snapshot. The digest detects damage, not impersonation. */
+  static async deserialize(bytes: Uint8Array) {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected a Uint8Array')
+    if (bytes.byteLength > 64 * 1024 * 1024) throw new RangeError('Snapshot exceeds 64 MiB')
+    ready ??= initialize()
+    await ready
+    return new Recommender(call(() => Pctm.deserialize(bytes)))
+  }
+
+  /** Copy this model into a portable snapshot independent of its lifetime. */
+  serialize(): Uint8Array {
+    const model = this.#active()
+    return call(() => model.serialize())
+  }
+
+  #active() {
+    const model = this.#model
+    if (!model) throw new Error('Model has been disposed')
+    return model
+  }
+
   recommend(history: readonly string[], options: Options = {}): string[] {
     return this.#rank(history, options, false, (item): item is string => typeof item === 'string')
   }
@@ -54,8 +75,7 @@ export class Recommender {
     withScores: boolean,
     valid: (value: unknown) => value is T,
   ): T[] {
-    const model = this.#model
-    if (!model) throw new Error('Model has been disposed')
+    const model = this.#active()
     const input = JSON.stringify({ history, limit, excluded, withScores })
     const items: unknown = JSON.parse(call(() => model.rank(input)))
     if (!Array.isArray(items) || !items.every(valid)) throw new Error('Invalid ranking')
