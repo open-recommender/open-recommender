@@ -22,11 +22,15 @@ jobs:
         with:
           persist-credentials: false
       - run: rustfmt --edition 2024 --check proofs/*.rs
-      - uses: model-checking/kani-github-action@daca1b75a96ce3884435ebaeeb73073ffa7edfbd
-        with:
-          kani-version: '=0.68.0'
-          command: kani
-          args: 'proofs/ranking.rs --exact --harness ranking_contract'
+      - name: Install and verify Kani
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=0.68.0
+          cargo install --locked kani-verifier --version "=$version"
+          cargo kani setup
+          kani --version | grep -Fx "Kani Rust Verifier $version (standalone)"
+      - run: kani proofs/ranking.rs --exact --harness ranking_contract
       - name: Verify the production eligibility predicate
         shell: bash
         run: |
