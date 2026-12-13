@@ -24,6 +24,7 @@
     "start": "node server.ts",
     "benchmark": "uv run --no-project --script benchmarks/evaluate.py",
     "import": "node scripts/import.ts",
+    "release:check": "bash scripts/check-release.sh",
     "release:prepare": "bash scripts/prepare-release.sh",
     "test:docker": "bash scripts/docker-test.sh",
     "compare": "node scripts/compare.ts"

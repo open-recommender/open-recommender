@@ -96,7 +96,13 @@ Run `pnpm release:prepare` from a clean checkout with Docker configured to build
 
 The script compares the Wasm module and JS bindings in both reloaded images. It uses that engine for the test suite and bilingual demo. It builds `site.tar.gz` for a web root with fictional data and `docs.tar.gz` for the documentation at `/open-recommender/`. The research snapshot stays local.
 
-`dist/releases/<commit>/` contains both sites, the source, SDK, Docker archives, API specification, license, revision and checksums. Run `shasum -a 256 -c SHA256SUMS` in that directory to check the files. The command uses the SDK version and creates no Git tags or public uploads. Before publishing, verify lint and formal checks for that exact commit.
+`dist/releases/<commit>/` contains both sites, the source, SDK, Docker archives, API specification, license, revision and checksums. Run `shasum -a 256 -c SHA256SUMS` in that directory to check the files. The command uses the SDK version and creates no Git tags or public uploads. Keep the checkout clean for verification.
+
+## Verify an official release
+
+Run `pnpm release:check` in the same checkout with jq and an authenticated GitHub CLI. It compares the full checksum list and source archive, then checks the latest lint and formal workflow attempts for that commit on the upstream `main` branch. A missing step, skipped check or unavailable Anneal receipt stops verification.
+
+GitHub retains the receipt for 30 days. Keep the verified receipt, workflow links and package checksums from `dist/verification/<commit>/` with your release records. The command only reads from GitHub. It does not publish or sign the files.
 
 ## License
 

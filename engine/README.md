@@ -22,12 +22,15 @@ Each training history belongs to one viewer, oldest first. Training retains the 
 ## Verification scope
 
 ```sh
-kani proofs/ranking.rs --harness ranking_contract
+kani proofs/ranking.rs --exact --harness ranking_contract
 cargo anneal setup
 cargo anneal verify --request engine/proof-request.json --receipt-out target/eligibility-receipt.json
 bash scripts/check-receipt.sh target/eligibility-receipt.json
+bash scripts/test-receipt.sh target/eligibility-receipt.json
 ```
 
 Kani 0.68.0 runs the production selection loop with four ordered symbolic 16-bit IDs, two symbolic exclusions, and an arbitrary 8-bit limit. The returned prefix must match the first distinct eligible IDs, in order.
 
-Anneal 0.2.0-alpha.18 targets only `eligible` on x86-64 Linux. Its contract covers termination and all four exclusion and duplication cases. CI runs the verifier and checks its fresh receipt against the hashes of the Rust source, Lean specification and proof. It requires Linux process isolation, kernel replay, the exact theorem type and no admissions, taints or specification warnings. The receipt check alone cannot authenticate a file from an untrusted source. These checks leave floating-point scoring, ID conversion and storage to the parity and integration tests.
+Anneal 0.2.0-alpha.18 targets only `eligible` on x86-64 Linux. Its contract covers termination and all four exclusion and duplication cases. CI runs the verifier and checks its fresh receipt against the hashes of the Rust source, Lean specification and proof. The receipt must identify `eligible` as body 0, the entry point used in `Spec.specs`. It must also show that `Proof.verify` proves `Expected.claim` for the captured program. CI requires Linux process isolation, kernel replay and no admissions, taints or specification warnings.
+
+The verifier assumes a faithful compiler capture and experimental MIR semantics. It does not prove that the deployed Wasm binary matches the captured source. Floating-point scoring, ID conversion and storage rely on parity and integration tests. Only trust receipts from a known verifier run. The [release check](../README.md#verify-an-official-release) retrieves the receipt from the matching workflow attempt.
