@@ -4,6 +4,7 @@ description: Compare next-video predictions offline, then load recent watches in
 ---
 
 import Cutoff from './_Cutoff.astro'
+import Flow from './_Flow.astro'
 import LocalServer from './_LocalServer.astro'
 
 Does personalization predict the next video better than popularity? The offline comparison scores two lists of up to ten unseen videos for each viewer. It uses an in-memory SQLite database. You need a running server and keys only to save real watches in the last section.
@@ -111,6 +112,54 @@ For the full May 6–8 sample, PCTM got 598 hits among 7,947 eligible viewers. S
 [See the comparison rules and results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#later-dates-with-a-frozen-baseline). These historical results cannot establish an increase in plays on your service.
 
 </details>
+
+### Choose a baseline on earlier watches
+
+Which simple method gives PCTM the strongest competition? Use `--validate-from` to choose one on earlier watches. Reserve later watches for the final comparison.
+
+<Flow
+  steps={[
+    ['December 6', 'Build three lists'],
+    ['December 7', 'Pick the best method'],
+    ['December 8', 'Compare it with PCTM'],
+  ]}
+>
+  On December 7, check how high each list ranked the video that u7 watched next. Only December 8
+  watches count toward the final result in this example.
+</Flow>
+
+The example adds an earlier watch for `u7` in a separate file so that `u7` can take part in validation. Run either the Docker or pnpm command. Both run locally.
+
+```sh
+cat > "$HISTORY_DIR/validation.jsonl" <<'JSON'
+{"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
+JSON
+cat "$HISTORY_DIR/history.jsonl" >> "$HISTORY_DIR/validation.jsonl"
+
+docker run --rm -i --network none open-recommender:local node scripts/compare.ts - \
+  2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z < "$HISTORY_DIR/validation.jsonl"
+
+pnpm compare "$HISTORY_DIR/validation.jsonl" \
+  2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z
+```
+
+Validation uses each viewer’s first watch from the validation start up to the cutoff, excluding the cutoff itself. It applies the same eligibility rules as the test, using the 28 days strictly before the validation start as training history. All three baselines skip videos the viewer already watched.
+
+- `week` ranks videos by watches in the last seven days of training.
+- `day` ranks videos by watches in the last 24 hours of training.
+- `last` recommends videos most frequently watched immediately after the viewer’s last video, using sequences from the 28-day training window. It fills any remaining spots with `week` recommendations.
+
+The highest validation NDCG@10 wins. Ties favor `week`, then `day`, then `last`. The selected baseline is refit with the 28 days before the cutoff and compared with PCTM on eligible viewers’ first targets at or after the cutoff. In this example, one viewer qualifies for validation and `week` wins the tie.
+
+Read `validation.selected` to see which method won. Under `validation.test`, check its scores and look at `paired` for the difference between PCTM and that method. The top-level `paired` still uses seven-day popularity. If nobody qualifies for validation, `selected` and `test` are `null`. If nobody qualifies for the test, only `test` is `null`.
+
+| `validation.test.passes` | What it means                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `true`                   | PCTM improved NDCG@10 by at least 5% relative to the selected baseline and the lower bound of the paired 95% interval was positive. |
+| `false`                  | At least one condition failed.                                                                                                      |
+| `null`                   | The baseline scored zero or the interval was unavailable. One viewer in this example gives `null`.                                  |
+
+This check leaves the server settings unchanged. Also review hits, catalog coverage and empty lists before enabling personalization.
 
 ## Import recent watches
 

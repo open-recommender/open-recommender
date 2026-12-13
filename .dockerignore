@@ -26,6 +26,7 @@ runtime/*
 !scripts/
 scripts/*
 !scripts/build-engine.sh
+!scripts/baselines.ts
 !scripts/compare.ts
 !scripts/events.ts
 !scripts/import.ts

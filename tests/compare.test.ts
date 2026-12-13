@@ -5,15 +5,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { validate } from '../scripts/baselines.ts'
 import { paired } from '../scripts/paired.ts'
 
 const cutoff = '2026-12-13T00:00:00Z'
 const script = fileURLToPath(new URL('../scripts/compare.ts', import.meta.url))
 
-function run(lines: string[], time = cutoff, source: 'file' | 'stdin' = 'file') {
+function run(lines: string[], time = cutoff, source: 'file' | 'stdin' = 'file', ...args: string[]) {
   const input = lines.join('\n') + '\n'
   if (source === 'stdin') {
-    const result = spawnSync(process.execPath, [script, '-', time], { encoding: 'utf8', input })
+    const result = spawnSync(process.execPath, [script, '-', time, ...args], {
+      encoding: 'utf8',
+      input,
+    })
     assert.doesNotMatch(result.stdout + result.stderr, /private-/u)
     return result
   }
@@ -22,7 +26,7 @@ function run(lines: string[], time = cutoff, source: 'file' | 'stdin' = 'file') 
   const file = join(folder, 'events.jsonl')
   try {
     writeFileSync(file, input)
-    const result = spawnSync(process.execPath, [script, file, time], { encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [script, file, time, ...args], { encoding: 'utf8' })
     assert.equal(readFileSync(file, 'utf8'), input)
     assert.doesNotMatch(result.stdout + result.stderr, /private-/u)
     return result
@@ -144,6 +148,162 @@ void test('no eligible users produces null metrics', () => {
     popular: { hitAt10: null, ndcgAt10: null, coverageAt10: null },
     pctm: { hitAt10: null, ndcgAt10: null, coverageAt10: null },
   })
+})
+
+void test('validation selects on earlier data and refits the winner at the test cutoff', () => {
+  const args = ['--validate-from', '2026-12-09T09:00:00+09:00']
+  const fit = [
+    line('validation', 'source', -30),
+    line('boundary', 'source', -32),
+    line('test', 'source', -5),
+    line('guide', 'validation-target', -4.25),
+    ...Array.from({ length: 10 }, (_, n) => [
+      line(`peer-${n}`, `popular-${n}`, -6),
+      line(`peer-${n}`, `popular-${n}`, -5),
+    ]).flat(),
+    line('validation', 'validation-target', -4, 'validation-a'),
+    line('validation', 'source', -4, 'validation-b'),
+    line('boundary', 'validation-target', -3.5),
+    line('guide', 'test-target', -3),
+    line('guide', 'source', -2),
+    line('second-guide', 'test-target', -0.25),
+  ]
+  const input = [
+    ...fit,
+    line('test', 'test-target', 0, 'test-a'),
+    line('test', 'validation-target', 0, 'test-b'),
+  ]
+  const primary = run(input)
+  const result = run(input, cutoff, 'file', ...args)
+  assert.equal(primary.status, 0, primary.stderr)
+  assert.equal(result.status, 0, result.stderr)
+  const parsed: unknown = JSON.parse(result.stdout)
+  assert.ok(parsed && typeof parsed === 'object' && 'validation' in parsed)
+  const { validation, ...report } = parsed
+  assert.deepEqual(report, JSON.parse(primary.stdout))
+  const selection = {
+    from: '2026-12-09T00:00:00.000Z',
+    eligible: 1,
+    ndcgAt10: { week: 0, day: 1, last: 0 },
+    selected: 'day',
+  }
+  assert.partialDeepStrictEqual(validation, {
+    ...selection,
+    test: {
+      hits: 1,
+      hitAt10: 1,
+      ndcgAt10: 1,
+      empty: 0,
+      paired: { difference95: null },
+      passes: null,
+    },
+  })
+
+  const stdin = run([line('test', 'source', 1), ...input.toReversed()], cutoff, 'stdin', ...args)
+  assert.equal(stdin.status, 0, stdin.stderr)
+  assert.equal(stdin.stdout, result.stdout)
+  const noTest = run(fit, cutoff, 'file', ...args)
+  assert.equal(noTest.status, 0, noTest.stderr)
+  assert.partialDeepStrictEqual(JSON.parse(noTest.stdout), {
+    validation: { ...selection, test: null },
+  })
+
+  const noValidation = run(input, cutoff, 'file', '--validate-from', '2026-12-12T21:00:00Z')
+  assert.equal(noValidation.status, 0, noValidation.stderr)
+  assert.partialDeepStrictEqual(JSON.parse(noValidation.stdout), {
+    evaluation: { eligible: 1 },
+    validation: {
+      from: '2026-12-12T21:00:00.000Z',
+      eligible: 0,
+      ndcgAt10: { week: null, day: null, last: null },
+      selected: null,
+      test: null,
+    },
+  })
+})
+
+void test('last-watch transitions skip seen successors and fill from seven-day popularity', () => {
+  const input = [
+    line('guide', 'A', -14, '1'),
+    line('guide', 'B', -14, '2'),
+    line('validation', 'A', -6),
+    line('validation', 'B', -5),
+    line('test', 'B', -3),
+    line('test', 'A', -2),
+    line('other', 'C', -1),
+    line('test', 'C', 0),
+  ]
+  // B is outside both popularity windows at validation. At test time the viewer
+  // already knows B, so the weekly fallback supplies C.
+  const result = run(input.toReversed(), cutoff, 'stdin', '--validate-from', '2026-12-08T00:00:00Z')
+  assert.equal(result.status, 0, result.stderr)
+  assert.partialDeepStrictEqual(JSON.parse(result.stdout), {
+    validation: {
+      eligible: 1,
+      selected: 'last',
+      ndcgAt10: { week: 0, day: 0, last: 1 },
+      test: { hits: 1, ndcgAt10: 1, passes: null },
+    },
+  })
+})
+
+void test('validation rejects malformed flags and requires a start before the test cutoff', () => {
+  for (const args of [
+    ['--validate-from'],
+    ['--validate-from', 'private-invalid'],
+    ['--validate-from', '2026-12-12T00:00:00'],
+    ['--validate-from', cutoff],
+    ['--validate-from', '2026-12-14T00:00:00Z'],
+    ['--unexpected', '2026-12-12T00:00:00Z'],
+    ['--validate-from', '2026-12-12T00:00:00Z', '--validate-from', '2026-12-12T00:00:00Z'],
+  ]) {
+    const result = run([], cutoff, 'file', ...args)
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, '')
+    assert.ok(result.stderr)
+  }
+})
+
+void test('the validation decision needs both a relative gain and a positive paired lower bound', () => {
+  const end = Date.parse(cutoff)
+  const day = 86_400_000
+  const from = end - 2 * day
+  const rows = Array.from({ length: 20 }, (_, i) => ({
+    eventId: String(i),
+    userId: String(i),
+    itemId: 'A',
+    watchedAt: from - day,
+  }))
+  const history = [
+    ...rows,
+    { eventId: 'a', userId: 'guide', itemId: 'B', watchedAt: from - day },
+    { eventId: 'b', userId: '0', itemId: 'B', watchedAt: from },
+    ...['c', 'd', 'e'].map((eventId) => ({
+      eventId,
+      userId: 'guide',
+      itemId: 'C',
+      watchedAt: from,
+    })),
+  ]
+  // All validation methods tie on B. At test time C outranks B in weekly popularity.
+  function decide(win: number, loss: number) {
+    const scores = new Map(
+      rows
+        .slice(1)
+        .map(
+          ({ userId }, i) =>
+            [userId, { target: 'B', watches: 1, score: i < 14 ? win : loss }] as const,
+        ),
+    )
+    const result = validate(history, from, end, scores)
+    assert.equal(result.selected, 'week')
+    assert.ok(result.test)
+    return result.test
+  }
+  assert.equal(decide(1, 0.5).passes, true)
+  assert.equal(decide(1, 0).passes, false)
+  assert.equal(decide(0.65, 0.64).passes, false)
+  assert.equal(decide(1, 1).passes, null)
 })
 
 void test('invalid timestamps, malformed rows and conflicting IDs never echo the source data', () => {

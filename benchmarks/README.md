@@ -77,9 +77,17 @@ Viewer history also matters. In the full fit, PCTM scored 0.04774 versus 0.03589
 
 ### Compare your own history
 
-[`pnpm compare`](../site/src/content/docs/docs/data.mdx) runs the serving code twice on the same local SQLite snapshot. The baseline is always seven-day popularity. It makes one prediction per viewer at the cutoff and reports the first watch at or after it, including repeat watches and unseen targets. Use `allRequests` to count empty lists and cold starts. The top-level scores use only returning viewers with a new target in the training catalog.
+[`pnpm compare`](../site/src/content/docs/docs/data.mdx) runs the serving code twice on the same local SQLite snapshot. The default baseline is seven-day popularity. It makes one prediction per viewer at the cutoff and reports the first watch at or after it, including repeat watches and unseen targets. Use `allRequests` to count empty lists and cold starts. The top-level scores use only returning viewers with a new target in the training catalog.
 
 For example, replaying the 431,008-watch sample above gives 598 hits for PCTM and 377 for seven-day popularity among 7,947 eligible viewers. The 502 baseline hits in the table use **one-day** popularity. With seven-day popularity, PCTM puts the answer higher for 484 viewers, lower for 282, and earns equal credit for 7,181, including shared misses. Across all 8,105 first requests the two systems hit 609 and 388 times. Both use seven-day popularity for the 141 cold viewers.
+
+To choose a baseline before scoring the test data, provide an earlier cutoff. For the full sample above, use a JSONL file containing qualifying watches through May 8 in UTC+8.
+
+```sh
+pnpm compare history.jsonl 2022-05-05T16:00:00Z --validate-from 2022-05-02T16:00:00Z
+```
+
+The validation period had 8,603 eligible viewers. One-day popularity won with NDCG@10 of 0.03387, ahead of seven-day popularity (0.03161) and last-video transitions (0.02270). After refitting, PCTM scored 0.03897 against 0.03378 on the test period, a 15.34% relative gain. Look under `validation.test.paired` for this comparison. The top-level `paired` field still compares with seven-day popularity. The CLI chooses a baseline for one input. The smaller research samples use one choice per size averaged across three seeds.
 
 The local paired interval resamples eligible viewers 2,000 times in UTF-8 ID order using xorshift32 seeded with 422 and rejection sampling. It linearly interpolates the 2.5th and 97.5th percentiles of the mean NDCG@10 differences. The [frozen study](holdout.md) uses NumPy's generator, so the interval endpoints can differ. These comparisons measure next-watch prediction from past behavior. They cannot establish a change in actual plays.
 

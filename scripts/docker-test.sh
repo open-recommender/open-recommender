@@ -73,6 +73,18 @@ node -e 'require("node:assert/strict").partialDeepStrictEqual(require(process.ar
   training: {events: 3}, evaluation: {eligible: 1}, pctm: {hits: 1, personalized: 1}
 })' "$consumer/report.json"
 
+docker run --pull never --rm -i --network none "$image" node scripts/compare.ts - \
+  2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z >"$consumer/validation.json" <<'JSON'
+{"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
+{"eventId":"p1","userId":"u9","itemId":"film-A","watchedAt":"2026-12-06T10:00:00Z"}
+{"eventId":"p2","userId":"u9","itemId":"film-C","watchedAt":"2026-12-06T10:15:00Z"}
+{"eventId":"p3","userId":"u7","itemId":"film-A","watchedAt":"2026-12-07T10:00:00Z"}
+{"eventId":"p4","userId":"u7","itemId":"film-C","watchedAt":"2026-12-08T10:00:00Z"}
+JSON
+node -e 'require("node:assert/strict").partialDeepStrictEqual(require(process.argv[1]), {
+  validation: {eligible: 1, selected: "week", test: {hits: 1, passes: null}}
+})' "$consumer/validation.json"
+
 start import.sqlite
 docker exec -i -e TRAIN=1 "$id" node scripts/import.ts - <"$consumer/history.jsonl" |
   grep -Fx 'Training completed.'

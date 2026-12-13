@@ -4,17 +4,15 @@ import { timestamp } from '../api/input.ts'
 import { openSqlite } from '../api/sqlite.ts'
 import { RETENTION, type Recommendation, type WatchEvent } from '../api/store.ts'
 import { loadEngine } from '../runtime/engine.ts'
+import { chronological, credit, validate } from './baselines.ts'
 import { events, InputError } from './events.ts'
 import { byHistory, paired } from './paired.ts'
 
 type LocalStore = ReturnType<typeof openSqlite>
 
-function precedes(event: WatchEvent, other: WatchEvent) {
-  return (
-    event.watchedAt < other.watchedAt ||
-    (event.watchedAt === other.watchedAt &&
-      Buffer.compare(Buffer.from(event.eventId), Buffer.from(other.eventId)) < 0)
-  )
+function rememberFirst(first: Map<string, WatchEvent>, event: WatchEvent) {
+  const previous = first.get(event.userId)
+  if (!previous || chronological(event, previous) < 0) first.set(event.userId, event)
 }
 
 function duplicate(seen: Map<string, string>, event: WatchEvent, position: number) {
@@ -26,7 +24,8 @@ function duplicate(seen: Map<string, string>, event: WatchEvent, position: numbe
   return previous !== undefined
 }
 
-async function split(store: LocalStore, file: string, cutoff: number) {
+async function split(store: LocalStore, file: string, cutoff: number, from?: number) {
+  const rows: WatchEvent[] = []
   const catalog = new Set<string>()
   const histories = new Map<string, { items: Set<string>; watches: number }>()
   const first = new Map<string, WatchEvent>()
@@ -35,20 +34,20 @@ async function split(store: LocalStore, file: string, cutoff: number) {
   let outsideRetention = 0
   let trainingEvents = 0
   for await (const event of events(file)) {
-    if (event.watchedAt <= cutoff - RETENTION) {
-      outsideRetention++
-      continue
-    }
+    const outside = event.watchedAt <= cutoff - RETENTION
+    if (outside) outsideRetention++
+    if (event.watchedAt <= (from ?? cutoff) - RETENTION) continue
     if (duplicate(seen, event, event.position)) {
-      duplicates++
+      if (!outside) duplicates++
       continue
     }
-    const { userId, itemId } = event
     if (event.watchedAt >= cutoff) {
-      const previous = first.get(userId)
-      if (!previous || precedes(event, previous)) first.set(userId, event)
+      rememberFirst(first, event)
       continue
     }
+    if (from !== undefined) rows.push(event)
+    if (outside) continue
+    const { userId, itemId } = event
     store.track(event, cutoff)
     trainingEvents++
     catalog.add(itemId)
@@ -57,7 +56,7 @@ async function split(store: LocalStore, file: string, cutoff: number) {
     history.watches++
     histories.set(userId, history)
   }
-  return { catalog, histories, first, trainingEvents, duplicates, outsideRetention }
+  return { rows, catalog, histories, first, trainingEvents, duplicates, outsideRetention }
 }
 
 function targets(data: Awaited<ReturnType<typeof split>>) {
@@ -121,25 +120,24 @@ function evaluate(
 ) {
   const all = new Metrics()
   const eligible = new Metrics()
-  const scores = new Map<string, { watches: number; score: number }>()
+  const scores = new Map<string, { target: string; watches: number; score: number }>()
   for (const { event, eligibleWatches } of requests) {
     const result = store.recommend({ userId: event.userId, key: undefined, limit: 10 }, cutoff)
-    const index = result.items.indexOf(event.itemId)
-    const score = index < 0 ? 0 : 1 / Math.log2(index + 2)
+    const score = credit(result.items, event.itemId)
     all.add(result, score)
     if (eligibleWatches) {
       eligible.add(result, score)
-      scores.set(event.userId, { watches: eligibleWatches, score })
+      scores.set(event.userId, { target: event.itemId, watches: eligibleWatches, score })
     }
   }
   return { all: all.report(itemCount), eligible: eligible.report(itemCount), scores }
 }
 
-async function compare(file: string, cutoff: number) {
+async function compare(file: string, cutoff: number, from?: number) {
   const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)))
   const store = openSqlite({ engine, path: ':memory:' })
   try {
-    const data = await split(store, file, cutoff)
+    const data = await split(store, file, cutoff, from)
     const { requests, excluded, outsideCatalog } = targets(data)
     store.maintain(cutoff)
     const popular = evaluate(store, cutoff, requests, data.catalog.size)
@@ -165,6 +163,7 @@ async function compare(file: string, cutoff: number) {
       paired: paired(pairs),
       history: byHistory(pairs),
       allRequests: { users: requests.length, popular: popular.all, pctm: pctm.all },
+      validation: from === undefined ? undefined : validate(data.rows, from, cutoff, pctm.scores),
     }
   } finally {
     store.close()
@@ -180,10 +179,18 @@ function parseCutoff(value: string) {
 }
 
 try {
-  const [file, cutoff] = process.argv.slice(2)
-  if (!file || !cutoff || process.argv.length !== 4)
-    throw new InputError('Usage: pnpm compare <events.jsonl|-> <cutoff>')
-  const report = await compare(file, parseCutoff(cutoff))
+  const [file, time, flag, start] = process.argv.slice(2)
+  if (
+    !file ||
+    !time ||
+    (flag !== undefined && (flag !== '--validate-from' || !start || process.argv.length !== 6))
+  )
+    throw new InputError('Usage: pnpm compare <events.jsonl|-> <cutoff> [--validate-from <start>]')
+  const cutoff = parseCutoff(time)
+  const from = start === undefined ? undefined : parseCutoff(start)
+  if (from !== undefined && from >= cutoff)
+    throw new InputError('Validation must start before the cutoff')
+  const report = await compare(file, cutoff, from)
   process.stdout.write(JSON.stringify(report, null, 2) + '\n')
 } catch (error) {
   const reason =

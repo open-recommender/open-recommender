@@ -37,7 +37,7 @@ COPY --chmod=u=rwX,go=rX api/ ./api/
 COPY --chmod=u=rwX,go=rX runtime/ ./runtime/
 COPY --from=engine /app/engine/dist/engine.js /app/engine/dist/engine_bg.wasm ./engine/dist/
 COPY --chmod=u=rwX,go=rX sdk/index.ts ./sdk/
-COPY --chmod=u=rwX,go=rX scripts/compare.ts scripts/events.ts scripts/import.ts scripts/paired.ts scripts/snapshot.ts ./scripts/
+COPY --chmod=u=rwX,go=rX scripts/baselines.ts scripts/compare.ts scripts/events.ts scripts/import.ts scripts/paired.ts scripts/snapshot.ts ./scripts/
 ENV HOST=0.0.0.0 DB_PATH=/data/recommender.sqlite
 USER node
 VOLUME ["/data"]
