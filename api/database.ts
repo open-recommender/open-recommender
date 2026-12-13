@@ -1,6 +1,9 @@
 import { createHmac } from 'node:crypto'
-import { DatabaseSync, type SQLTagStore } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
+import { sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-sqlite'
 import type { Engine } from '../runtime/engine.ts'
+import { prepare } from './queries.ts'
 import { ApiError, type Limits } from './store.ts'
 
 export interface Options {
@@ -10,15 +13,8 @@ export interface Options {
   limits?: Limits
 }
 
-export interface Project {
-  id: string
-  sql: SQLTagStore
-  engine: Engine
-  limits: Limits
-  hash: (...parts: (number | string)[]) => string
-  write: <T>(operation: () => T) => T
-  close: () => void
-}
+export type Project = ReturnType<typeof connect>
+export const immediate = { behavior: 'immediate' } as const
 
 export function integer(value: unknown) {
   if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw new ApiError('unavailable')
@@ -100,53 +96,36 @@ const schema = `
   PRAGMA user_version = 1;
 `
 
-function transaction<T>(db: DatabaseSync, operation: () => T) {
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    const result = operation()
-    db.exec('COMMIT')
-    return result
-  } catch (error) {
-    if (db.isTransaction) db.exec('ROLLBACK')
-    throw error
-  }
-}
-
-export function connect({
-  path,
-  engine,
-  projectId: id = 'default',
-  limits = {},
-}: Options): Project {
+export function connect({ path, engine, projectId: id = 'default', limits = {} }: Options) {
   if (!id || !id.isWellFormed() || id.includes('\0')) throw new Error('Invalid project ID')
   for (const cap of Object.values(limits)) {
     if (!Number.isSafeInteger(cap) || cap < 0) throw new Error('Invalid usage limit')
   }
-  const db = new DatabaseSync(path, { timeout: 5000, enableForeignKeyConstraints: true })
+  const client = new DatabaseSync(path, { timeout: 5000, enableForeignKeyConstraints: true })
   try {
-    db.exec('PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON')
-    const sql = db.createTagStore()
-    const write = <T>(operation: () => T) => transaction(db, operation)
-    const secret = write(() => {
-      const version = integer(sql.get`PRAGMA user_version`?.['user_version'])
-      if (version === 0) db.exec(schema)
+    client.exec('PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON')
+    const db = drizzle({ client })
+    const secret = db.transaction((tx) => {
+      const version = integer(tx.get(sql`PRAGMA user_version`)?.['user_version'])
+      if (version === 0) client.exec(schema)
       if (version > 1) throw new Error('Unsupported database version')
-      sql.run`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`
-      return text(sql.get`SELECT secret FROM projects WHERE id=${id}`?.['secret'])
-    })
+      tx.run(sql`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`)
+      return text(tx.get(sql`SELECT secret FROM projects WHERE id=${id}`)?.['secret'])
+    }, immediate)
     return {
       id,
       engine,
       limits,
-      sql,
-      write,
-      hash: (...parts) => createHmac('sha256', secret).update(JSON.stringify(parts)).digest('hex'),
+      db,
+      queries: prepare(db, id),
+      hash: (...parts: (number | string)[]) =>
+        createHmac('sha256', secret).update(JSON.stringify(parts)).digest('hex'),
       close: () => {
-        db.close()
+        client.close()
       },
     }
   } catch (error) {
-    db.close()
+    client.close()
     throw error
   }
 }

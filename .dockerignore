@@ -2,6 +2,9 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+!patches/
+patches/*
+!patches/*.patch
 !site/
 site/*
 !site/package.json

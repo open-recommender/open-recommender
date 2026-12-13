@@ -46,6 +46,8 @@ export ADMIN_KEY=$(openssl rand -hex 32)
 pnpm start
 ```
 
+The server uses Drizzle ORM with Node’s built-in SQLite driver. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. The [type patch](patches/drizzle-orm@1.0.0-rc.6.patch) restores missing builder declarations for strict TypeScript checks. It leaves runtime code and the SQLite file format unchanged.
+
 The development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 
 Each successful watch affects the next request. Ranking uses up to 20 recent watches and excludes all watched items from the retained 28 days. New projects use a starter list and seven-day popularity. The hourly maintenance pass refreshes popularity.
