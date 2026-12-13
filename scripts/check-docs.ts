@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, posix } from 'node:path'
+
+const root = 'dist/docs'
+const site = new URL('https://open-recommender.github.io/open-recommender/')
+const pages = ['index.html', 'api/index.html', 'operations/index.html', '404.html']
+const expected = [...pages, 'logo.svg', 'openapi.yaml', 'sitemap-index.xml', 'sitemap-0.xml']
+const files = new Set<string>()
+for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+  if (entry.isDirectory()) continue
+  assert.ok(entry.isFile(), 'Only regular files can be published')
+  const file = posix.relative(root, join(entry.parentPath, entry.name))
+  assert.ok(expected.includes(file) || /^_astro\/[\w.-]+\.(css|js|svg)$/u.test(file), file)
+  files.add(file)
+}
+for (const file of expected) assert.ok(files.has(file), file)
+assert.deepEqual(readFileSync(join(root, 'openapi.yaml')), readFileSync('openapi.yaml'))
+
+// Check the generated HTML, including navigation and assets added by Starlight.
+for (const page of pages) {
+  const html = readFileSync(join(root, page), 'utf8')
+  const current = new URL(page.replace(/index\.html$/u, ''), site)
+  for (const [, link] of html.matchAll(/\s(?:href|src)="([^"]+)"/gu)) {
+    assert.ok(link)
+    const url = new URL(link, current)
+    if (url.origin !== site.origin) continue
+    assert.ok(url.pathname.startsWith(site.pathname), link)
+    // Astro emits a canonical /404/ URL for the static error page.
+    if (page === '404.html' && url.href === new URL('404/', site).href) continue
+    const target =
+      url.pathname.slice(site.pathname.length) + (url.pathname.endsWith('/') ? 'index.html' : '')
+    assert.ok(files.has(target), page + ' links to ' + link)
+    if (url.hash) {
+      const id = decodeURIComponent(url.hash.slice(1))
+      assert.ok(readFileSync(join(root, target), 'utf8').includes('id="' + id + '"'), link)
+    }
+  }
+}

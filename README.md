@@ -12,7 +12,7 @@ const ids = await reco.recommend('viewer-42', { limit: 10 })
 
 **Development preview.** Build from source. The server and SDK run locally. There is no published package or hosted API yet.
 
-[Quickstart](site/src/content/docs/docs/index.md) · [REST reference](site/src/content/docs/docs/api.md) · [OpenAPI](openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
+[Quickstart](https://open-recommender.github.io/open-recommender/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
 
 ## Run with Docker
 
@@ -30,7 +30,7 @@ docker run --rm -d --name open-recommender \
   -e API_KEY -e ADMIN_KEY open-recommender:local
 ```
 
-Keep both keys private. Follow the [quickstart](site/src/content/docs/docs/index.md#seed-a-starter-list) to record a watch and request recommendations with curl. The TypeScript SDK is optional. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
+Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. The TypeScript SDK is optional. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
 
 ## Develop locally
 
@@ -54,6 +54,7 @@ Each successful watch affects the next request. Ranking uses up to 20 recent wat
 - `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.
 - `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing watches.
 - `pnpm --filter @open-recommender/site dev` serves the demo and docs. The default demo uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
+- `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, OpenAPI file and static assets are published after checks on main.
 - `pnpm build:sdk` builds the server-side TypeScript SDK in `sdk/dist`.
 
 ## Backup and restore
