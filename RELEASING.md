@@ -45,3 +45,9 @@ for arch in arm64 amd64; do
   bash scripts/docker-test.sh "ghcr.io/open-recommender/server:$version" "$out/sdk.tgz"
 done
 ```
+
+## Python packages
+
+The Python distribution has its own version and release schedule. Install uv, Rust, Node and the workspace dependencies, then run `pnpm build` and `bash scripts/pack-python.sh`. The script tests the source distribution and the current platform’s wheel on CPython 3.10–3.14, exercises the HTTP client against a temporary server and exchanges model bytes with Node and Rust. The source install uses 3.10. The wheel runs on all five versions.
+
+The local files are in `dist/python/<commit>/`. On main, GitHub Actions retains the Linux x86-64 build as a separate artifact for 14 days. Keep platform directories separate and run `shasum -a 256 -c SHA256SUMS` inside each. Neither path publishes to PyPI.

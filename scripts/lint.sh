@@ -17,6 +17,7 @@ lint_rust() {
 
 if [[ -f Cargo.toml ]]; then
   lint_rust Cargo.toml
+  lint_rust python/Cargo.toml
 else
   git ls-files -z --cached --others --exclude-standard -- '*/Cargo.toml' ':!.agents/**' |
     while IFS= read -r -d '' manifest; do

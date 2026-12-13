@@ -9,6 +9,7 @@ const guides = [
   'embedded/',
   'ranking/',
   'sdk/',
+  'python/',
   'api/',
   'data/',
   'operations/',

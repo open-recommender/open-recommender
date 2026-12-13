@@ -64,6 +64,34 @@ To reproduce, build the engine and core at `a97f829` in a separate checkout, the
 SCALE_BASELINE=/path/to/baseline/core node benchmarks/scale.ts > /tmp/open-recommender-scale.json
 ```
 
+## MovieLens 100K chronological holdout
+
+Native Rust, the Node Wasm package and Python Embedded independently fit the same data with the `ml1m` profile. All **106 ordered top tens** and all **1,060 float32 scores** matched across the three OpenRecommender runtimes. The pinned Spotify reference on macOS ARM64 also returned the same 106 ordered lists, with 1,044 of 1,060 scores matching at the float32 bit level. [Aggregate results](movielens.json) include the input and ranking digests.
+
+| Method                  | Hits | Hit@10 | NDCG@10 | Distinct recommended movies |
+| ----------------------- | ---: | -----: | ------: | --------------------------: |
+| Training popularity     |    9 |  8.49% | 0.04746 |                          76 |
+| PCTM with ML1M settings |    7 |  6.60% | 0.03427 |                         532 |
+
+Each rating counts as one interaction regardless of its star value. Sort by timestamp and break ties by source row order. The timestamp at zero-based rank 80,000 is the global cutoff, March 7, 1998 at 02:21:09 UTC. Training stops strictly before that time, retaining 79,999 ratings, 751 users and 1,616 movies. Score only the first rating per user from the cutoff onward. Of 301 users with a holdout, 192 had no training history and three returning users rated a movie absent from training. Both methods exclude all previously rated movies. Popularity ranks by training count, using ascending numeric movie IDs for ties.
+
+This independent split uses MovieLens 100K and measures next observed ratings for the 106 eligible users. Same-second rating order comes from the file. The result describes one small temporal holdout with a large cold-start share.
+
+From the repository root, install workspace dependencies, use Node 26 and install Python Embedded as described in the [Python README](../python/README.md). Download the archive for local research and review its [usage terms](https://files.grouplens.org/datasets/movielens/ml-100k/README) first. The runner verifies its SHA-256 before opening the ratings file.
+
+```sh
+mkdir -p .tools
+curl -fL https://files.grouplens.org/datasets/movielens/ml-100k.zip -o .tools/ml-100k.zip
+cargo build --release --locked
+pnpm build:engine
+pnpm --filter @open-recommender/core build
+python benchmarks/movielens.py .tools/ml-100k.zip
+```
+
+For the optional Spotify comparison, use the pinned checkout and dependency versions in [Reproduce locally](#reproduce-locally). Add `--spotify .tools/probes` to compare against all three runtimes or use `--spotify-only .tools/probes` in a separate reference environment and compare its SHA-256 digest with the native digest. This mode needs the pinned Python dependencies and neither the Python Embedded package nor the built engines.
+
+MovieLens 100K was collected by GroupLens Research at the University of Minnesota. Cite F. Maxwell Harper and Joseph A. Konstan, _The MovieLens Datasets: History and Context_, ACM TIIS 5(4), 2015. [Dataset](https://grouplens.org/datasets/movielens/100k/) and [DOI](https://doi.org/10.1145/2827872).
+
 ## Check PCTM against Spotify Research
 
 OpenRecommender implements the Probabilistic Collaborative Transition Model from Aleksandr V. Petrov et al., [Do Sequential Recommendation Benchmarks Really Require Higher-Order Sequence Modelling?](https://arxiv.org/abs/2608.19833), RecSys 2026. The Rust implementation is independent. [The comparison](pctm.py) runs the authors’ [Python code](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py) and checks every ordered top ten from both native Rust and WebAssembly.

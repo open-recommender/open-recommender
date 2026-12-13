@@ -56,6 +56,7 @@ export default defineConfig({
           translations: { ko: '연동하기' },
           items: [
             guide('sdk', 'TypeScript SDK', 'TypeScript SDK'),
+            guide('python', 'Python', 'Python'),
             guide('api', 'API reference', 'API 참조'),
             guide('results', 'Benchmarks', '벤치마크'),
             guide('data', 'Evaluate and import', '평가와 가져오기'),

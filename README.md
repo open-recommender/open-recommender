@@ -10,9 +10,9 @@ await reco.track('viewer-42', 'film-A')
 const ids = await reco.recommend('viewer-42', { limit: 10 })
 ```
 
-**v0.4.0.** Check each registry for the exact version before installing. If a registry lookup or pull fails, use the source builds below. The server and SDK also have checksum-verified [v0.1.0 GitHub Release archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0).
+**Python v0.5.0 · Server, TypeScript SDK and embedded Node.js/Rust packages v0.4.0.** Check each registry for the exact version before installing. If a registry lookup or pull fails, use the source builds below. The server and SDK also have checksum-verified [v0.1.0 GitHub Release archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0).
 
-[Try the live demo](https://open-recommender.github.io/open-recommender/) · [Quickstart](https://open-recommender.github.io/open-recommender/#run-locally) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
+[Try the live demo](https://open-recommender.github.io/open-recommender/) · [Quickstart](https://open-recommender.github.io/open-recommender/#run-locally) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [Python](https://open-recommender.github.io/open-recommender/python/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
 ## Embed the engine
 
@@ -67,6 +67,23 @@ try {
 Save and restore the model with `model.serialize()` and `await Recommender.deserialize(bytes)`. The portable, versioned binary is limited to 64 MiB and has a SHA-256 integrity checksum. Load only trusted files; the checksum does not authenticate their source. Viewer histories are not included and must be stored separately. See the [core README](core/README.md#save-and-restore) for a file example.
 
 See the [embedded engine guide](https://open-recommender.github.io/open-recommender/embedded/) for scored results, the Rust example and the Git dependency fallback.
+
+### Use Python
+
+Python v0.5.0 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
+
+```sh
+python -m pip install ./python
+```
+
+```python
+from open_recommender import Recommender
+
+model = Recommender.fit([['A', 'B'], ['A', 'C']], profile='ml1m')
+print(model.recommend(['A'], limit=2, excluded=[]))  # ['C', 'B']
+```
+
+The [Python guide](site/src/content/docs/docs/python.mdx) covers scored recommendations, saving models and connecting to the HTTP server.
 
 ## Run with Docker
 
@@ -224,7 +241,7 @@ To add an engine, implement the [project store](api/store.ts). The [Drizzle conn
 
 Run `z3 -T:10 proofs/storage.smt2` for the storage model. Expect four `sat`, `unsat` pairs. They cover charging under serialized retries, stale publication after a change, retention of late and future watches, and the popularity order when moving SQLite ranks to a descending sort. The model assumes atomic transactions, project locks and collision-free hashes. The integration tests exercise the drivers and database engines separately.
 
-The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python is only used for offline comparisons. If you trained a model with an earlier development build, run `POST /admin/train` once after upgrading to regenerate its transition scores.
+The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python also provides an embedded engine and HTTP client. If you trained a model with an earlier development build, run `POST /admin/train` once after upgrading to regenerate its transition scores.
 
 Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable instance on loopback and checks ingestion, training, watch exclusion, restart and restoration. See [formal verification](engine/README.md) for the exact bounds on the ranking proof.
 
