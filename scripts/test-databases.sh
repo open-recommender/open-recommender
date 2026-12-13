@@ -119,6 +119,12 @@ run_database() {
 
   printf 'Testing %s\n' "${image%@*}"
   start_database
+  # Retried requests must observe committed receipts after waiting for a lock,
+  # even on a host with a transaction-wide snapshot by default.
+  if [[ $scheme == postgresql ]]; then
+    docker exec "$container" psql -v ON_ERROR_STOP=1 -U recommender -d recommender \
+      -c "ALTER DATABASE recommender SET default_transaction_isolation = 'repeatable read'"
+  fi
   TEST_DATABASE_URL="$scheme://recommender:$TEST_DB_PASSWORD@$endpoint/recommender" \
     node --test scripts/test-databases.ts
   DATABASE_URL="$scheme://recommender:$TEST_DB_PASSWORD@127.0.0.1:$port/recommender"
@@ -134,6 +140,12 @@ run_database() {
   start_database
   restore_database <"$backup"
   check_server restore
+  docker rm -fv "$container" >/dev/null
+  container=
+
+  start_database
+  TEST_DATABASE_URL="$scheme://recommender:$TEST_DB_PASSWORD@$endpoint/recommender" \
+    TEST_DB_CONTAINER="$container" node --test scripts/test-migration.ts
   docker rm -fv "$container" >/dev/null
   container=
 }

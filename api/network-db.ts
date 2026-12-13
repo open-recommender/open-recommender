@@ -1,6 +1,6 @@
 /// <reference lib="esnext.array" />
 import { randomBytes } from 'node:crypto'
-import { eq, sql, type SQL } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import { mysqlTable, varchar as mysqlText } from 'drizzle-orm/mysql-core'
 import { drizzle as mysql } from 'drizzle-orm/mysql2'
 import { drizzle as pgDrizzle } from 'drizzle-orm/node-postgres'
@@ -19,7 +19,10 @@ export interface Session {
 }
 
 interface Database extends Session {
-  transaction<T>(run: (tx: Session) => Promise<T>): Promise<T>
+  transaction<T>(
+    run: (tx: Session) => Promise<T>,
+    config?: { isolationLevel: 'read committed' },
+  ): Promise<T>
 }
 
 const pgProjects = pgTable('reco_projects', {
@@ -147,10 +150,8 @@ async function migrate(db: Session, pg: boolean) {
   await db.execute(sql`INSERT INTO reco_schema(id,version) VALUES(1,1) ${conflict}`)
 }
 
-export async function connectNetwork(url: string, projectId: string) {
+export async function openDatabase(url: string) {
   const { postgres: pg, options } = settings(url)
-  const id = digest(projectId)
-  const project = { id, secret: randomBytes(32).toString('hex') }
   if (pg) {
     const pool = new Pool({
       ...options,
@@ -163,11 +164,8 @@ export async function connectNetwork(url: string, projectId: string) {
     )
     const db = pgDrizzle({ client: pool, paramsInErrors: false })
     try {
-      await db.transaction((tx) => migrate(tx, true))
-      await db.insert(pgProjects).values(project).onConflictDoNothing()
-      const [row] = await db.select().from(pgProjects).where(eq(pgProjects.id, id))
-      if (!row) throw new Error('Missing project')
-      return connection(db, id, row.secret, () => pool.end(), pg)
+      await db.transaction((tx) => migrate(tx, true), { isolationLevel: 'read committed' })
+      return { db, pg: true as const, close: () => pool.end() }
     } catch (error) {
       await pool.end()
       throw error
@@ -183,24 +181,31 @@ export async function connectNetwork(url: string, projectId: string) {
   try {
     // InnoDB commits DDL implicitly. Each migration step can run again after a crash.
     await migrate(db, false)
-    await db.insert(mysqlProjects).values(project).onDuplicateKeyUpdate({ set: { id } })
-    const [row] = await db.select().from(mysqlProjects).where(eq(mysqlProjects.id, id))
-    if (!row) throw new Error('Missing project')
-    return connection(db, id, row.secret, () => pool.end(), pg)
+    return { db, pg: false as const, close: () => pool.end() }
   } catch (error) {
     await pool.end()
     throw error
   }
 }
 
-function connection(
-  db: Database,
-  id: string,
-  secret: string,
-  close: () => Promise<void>,
-  pg: boolean,
-) {
-  return { db, id, hash: signWith(secret), close, pg }
+export async function connectNetwork(url: string, projectId: string) {
+  const { db, pg, close } = await openDatabase(url)
+  try {
+    const id = digest(projectId)
+    const project = { id, secret: randomBytes(32).toString('hex') }
+    if (pg) await db.insert(pgProjects).values(project).onConflictDoNothing()
+    else await db.insert(mysqlProjects).values(project).onDuplicateKeyUpdate({ set: { id } })
+    const session: Database = db
+    const [row] = await session.execute(
+      sql`SELECT secret FROM reco_projects WHERE id=${id}`,
+      'objects',
+    )
+    if (typeof row?.['secret'] !== 'string') throw new Error('Missing project')
+    return { db: session, id, hash: signWith(row['secret']), close, pg }
+  } catch (error) {
+    await close()
+    throw error
+  }
 }
 
 function shouldVerifyTls(url: URL) {

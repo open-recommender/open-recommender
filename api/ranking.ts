@@ -103,13 +103,16 @@ interface Ranking {
   history: string[]
   limit: number
   excluded: string[]
-  signedCatalog: RecordData | undefined
+  verified: ReturnType<typeof readCatalog>
   records: (RecordData & { source: string })[]
 }
 
-export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {
-  const { version, history, limit, excluded, signedCatalog, records } = input
-  const catalog = decode(signedCatalog, (data) => hash('ml1m-catalog', version, data))
+export function readCatalog(
+  hash: ReturnType<typeof signWith>,
+  version: number,
+  record: RecordData | undefined,
+) {
+  const catalog = decode(record, (data) => hash('ml1m-catalog', version, data))
   const frequencies = new Map(catalog)
   if (
     !catalog.length ||
@@ -117,15 +120,30 @@ export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, inp
     catalog.some(([, n]) => !Number.isSafeInteger(n) || n <= 0)
   )
     throw new ApiError('unavailable')
+  return { catalog, frequencies }
+}
+
+export function readEdges(
+  hash: ReturnType<typeof signWith>,
+  version: number,
+  record: RecordData & { source: string },
+  frequencies: Map<string, number>,
+) {
+  const edges = decode(record, (data) => hash('ml1m-row', version, record.source, data))
+  validateEdges(edges, frequencies)
+  return edges
+}
+
+export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {
+  const { version, history, limit, excluded, verified, records } = input
+  const { catalog, frequencies } = verified
   // A watch recorded after fitting may have no row. Every trained source must have one, even with no transitions.
   const expected = new Set(history.filter((item) => frequencies.has(item)))
   const rows: Row[] = []
   for (const record of records) {
     const source = text(record.source)
     if (!expected.delete(source)) throw new ApiError('unavailable')
-    const edges = decode(record, (data) => hash('ml1m-row', version, source, data))
-    validateEdges(edges, frequencies)
-    rows.push([source, edges])
+    rows.push([source, readEdges(hash, version, record, frequencies)])
   }
   if (expected.size) throw new ApiError('unavailable')
   const result = engine.rank({

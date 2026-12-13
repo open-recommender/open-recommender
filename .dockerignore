@@ -30,6 +30,7 @@ scripts/*
 !scripts/compare.ts
 !scripts/events.ts
 !scripts/import.ts
+!scripts/migrate.ts
 !scripts/paired.ts
 !scripts/snapshot.ts
 !Cargo.toml

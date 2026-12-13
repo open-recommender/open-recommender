@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import type { Engine } from '../runtime/engine.ts'
 import type { Session } from './network-db.ts'
 import { integer, text, type signWith } from './policy.ts'
-import { fit, modelState, rankModel, trainingSet, WEEK } from './ranking.ts'
+import { fit, modelState, rankModel, readCatalog, trainingSet, WEEK } from './ranking.ts'
 import { ApiError, RETENTION, type Recommendation } from './store.ts'
 
 export interface Project {
@@ -125,9 +125,22 @@ export function ids(items: string[]) {
   )
 }
 
+async function activeCatalog({ tx, id, hash }: Project, version: number) {
+  const [catalog] = await tx.execute(
+    sql`SELECT payload,checksum FROM reco_catalog WHERE project=${id} AND version=${version}`,
+    'objects',
+  )
+  if (!catalog) throw new ApiError('unavailable')
+  return readCatalog(hash, version, {
+    payload: utf8(catalog['payload']),
+    checksum: text(catalog['checksum']),
+  })
+}
+
 async function ranked(
   { tx, id, engine, hash }: Project,
   version: number,
+  verified: ReturnType<typeof readCatalog>,
   history: string[],
   { viewer, limit, cutoff }: { viewer: string; limit: number; cutoff: number },
 ) {
@@ -136,21 +149,16 @@ async function ranked(
     UNION SELECT id FROM reco_items WHERE project=${id} AND blocked=1`,
     'objects',
   )
-  const [catalog] = await tx.execute(
-    sql`SELECT payload,checksum FROM reco_catalog WHERE project=${id} AND version=${version}`,
-    'objects',
-  )
   const rows = await tx.execute(
     sql`SELECT source,payload,checksum FROM reco_model WHERE project=${id} AND source IN (${ids(history)})`,
     'objects',
   )
-  if (!catalog) throw new ApiError('unavailable')
   return rankModel(engine, hash, {
     version,
     history,
     limit,
     excluded: excluded.map((row) => utf8(row['item'])),
-    signedCatalog: { payload: utf8(catalog['payload']), checksum: text(catalog['checksum']) },
+    verified,
     records: rows.map((row) => ({
       source: utf8(row['source']),
       payload: utf8(row['payload']),
@@ -168,7 +176,8 @@ export async function recommend(
 ): Promise<Recommendation> {
   const { tx, id, engine } = project
   const cutoff = now - RETENTION
-  const recent = model.modelVersion
+  const verified = model.modelVersion ? await activeCatalog(project, model.version) : null
+  const recent = verified
     ? await tx.execute(
         sql`SELECT item FROM reco_events
     WHERE project=${id} AND viewer=${viewer} AND watched>${cutoff} ORDER BY watched DESC,event_id DESC LIMIT 200`,
@@ -188,16 +197,17 @@ export async function recommend(
     )
     return rows.map((row) => utf8(row['id']))
   }
-  const result = history.length
-    ? await ranked(project, model.version, history, { viewer, limit, cutoff })
-    : engine.rank({
-        history: [],
-        rows: [],
-        excluded: [],
-        limit,
-        popular: await fallback('popular'),
-        seed: await fallback('seed'),
-      })
+  const result =
+    verified && history.length
+      ? await ranked(project, model.version, verified, history, { viewer, limit, cutoff })
+      : engine.rank({
+          history: [],
+          rows: [],
+          excluded: [],
+          limit,
+          popular: await fallback('popular'),
+          seed: await fallback('seed'),
+        })
   const { items } = result
   if (items.length > limit || new Set(items).size !== items.length)
     throw new ApiError('unavailable')

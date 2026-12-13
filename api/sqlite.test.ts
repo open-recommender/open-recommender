@@ -122,6 +122,21 @@ await test('weekly changes train only after opt-in; corrupted rows fail without 
   assert.equal(store.status(NOW + 14 * DAY).modelVersion, 'v2')
 })
 
+await test('invalid active catalog cannot bill a new viewer or consume their retry key', (t) => {
+  const { path, open } = database(t)
+  const store = open('P')
+  store.track(watch('A'), NOW)
+  store.train(NOW)
+  using db = new DatabaseSync(path)
+  db.exec("UPDATE model_catalog SET payload='[]'")
+  const cold = { ...query, userId: 'new', key: 'retry' }
+  assert.throws(() => store.recommend(cold, NOW), { code: 'unavailable' })
+  assert.equal(store.status(NOW).usage.recommendations, 0)
+  store.train(NOW)
+  assert.deepEqual(store.recommend({ ...cold, limit: 1 }, NOW).items, ['A'])
+  assert.equal(store.status(NOW).usage.recommendations, 1)
+})
+
 await test('deletion during training cannot republish a stale version', (t) => {
   const { open } = database(t)
   const writer = open('P')

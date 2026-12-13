@@ -169,7 +169,7 @@ export function openSqlite(options: Options) {
         db.run(sql`DELETE FROM model_catalog WHERE project=${id}`)
       }, immediate)
     },
-    status: (now) => status(project, now),
+    status: (now) => db.transaction(() => status(project, now)),
   } satisfies Store
   return {
     ...store,

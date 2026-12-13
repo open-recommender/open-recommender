@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { immediate, type Project } from './database.ts'
 import { text } from './policy.ts'
-import { fit, trainingSet, rankModel, modelState, WEEK } from './ranking.ts'
+import { fit, trainingSet, rankModel, readCatalog, modelState, WEEK } from './ranking.ts'
 import { ApiError, RETENTION, type Recommendation } from './store.ts'
 
 export function current({ queries }: Project, now: number) {
@@ -72,32 +72,36 @@ export function rank(project: Project, user: string, limit: number, now: number)
   const { queries, engine } = project
   const cutoff = now - RETENTION
   const state = current(project, now)
-  const history = state.modelVersion
+  const verified = state.modelVersion
+    ? readCatalog(project.hash, state.version, queries.catalog.get({ version: state.version }))
+    : null
+  const history = verified
     ? queries.history
         .all({ user, cutoff })
         .map((row) => text(row.item))
         .toReversed()
     : []
-  const result = history.length
-    ? rankModel(engine, project.hash, {
-        version: state.version,
-        history,
-        limit,
-        excluded: queries.excluded.all({ user, cutoff }).map((row) => text(row.id)),
-        signedCatalog: queries.catalog.get({ version: state.version }),
-        records: queries.relations.all({
+  const result =
+    verified && history.length
+      ? rankModel(engine, project.hash, {
           version: state.version,
-          history: JSON.stringify(history),
-        }),
-      })
-    : engine.rank({
-        history: [],
-        rows: [],
-        excluded: [],
-        limit,
-        popular: queries.popular.all({ user, cutoff, limit }).map((row) => text(row.id)),
-        seed: queries.seedList.all({ user, cutoff, limit }).map((row) => text(row.id)),
-      })
+          history,
+          limit,
+          excluded: queries.excluded.all({ user, cutoff }).map((row) => text(row.id)),
+          verified,
+          records: queries.relations.all({
+            version: state.version,
+            history: JSON.stringify(history),
+          }),
+        })
+      : engine.rank({
+          history: [],
+          rows: [],
+          excluded: [],
+          limit,
+          popular: queries.popular.all({ user, cutoff, limit }).map((row) => text(row.id)),
+          seed: queries.seedList.all({ user, cutoff, limit }).map((row) => text(row.id)),
+        })
   // Check against the live catalogue before committing usage or retry receipts.
   const { items } = result
   if (

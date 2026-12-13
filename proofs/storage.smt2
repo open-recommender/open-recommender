@@ -70,3 +70,23 @@
             (and (> watched received) (distinct keepWatch keepReceipt))))
 (check-sat)
 (pop)
+
+; A SQLite popularity rank is positive. Blocking an item may leave gaps.
+; Subtract from the same maximum in a single read snapshot. NULL stays NULL
+; by SQL arithmetic and is excluded by both fallback queries.
+(declare-const highest Int)
+(declare-const rankA Int)
+(declare-const rankB Int)
+(assert (and (<= 1 rankA) (<= rankA highest)
+             (<= 1 rankB) (<= rankB highest) (<= highest 2147483647)))
+(define-fun imported ((rank Int)) Int (- (+ highest 1) rank))
+(push)
+(assert (and (= highest 2147483647) (= rankA 1) (= rankB highest)))
+(check-sat)
+(pop)
+(push)
+(assert (or (< (imported rankA) 1) (> (imported rankA) 2147483647)
+            (distinct (< rankA rankB) (> (imported rankA) (imported rankB)))
+            (distinct (= rankA rankB) (= (imported rankA) (imported rankB)))))
+(check-sat)
+(pop)

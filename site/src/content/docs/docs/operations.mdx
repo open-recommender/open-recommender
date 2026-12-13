@@ -121,6 +121,38 @@ docker stop recommender-check
 3. Restore the intended project settings. If personalization should be enabled, run `POST /admin/train` after replay to rebuild the model from eligible watches. A restored model can still reflect blocked items until retrained. If personalization should be off, use `DELETE /admin/model`. Recheck status and privately verify that deleted viewers’ requests are rejected and blocked items are absent from recommendations.
 4. Stop the old server and direct traffic to the verified replacement, using its `DATABASE_URL` or `DB_PATH`. Keep the original database protected until recovery is confirmed.
 
+## Move a SQLite project
+
+This offline transfer supports a trusted, standalone SQLite v2 snapshot containing only the default project. It moves project data between self-hosted deployments, with a dedicated empty PostgreSQL, MySQL or MariaDB database as the destination. Supply `API_KEY`, `ADMIN_KEY` and other server settings separately when starting the destination. The command excludes OpenRecommender Cloud.
+
+Pause production traffic. Record the ordered recommendations for a known test viewer, along with the request settings you will use to verify the move. Then record project status to capture any usage from that request. Stop the source server and all other writers, including import jobs. Keep the source offline through the switch.
+
+Take a fresh backup with `DATABASE_URL` unset. Use a new filename and the source server’s `DB_PATH`. Transfer only the snapshot file, without SQLite sidecar files. If the source uses the Docker setup above, run the backup in a separate container after stopping the source.
+
+```sh
+env -u DATABASE_URL node scripts/snapshot.ts backup /safe/path/backup.sqlite
+```
+
+```sh
+docker run --rm -v recommender:/data \
+  open-recommender:local node scripts/snapshot.ts backup /data/backup.sqlite
+```
+
+Export `DATABASE_URL` for the empty destination in your host shell and run the transfer before starting the destination server for the first time. Use the same Docker network and TLS settings you intend to use for the server. The container’s `node` user must be able to read the snapshot.
+
+```sh
+node scripts/migrate.ts /safe/path/backup.sqlite
+```
+
+```sh
+docker run --rm -v recommender:/data:ro -e DATABASE_URL \
+  open-recommender:local node scripts/migrate.ts /data/backup.sqlite
+```
+
+The command copies all project rows in one transaction, preserving the project secret and hashes, watches, monthly usage, retry receipts, viewer deletion markers, item blocks, and model versions. This preserves recommendation order for the same model, data and request settings. The command opens the snapshot read-only and rejects an existing destination project. A failed transfer can leave the destination schema in place.
+
+Start the destination privately with the intended settings. Compare `GET /admin/status` with the source before requesting recommendations, since recommendations can update usage. Check the recommendation order for the test viewer and confirm viewer deletions and item blocks are still enforced. Account for changes from startup maintenance and time-based retention before opening traffic. Once the destination accepts writes, reconcile new watches, usage, deletions and blocks before any rollback. Protect the source and snapshot as described above and dispose of them according to your retention and deletion requirements.
+
 ## Upgrade and roll back
 
 The first time the server opens a version 1 SQLite database, it upgrades the schema to version 2. It retains watches, usage and the personalization setting, then discards the old model. When personalization is enabled, startup maintenance retrains from retained watches. Check `GET /admin/status` for the new `modelVersion`, which tracks model updates separately from the database schema.

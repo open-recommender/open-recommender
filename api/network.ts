@@ -142,8 +142,11 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
   // The project row serializes decisions across processes. A failed check rolls back
   // the whole write, including catalog registration, usage and retry receipts.
   function locked<T>(now: number, run: (project: Project, current: State) => Promise<T>) {
-    return db.transaction(async (tx) =>
-      run({ tx, id, hash, engine, pg }, await state(tx, id, now, true)),
+    // A client waiting for the lock must see the previous commit, even if the
+    // database default uses a transaction-wide snapshot.
+    return db.transaction(
+      async (tx) => run({ tx, id, hash, engine, pg }, await state(tx, id, now, true)),
+      { isolationLevel: 'read committed' },
     )
   }
 
