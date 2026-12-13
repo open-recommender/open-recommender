@@ -24,8 +24,7 @@ git archive --format=tar.gz --prefix=open-recommender/ "$revision" >"$out/source
 tar -xzf "$out/source.tar.gz" -C "$stage"
 cd "$stage/open-recommender"
 cp LICENSE openapi.yaml "$out"
-pnpm --filter @open-recommender/open-recommender --filter @open-recommender/sdk \
-  install --frozen-lockfile --ignore-scripts
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm --filter @open-recommender/sdk pack --out "$out/sdk.tgz"
 version=$(node -p 'require("./sdk/package.json").version')
 
@@ -46,11 +45,30 @@ prepare_image() (
   docker image rm "$image" >/dev/null
   docker image load -i "$out/$arch.tar.gz"
   test "$(docker image inspect "$image" --format '{{.Id}} {{.Os}}/{{.Architecture}}')" = "$built $DOCKER_DEFAULT_PLATFORM"
+  # Read the exact module and its JS bindings after reloading the image.
+  for file in engine/dist/engine_bg.wasm engine/dist/engine.js; do
+    docker run --pull never --rm --network none "$image" cat "$file" >"$stage/${file##*/}"
+    if [[ "$arch" == arm64 ]]; then
+      mv "$stage/${file##*/}" "$file"
+    else
+      cmp "$stage/${file##*/}" "$file"
+    fi
+  done
   bash scripts/docker-test.sh "$image" "$out/sdk.tgz"
 )
 
+mkdir -p engine/dist
 prepare_image arm64
 prepare_image amd64
+
+# Test and bundle the browser demo with the engine from the server images.
+shasum -a 256 engine/dist/engine_bg.wasm
+pnpm test
+LOCAL_KUAIRAND=0 pnpm build:site
+pnpm build:docs
+export COPYFILE_DISABLE=1
+tar -czf "$out/site.tar.gz" -C site/dist .
+tar -czf "$out/docs.tar.gz" -C dist/docs .
 
 cd "$out"
 shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz ./*.tar.gz >SHA256SUMS

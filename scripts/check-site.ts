@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = 'site/dist'
 assert.ok(!existsSync(join(root, 'demo.json')), 'Research data in public build')
+
+const modules = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((file) =>
+  file.endsWith('.wasm'),
+)
+const [modulePath] = modules
+assert.ok(modulePath && modules.length === 1, 'Expected one recommendation engine')
+assert.ok(
+  readFileSync(join(root, modulePath)).equals(readFileSync('engine/dist/engine_bg.wasm')),
+  'The demo engine differs from the server build',
+)
 
 for (const [lang, prefix] of [
   ['en', '/'],

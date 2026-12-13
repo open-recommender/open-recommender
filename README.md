@@ -94,7 +94,9 @@ Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable in
 
 Run `pnpm release:prepare` from a clean checkout with Docker configured to build and run both Linux arm64 and amd64. It builds from the committed source, loads each image archive and tests it with the same packed SDK in an isolated app. The test sends 100 concurrent retries per endpoint and checks usage before and after restart and restore.
 
-`dist/releases/<commit>/` contains the source, SDK, both Docker archives, API specification, license, revision and checksums. Run `shasum -a 256 -c SHA256SUMS` in that directory to check the files. The command uses the SDK version and creates no Git tags or public uploads. Before publishing, verify lint and formal checks for that exact commit.
+The script compares the Wasm module and JS bindings in both reloaded images. It uses that engine for the test suite and bilingual demo. It builds `site.tar.gz` for a web root with fictional data and `docs.tar.gz` for the documentation at `/open-recommender/`. The research snapshot stays local.
+
+`dist/releases/<commit>/` contains both sites, the source, SDK, Docker archives, API specification, license, revision and checksums. Run `shasum -a 256 -c SHA256SUMS` in that directory to check the files. The command uses the SDK version and creates no Git tags or public uploads. Before publishing, verify lint and formal checks for that exact commit.
 
 ## License
 
