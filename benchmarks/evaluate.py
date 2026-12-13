@@ -11,6 +11,7 @@ import sys
 import tarfile
 from collections import Counter, defaultdict
 from pathlib import Path
+from shutil import which
 
 import numpy as np
 import pandas as pd
@@ -201,15 +202,8 @@ def compare(histories, order, catalog, samples, expected, minimum, width):
     lines = [json.dumps(data)] + [
         json.dumps((ids(h), ids(out))) for (h, _), out in zip(samples, expected, strict=True)
     ]
-    return compare_engines(lines)
-
-
-def compare_engines(lines, *, replay=False):
-    command = ["node", "benchmarks/compare.ts"]
-    if replay:
-        command.append("--replay")
-    result = subprocess.run(  # noqa: S603 - fixed local comparison script, data only via stdin
-        command,
+    result = subprocess.run(  # noqa: S603 - fixed local comparison script
+        [which("node") or "/usr/bin/node", "benchmarks/compare.ts"],
         input="\n".join(lines),
         stdout=subprocess.PIPE,
         text=True,

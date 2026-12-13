@@ -61,6 +61,7 @@
         "entry": [
           "benchmarks/compare.ts",
           "benchmarks/pctm.ts",
+          "benchmarks/replay.ts",
           "scripts/*.ts",
           "tests/*.test.ts",
           "api/*.test.ts"

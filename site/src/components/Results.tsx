@@ -7,9 +7,9 @@ const methods = [
   ['pop', '7-day popularity', '7일 인기순'],
   ['daily', '24-hour popularity', '24시간 인기순'],
   ['last', 'Last video only', '마지막 영상 기준'],
-  ['ml1m', 'Server PCTM', '서버 PCTM'],
+  ['ml1m', 'Server PCTM (ml1m)', '서버 PCTM (ml1m)'],
   ['pctm', 'Earlier approximation', '이전 근사 방식'],
-  ['demo', 'Approximation · demo filter', '근사 방식 · 데모 필터'],
+  ['demo', 'Approximation · research filter', '근사 방식 · 연구용 필터'],
 ] as const
 
 const rates = Object.values(models).map(({ hit }) => hit)
@@ -94,6 +94,45 @@ export default function Results({ ko }: { ko: boolean }) {
             </TableRow>
           )
         })}
+      </TableBody>
+    </Table>
+  )
+}
+
+export function SampleResults({ ko }: { ko: boolean }) {
+  const count = new Intl.NumberFormat(ko ? 'ko-KR' : 'en-US')
+  return (
+    <Table
+      className="mt-3"
+      aria-label={ko ? 'KuaiRand 소표본별 적중 수' : 'Hits by KuaiRand sample'}
+    >
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col" className="text-right">
+            {ko ? '시청 건수 / 시드' : 'Watches / seed'}
+          </TableHead>
+          <TableHead scope="col" className="text-right">
+            {ko ? '평가 인원' : 'Viewers'}
+          </TableHead>
+          <TableHead scope="col" className="text-right">
+            {ko ? '7일 인기순 적중 수' : '7-day popularity hits'}
+          </TableHead>
+          <TableHead scope="col" className="text-right">
+            {ko ? 'PCTM 적중 수' : 'PCTM hits'}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {reference.samples.map(({ events, seed, evaluated, popularHits, pctmHits }) => (
+          <TableRow key={`${events}-${seed}`}>
+            <TableHead scope="row" className="text-right">
+              {count.format(events)} / {seed}
+            </TableHead>
+            <TableCell className="text-right">{count.format(evaluated)}</TableCell>
+            <TableCell className="text-right">{count.format(popularHits)}</TableCell>
+            <TableCell className="text-right">{count.format(pctmHits)}</TableCell>
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
   )

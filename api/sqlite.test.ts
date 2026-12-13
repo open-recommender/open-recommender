@@ -66,6 +66,33 @@ await test('all retained watches are excluded beyond the scoring window; late re
   assert.deepEqual(store.recommend(query, NOW + 8 * DAY).items, [])
 })
 
+await test('expiring a late watch retrains once, expiring its receipt never retrains', (t) => {
+  const { open } = database(t)
+  const store = open('P')
+  const late = watch('old', 22 * DAY)
+  store.track(late, NOW)
+  store.track(watch('A', -DAY), NOW + DAY)
+  store.track(watch('B', -DAY, 'other'), NOW + DAY)
+  store.train(NOW + DAY)
+
+  const refresh = NOW + 8 * DAY
+  store.maintain(refresh)
+  assert.equal(store.status(refresh).modelVersion, 'v2')
+  assert.equal(store.track(late, refresh).duplicate, true)
+  assert.deepEqual(store.recommend(query, refresh).items, ['B'])
+
+  const expiry = NOW + 28 * DAY
+  store.maintain(expiry)
+  assert.equal(store.status(expiry).modelVersion, 'v2')
+  assert.equal(store.status(expiry).trainedAt, new Date(refresh).toISOString())
+  assert.deepEqual(store.recommend(query, expiry).items, ['B'])
+  assert.throws(() => store.track(late, expiry), { code: 'invalid_timestamp' })
+
+  store.maintain(expiry + DAY)
+  assert.equal(store.status(expiry + DAY).modelVersion, null)
+  assert.equal(store.status(expiry + DAY).trainedAt, null)
+})
+
 await test('weekly changes train only after opt-in; corrupted rows fail without charging', (t) => {
   const { path, open } = database(t)
   const store = open('P')

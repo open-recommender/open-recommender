@@ -70,6 +70,23 @@ def check_scores(name, observed, expected):
     print(f"{name} scores={scores.size} exact={scores.size}", flush=True)
 
 
+def check_top_ten(name, users, rows, observed):
+    n = len(users)
+    if not np.array_equal(rows[Columns.User].to_numpy(), np.repeat(users, 10)):
+        raise ValueError("Unexpected recommendation order")
+    expected = rows[Columns.Item].to_numpy().reshape(n, 10)
+    if len(observed) != n:
+        raise ValueError("Incomplete recommendation lists")
+    matches = sum(
+        [item for item, _ in actual_ids] == list(map(str, expected_ids))
+        for actual_ids, expected_ids in zip(observed, expected, strict=True)
+    )
+    if matches != n:
+        raise ValueError(f"{name} differs on {n - matches} of {n} rankings")
+    check_scores(name, observed, rows[Columns.Score].to_numpy())
+    return expected
+
+
 def rankings(train, first, configs):
     train, first = frame(train), frame(first)
     by_user = train.groupby(Columns.User)[Columns.Item].agg(list).to_dict()
@@ -103,26 +120,14 @@ def check_rankings(train, test, configs):
             actual = pool.submit(compare, name, histories, queries)
             model = build_pctm(store, Path(cache), config["pctm"])
             stats, rows = recommend_pctm(model, evaluation, config["max_history"])
-            if not np.array_equal(rows[Columns.User].to_numpy(), np.repeat(evaluation.users, 10)):
-                raise ValueError("Unexpected recommendation order")
-            expected = rows[Columns.Item].to_numpy().reshape(n, 10)
-            observed = actual.result()
-            if len(observed) != n:
-                raise ValueError("Incomplete recommendation lists")
-            matches = sum(
-                [item for item, _ in actual_ids] == list(map(str, expected_ids))
-                for actual_ids, expected_ids in zip(observed, expected, strict=True)
-            )
-            if matches != n:
-                raise ValueError(f"{name} differs on {n - matches} of {n} rankings")
-            check_scores(name, observed, rows[Columns.Score].to_numpy())
+            expected = check_top_ten(name, evaluation.users, rows, actual.result())
             metrics = official_metrics(rows, train, test)
             if not np.isclose(stats.ndcg10, metrics["ndcg@10"]) or not np.isclose(
                 stats.recall10, metrics["recall@10"]
             ):
                 raise ValueError("Evaluator disagreement")
             models[name] = {
-                "matching": matches,
+                "matching": n,
                 "hits": round(n * metrics["recall@10"]),
                 "hit": metrics["recall@10"],
                 "ndcg": metrics["ndcg@10"],

@@ -2,9 +2,10 @@
 export { getStaticPaths } from '../../lib/pages.ts'
 import benchmark from '../../../../benchmarks/expected.json'
 import reference from '../../../../benchmarks/pctm.json'
+import replay from '../../../../benchmarks/replay.json'
 import paper from '../../../../benchmarks/pctm-paper.json'
 import Layout from '../../components/Layout.astro'
-import Results from '../../components/Results.tsx'
+import Results, { SampleResults } from '../../components/Results.tsx'
 import Credit from '../../components/Credit.astro'
 
 const ko = Astro.currentLocale === 'ko'
@@ -13,7 +14,20 @@ const count = (value: number) => value.toLocaleString(ko ? 'ko-KR' : 'en-US')
 const { pop, pctm: approximation, demo } = benchmark.models
 const pctm = reference.models.ml1m
 const paperResults = Object.entries(paper.models)
-const paperLists = count(paperResults.reduce((total, [, model]) => total + model.matching, 0))
+const profiles = Object.values(reference.models)
+const fullLists = profiles.reduce((total, model) => total + model.matching, 0)
+const sampleLists = reference.samples.reduce((total, sample) => total + sample.evaluated, 0)
+const paperLists = paperResults.reduce((total, [, model]) => total + model.matching, 0)
+const runs = profiles.length + reference.samples.length + paperResults.length
+const lists = fullLists + sampleLists + paperLists
+const upstream = `https://github.com/spotify-research/sequential-capacity-probes/tree/${reference.commit}`
+const reports = 'https://github.com/open-recommender/open-recommender/blob/main/benchmarks'
+const days = Object.values(replay.days)
+const watches = days.reduce((total, day) => total + day.requests, 0)
+const personalized = watches - days.reduce((total, day) => total + day.cold, 0)
+const average = (key: 'popular' | 'fresh' | 'sixDays') =>
+  days.reduce((total, day) => total + day[key].ndcg * day.requests, 0) / watches
+const decline = ((1 - average('sixDays') / average('fresh')) * 100).toFixed(2)
 const { excluded } = benchmark
 const viewers = count(benchmark.evaluated)
 const extraHits = count(pctm.hits - pop.hits)
@@ -46,9 +60,16 @@ const interval = demo.diff_vs_pop.map(value => value.toFixed(5)).join('–')
       '추천 목록에 실제로 다음에 본 영상이 있으면 적중으로 셉니다. 적중률(Hit@10)은 전체 시청자 중 다음 영상을 맞힌 비율입니다. NDCG@10은 정답이 위에 있을수록 높은 점수를 줍니다. 1위면 1점, 목록에 없으면 0점이고 표에는 평균을 표시했습니다.'
     )}</p>
     <p>{t(
-      `“Unique videos” shows how many of the ${count(benchmark.catalog)} training videos appeared at least once across all lists. Seven-day popularity showed just ${count(pop.unique)} different videos. Server PCTM showed ${count(pctm.unique)}.`,
+      `“Unique videos” shows how many of the ${count(benchmark.catalog)} training videos appeared at least once across all lists. Seven-day popularity showed ${count(pop.unique)} different videos. Server PCTM showed ${count(pctm.unique)}.`,
       `‘고유 영상 수’는 학습에 쓴 영상 ${count(benchmark.catalog)}개 중 한 번이라도 추천한 영상 수입니다. 같은 영상을 여러 명에게 추천해도 한 번만 셉니다. 7일 인기순은 ${count(pop.unique)}개, 서버 PCTM은 ${count(pctm.unique)}개였습니다.`
     )}</p>
+
+    <p>{t(
+      'The original feed influenced which short videos people saw. This offline test cannot tell us whether the same method will increase clicks, plays or watch time on your service.',
+      '기존 피드가 어떤 짧은 영상을 보여줬는지에 따라 시청 기록도 달라집니다. 이 오프라인 실험만으로는 다른 서비스에서 클릭 수, 재생 수, 시청 시간이 늘어날지 알 수 없습니다.'
+    )}</p>
+
+    <p><a href="#comparison">{t('Compare with the original code', '원본 구현과 대조한 결과')}</a> · <a href="#reproduce">{t('Reproduce the results', '실험 재현하기')}</a></p>
 
     <h2>{t('How did each method choose videos?', '어떤 기준으로 추천했나요?')}</h2>
     <p>{t(
@@ -56,64 +77,91 @@ const interval = demo.diff_vs_pop.map(value => value.toFixed(5)).join('–')
       '인기순은 최근 7일 또는 24시간 동안 시청 횟수가 많은 영상부터 추천합니다. 마지막 영상만 기준으로 삼는 방식은 다른 사람들이 그 영상 바로 다음에 무엇을 봤는지 살펴봅니다.'
     )}</p>
     <p>{t(
-      'PCTM learns which videos people watch in sequence. The server uses the MovieLens 1M settings. It combines evidence from up to 200 watches, scores every video in the training catalog and gives less common videos a boost. We used KuaiRand-Pure for both training and evaluation.',
-      'PCTM은 사람들이 영상을 보는 순서를 학습합니다. 서버는 MovieLens 1M용 설정을 씁니다. 최근 시청 기록 최대 200건을 바탕으로 학습한 모든 영상에 점수를 매기고, 시청 횟수가 적은 영상에 가산점을 줍니다. 이 실험에서는 학습과 평가 모두 KuaiRand-Pure 기록을 썼습니다.'
+      'The Probabilistic Collaborative Transition Model (PCTM) learns which videos people watch in sequence. The server and the fictional demo use the MovieLens 1M settings (ml1m) without tuning them on KuaiRand. PCTM scores all training videos using up to 200 recent watches and gives less common videos a boost.',
+      'PCTM(Probabilistic Collaborative Transition Model)은 사람들이 영상을 보는 순서를 학습합니다. 서버와 가상 영상 데모는 MovieLens 1M 설정(ml1m)을 그대로 씁니다. 최근 시청 기록 최대 200건을 바탕으로 학습한 모든 영상에 점수를 매기고, 시청 횟수가 적은 영상에 가산점을 줍니다. KuaiRand에 맞춰 설정을 바꾸지 않았습니다.'
     )}</p>
-    <p>{t(
-      'We compared native Rust and WebAssembly against Spotify Research’s Python implementation. For each of the five PCTM settings, all ten video IDs and their order matched for every viewer in this test. The table above shows the setting used by the server.',
-      'Rust와 WebAssembly로 계산한 결과를 Spotify Research의 Python 구현과 비교했습니다. PCTM 설정 다섯 가지를 각각 시험했을 때 모든 시청자의 추천 영상 ID 10개와 순서가 일치했습니다. 위 표에는 서버에서 쓰는 설정을 실었습니다.'
-    )} <a href={`https://github.com/spotify-research/sequential-capacity-probes/tree/${reference.commit}`}>{t('Reference code', '비교 기준 코드')} <code>{reference.commit.slice(0, 7)}</code></a> · <a href="https://github.com/open-recommender/open-recommender/blob/main/benchmarks/pctm.json">{t('All five results', '설정별 결과')}</a></p>
-    <p><a href={ko ? '/ko/docs/ranking/' : '/docs/ranking/'}>{t('See how PCTM ranks two videos', '영상 두 개로 PCTM 계산 과정 살펴보기')}</a></p>
-    <p>{t(
-      `Our earlier approximation considers 20 recent watches and keeps up to 100 links per video. It skips the popularity adjustment and fills gaps with popular videos. Server PCTM had ${fewerHits} fewer hits but recommended ${count(pctm.unique)} distinct videos, up from ${count(approximation.unique)}.`,
-      `이전 근사 방식은 최근 시청 기록 20건만 보고 영상마다 연결을 최대 100개 남깁니다. 시청 횟수에 따른 가산점 없이 빈자리를 인기순으로 채웁니다. 서버 PCTM은 이 방식보다 적중 수가 ${fewerHits}건 적었지만 추천한 영상의 종류는 ${count(approximation.unique)}개에서 ${count(pctm.unique)}개로 늘었습니다.`
-    )}</p>
-    <p><a href={ko ? '/ko/demo/' : '/demo/'}>{t('Try changing a watch history in the demo', '데모에서 시청 기록을 바꿔 보기')}</a></p>
-
-    <h2>{t('Does the engine reproduce the paper?', '논문과 같은 결과가 나왔나요?')}</h2>
-    <p>{t(
-      `We reproduced the PCTM results for three Amazon datasets in Table 1. Each used its own training data, test data and settings. All ${paperLists} top-ten lists matched the authors’ implementation in order. These results measure product recommendations separately from the video test above.`,
-      `논문 표 1의 Amazon 데이터셋 세 개에서 PCTM 결과를 재현했습니다. 각각 논문과 같은 학습 자료, 평가 자료, 설정을 썼습니다. 추천 목록 ${paperLists}개가 모두 원본과 순서까지 일치했습니다. 이 실험은 상품 추천을 평가하므로 위의 영상 추천과 점수를 직접 비교할 수 없습니다.`
-    )}</p>
-    <ul>
-      {paperResults.map(([name, model]) => (
-        <li><strong>{name.charAt(0).toUpperCase() + name.slice(1)}</strong>
-          {t(` · ${count(model.matching)} lists`, ` · 추천 목록 ${count(model.matching)}개`)}
-          {' · NDCG@10 ' + model.ndcg.toFixed(4)}
-        </li>
-      ))}
-    </ul>
-    <p>{t(
-      'All three scores match Table 1 to four decimal places. We have not run either original MovieLens dataset.',
-      '세 점수 모두 소수점 넷째 자리까지 논문과 같습니다. MovieLens 원본 데이터셋 두 개는 아직 실험하지 않았습니다.'
-    )} <a href="https://arxiv.org/html/2608.19833v1">{t('Paper', '논문 보기')}</a> · <a href="https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#reproduce-the-amazon-results">{t('Reproduce these results', '실험 재현 방법')}</a></p>
-
-    <h2>{t('What changed with the demo filter?', '데모 필터를 적용하면 어떻게 달라지나요?')}</h2>
-    <p>{t(
-      `The separate KuaiRand research demo filters the earlier approximation. The filter keeps a pair like A → C only if at least five different people watched it in that order. That added ${filterHits} hits, but the number of distinct videos fell from ${count(approximation.unique)} to ${count(demo.unique)}.`,
-      `KuaiRand 로컬 실험에서는 이전 근사 방식에 필터를 적용합니다. A 다음에 C를 본 사람이 5명 이상일 때만 A와 C의 연결을 남깁니다. 적중 수는 ${filterHits}건 늘었지만 추천한 영상의 종류는 ${count(approximation.unique)}개에서 ${count(demo.unique)}개로 줄었습니다.`
-    )}</p>
-    <p>{t('The fictional demo uses the same PCTM as the server and applies no such filter.', '가상 영상 데모는 서버와 같은 PCTM을 사용하며 이 필터를 적용하지 않습니다.')}</p>
-    <details>
-      <summary>{t('How large was the gain over seven-day popularity?', '7일 인기순과의 차이는 얼마나 컸나요?')}</summary>
-      <p>{t(
-        `With the filter, Hit@10 was ${points} percentage points higher and NDCG@10 was ${gain} higher. We resampled viewers 2,000 times, keeping both scores for each person together. The 95% paired bootstrap interval for the NDCG@10 difference was ${interval}.`,
-        `필터를 적용한 개인화 추천은 7일 인기순보다 적중률이 ${points}%포인트, NDCG@10이 ${gain} 높았습니다. 차이가 얼마나 달라질 수 있는지 알아보려고 각 시청자의 두 점수를 한 쌍으로 묶어 시청자 표본을 2,000번 다시 뽑았습니다. NDCG@10 차이의 95% 부트스트랩 구간은 ${interval}이었습니다.`
-      )}</p>
-    </details>
+    <p><a href={ko ? '/ko/docs/ranking/' : '/docs/ranking/'}>{t('See how PCTM ranks two videos', '영상 두 개로 PCTM 계산 과정 살펴보기')}</a> · <a href={ko ? '/ko/demo/' : '/demo/'}>{t('Try the demo', '데모 체험하기')}</a></p>
 
     <h2>{t('What if you have fewer watches?', '시청 기록이 적어도 개인화가 유리할까요?')}</h2>
     <p>{t(
       'We tested the server’s PCTM on six smaller samples. Seven-day popularity predicted more next videos in five of them. With 5,000 watches, popularity won all three times. With 50,000 watches, PCTM led once, by two hits out of 2,509 viewers.',
       '서버와 같은 PCTM을 작은 표본 여섯 개에서 시험했습니다. 여섯 표본 중 다섯 개에서 7일 인기순의 적중률이 더 높았습니다. 시청 5천 건으로 학습했을 때는 세 번 모두 인기순이 앞섰습니다. 5만 건으로 학습했을 때는 한 번만 PCTM이 앞섰고, 그때도 시청자 2,509명 중 2명을 더 맞혔습니다.'
     )}</p>
-    <p>{t(
-      'Each sample includes different viewers and videos, so compare methods within the same sample. For a small service, start with popularity and test on your own data before switching.',
-      '표본마다 시청자와 영상 구성이 다르므로 같은 표본 안에서 점수를 비교하세요. 작은 서비스라면 인기순으로 시작하고 실제 시청 기록으로 비교한 뒤 개인화로 전환하세요.'
-    )}</p>
+    <details>
+      <summary>{t('Compare hits in all six samples', '여섯 표본의 적중 수 비교하기')}</summary>
+      <p>{t(
+        'A seed determines which videos and viewers we pick from the training period. We selected up to 500 videos for 5,000 watches or 3,000 videos for 50,000 watches. Within those videos we kept whole viewer histories until we reached the watch budget.',
+        '시드는 학습 기간에서 영상과 시청자를 뽑는 순서를 정하는 숫자입니다. 시청 5천 건을 뽑을 때는 최대 500편, 5만 건을 뽑을 때는 최대 3천 편을 골랐습니다. 이 영상들에 대한 시청 기록을 한 사람씩 통째로 더해 목표 건수를 채웠습니다.'
+      )}</p>
+      <SampleResults ko={ko} />
+      <p>{t(
+        'We kept each viewer’s original first test watch. Each hit counts one viewer whose next video appeared in the top ten. Samples can overlap and the eligible viewers change, so compare the two hit counts within each row.',
+        '평가 기간에 각 시청자가 처음 본 영상은 그대로 두었습니다. 그 영상이 추천 10개 안에 들면 한 건으로 셉니다. 표본끼리 겹칠 수 있고 평가 인원도 달라지므로 같은 행 안에서 두 적중 수를 비교하세요.'
+      )}</p>
+    </details>
     <p><a href={ko ? '/ko/docs/data/' : '/docs/data/'}>{t('Compare methods on your own watch history', '내 시청 기록으로 두 방식 비교하기')}</a></p>
 
-    <h2>{t('Which watches counted?', '어떤 기록으로 평가했나요?')}</h2>
+    <h2>{t('What changed over six days?', '학습한 지 6일이 지나면 어떻게 되나요?')}</h2>
+    <p>{t(
+      `In a separate experiment we predicted ${count(watches)} watches by ${count(replay.viewers)} viewers on April 28, May 1 and May 5, 2022. We updated each history after every prediction. Across all watches, NDCG@10 was ${average('fresh').toFixed(5)} for a model trained at midnight and ${average('sixDays').toFixed(5)} for a six-day-old model, a drop of ${decline}%. Seven-day popularity scored ${average('popular').toFixed(5)}.`,
+      `별도 실험에서 2022년 4월 28일, 5월 1일, 5월 5일에 시청자 ${count(replay.viewers)}명이 본 영상 ${count(watches)}건을 예측했습니다. 매번 예측을 마친 뒤 방금 본 영상을 기록에 추가했습니다. 전체 시청 건의 평균 NDCG@10은 당일 자정에 학습한 모델이 ${average('fresh').toFixed(5)}, 6일 전에 학습한 모델이 ${average('sixDays').toFixed(5)}였습니다. 6일 전 모델이 ${decline}% 낮았습니다. 7일 인기순은 ${average('popular').toFixed(5)}였습니다.`
+    )}</p>
+    <details>
+      <summary>{t('How we replayed each day', '날짜별 실험 조건과 해석')}</summary>
+      <p>{t(
+        'Both models learned from up to 28 days of earlier watches. The older one saw fewer watches on all three dates because the archive starts on April 8. We cannot tell how much of the difference comes from model age alone. These dates also overlap the first experiment.',
+        '각 모델은 학습 시점 직전 최대 28일간의 시청 기록을 사용했습니다. 데이터가 4월 8일부터 시작해서 세 날짜 모두 6일 전 모델이 학습한 시청 건수가 더 적습니다. 학습 시점이 얼마나 영향을 줬는지 따로 판단하기 어렵습니다. 첫 실험과 날짜도 겹칩니다.'
+      )}</p>
+      <p>{t(
+        `We included repeats and videos absent from training. For the ${count(watches - personalized)} requests without history we used popularity, updated hourly. For the rest we used the authors’ PCTM with updated histories. Across the two fits per day, ${count(personalized * 2)} personalized lists and ${count(personalized * 20)} scores matched the reference. We count these separately from the fixed-history runs below.`,
+        `다시 본 영상이나 학습 당시에 없던 영상도 평가했습니다. 이력이 없는 ${count(watches - personalized)}건에는 한 시간마다 갱신하는 인기순을 적용했습니다. 나머지는 시청 이력을 갱신하며 저자의 PCTM으로 계산했습니다. 두 모델을 합쳐 개인화 목록 ${count(personalized * 2)}개와 점수 ${count(personalized * 20)}개가 원본과 일치했습니다. 아래 고정 이력 실험과 별도로 집계했습니다.`
+      )} <a href={`${reports}/replay.json`}>{t('Daily results', '날짜별 결과')}</a></p>
+    </details>
+
+    <h2 id="comparison">{t('Did rankings and scores match the reference?', '원본 구현과 순위·점수가 같았나요?')}</h2>
+    <p>{t(
+      `We compared native Rust and WebAssembly with Spotify Research’s Python implementation on Linux x86-64. Across ${runs} PCTM runs, all ${count(lists)} top-ten lists matched in ID and order. All ${count(lists * 10)} returned scores matched bit for bit in float32.`,
+      `Linux x86-64에서 Rust와 WebAssembly의 결과를 Spotify Research의 Python 구현과 대조했습니다. PCTM 실험 ${runs}건에서 상위 10개 추천 목록 ${count(lists)}개가 모두 ID와 순서까지 일치했습니다. 반환한 점수 ${count(lists * 10)}개도 32비트 부동소수점(float32) 값의 모든 비트가 일치했습니다.`
+    )}</p>
+    <p>{t(
+      'A viewer can contribute one list per run. Only one run appears as Server PCTM in the main table.',
+      '같은 사람에게 추천해도 실험이 다르면 별개 목록으로 셉니다. 첫 표의 서버 PCTM 행은 그중 한 실험의 결과입니다.'
+    )}</p>
+    <ul>
+      <li>{t(
+        `KuaiRand-Pure · Five settings × ${viewers} viewers gave ${count(fullLists)} lists.`,
+        `KuaiRand-Pure · 시청자 ${viewers}명에게 설정 다섯 가지를 적용해 추천 목록 ${count(fullLists)}개를 비교했습니다.`
+      )} <a href={`${reports}/pctm.json`}>{t('See all five results', '설정별 결과')}</a></li>
+      <li>{t(
+        `Smaller KuaiRand samples · Six runs with ml1m added ${count(sampleLists)} lists.`,
+        `KuaiRand 소표본 · 여섯 표본에 ml1m을 적용해 추천 목록 ${count(sampleLists)}개를 비교했습니다.`
+      )}</li>
+      <li>{t(
+        `Amazon · Three original paper splits contributed ${count(paperLists)} lists.`,
+        `Amazon · 논문에 쓴 데이터셋 세 개에서 추천 목록 ${count(paperLists)}개를 비교했습니다.`
+      )} <a href={`${reports}/pctm-paper.json`}>{t('See the Amazon results', 'Amazon 결과')}</a></li>
+    </ul>
+    <details>
+      <summary>{t('See the three Amazon scores from Table 1', '논문 표 1의 Amazon 점수 세 개 보기')}</summary>
+      <p>{t(
+        'We reproduced three PCTM rows in Table 1 using the original Amazon product interactions. Each dataset uses its own settings and holds out the last eligible interaction per user. These NDCG@10 values match the paper to four decimal places.',
+        '논문 표 1에서 Amazon 상품 기록을 사용한 PCTM 결과 세 개를 재현했습니다. 데이터셋별로 논문의 설정을 적용하고 사용자마다 조건에 맞는 마지막 상품 기록을 정답으로 남겼습니다. 아래 NDCG@10은 논문과 소수점 넷째 자리까지 일치합니다.'
+      )}</p>
+      <ul>
+        {paperResults.map(([name, model]) => (
+          <li><strong>{name.charAt(0).toUpperCase() + name.slice(1)}</strong>
+            {t(` · ${count(model.matching)} lists`, ` · 추천 목록 ${count(model.matching)}개`)}
+            {' · NDCG@10 ' + model.ndcg.toFixed(4)}
+          </li>
+        ))}
+      </ul>
+    </details>
+    <p>{t(
+      'We have not run the original MovieLens datasets or the paper’s other models. The bit comparison covers the returned items on these inputs.',
+      'MovieLens 원본 데이터셋 두 개와 논문의 다른 모델은 아직 실행하지 않았습니다. 비트 단위 비교는 이 실험에서 반환된 항목에 한정됩니다.'
+    )} <a href="https://arxiv.org/html/2608.19833v1">{t('Paper', '논문')}</a> · <a href={upstream}>{t('Reference code', '원본 코드')} <code>{reference.commit.slice(0, 7)}</code></a></p>
+
+    <h2>{t('Which KuaiRand watches counted?', 'KuaiRand에서 어떤 기록을 골랐나요?')}</h2>
     <ol>
       <li>{t(
         'We used the regular KuaiRand-Pure feed. We kept videos with positive duration marked as long views and removed random insertions, duplicate records and watches whose order was ambiguous.',
@@ -132,19 +180,26 @@ const interval = demo.diff_vs_pop.map(value => value.toFixed(5)).join('–')
         '모든 방식이 같은 시점을 기준으로 남은 시청자에게 아직 보지 않은 영상 10개씩을 추천했습니다. 영상 분류와 길이는 순위에 반영하지 않았습니다.'
       )}</li>
     </ol>
+
+    <h2>{t('How do the last two rows differ?', '첫 표의 마지막 두 행은 어떻게 다른가요?')}</h2>
     <p>{t(
-      'The original feed influenced which short videos people saw. This offline test cannot tell us whether the same method will increase clicks, plays or watch time on your service.',
-      '기존 피드가 어떤 짧은 영상을 보여줬는지에 따라 시청 기록도 달라집니다. 이 오프라인 실험만으로는 다른 서비스에서 클릭 수, 재생 수, 시청 시간이 늘어날지 알 수 없습니다.'
+      `Our earlier approximation considers up to 20 recent watches and keeps up to 100 links per video. It skips the popularity adjustment and fills gaps with popular videos. Server PCTM had ${fewerHits} fewer hits but recommended ${count(pctm.unique)} distinct videos, up from ${count(approximation.unique)}.`,
+      `이전 근사 방식은 최근 시청 기록 20건만 보고 영상마다 연결을 최대 100개 남깁니다. 시청 횟수에 따른 가산점 없이 빈자리를 인기순으로 채웁니다. 서버 PCTM은 이 방식보다 적중 수가 ${fewerHits}건 적었지만 추천한 영상의 종류는 ${count(approximation.unique)}개에서 ${count(pctm.unique)}개로 늘었습니다.`
     )}</p>
+    <p>{t(
+      `A local KuaiRand experiment kept a link like A → C only if at least five viewers watched the pair in that order. That added ${filterHits} hits, but the number of distinct videos fell from ${count(approximation.unique)} to ${count(demo.unique)}.`,
+      `KuaiRand 로컬 실험에서는 이전 근사 방식에 필터를 적용합니다. A 다음에 C를 본 사람이 5명 이상일 때만 A와 C의 연결을 남깁니다. 적중 수는 ${filterHits}건 늘었지만 추천한 영상의 종류는 ${count(approximation.unique)}개에서 ${count(demo.unique)}개로 줄었습니다.`
+    )}</p>
+    <p>{t('The public demo uses fictional histories and the server’s PCTM without this filter.', '가상 영상 데모는 서버와 같은 PCTM을 사용하며 이 필터를 적용하지 않습니다.')}</p>
     <details>
       <summary>{t('How we calculated the earlier approximation', '이전 근사 방식의 점수 계산 방법')}</summary>
       <p>{t(
-        'This calculation applies to the last two rows of the table.',
-        '표에서 마지막 두 행에 해당하는 계산입니다.'
+        'This calculation applies to the last two rows of the main table.',
+        '첫 표에서 마지막 두 행에 해당하는 계산입니다.'
       )}</p>
       <p>{t(
-        `For each video, look at the next 20 watches by the same viewer. A video d positions later adds 1/d to that pair’s count. Keep the 100 strongest links per source and score each as log(1 + count × ${benchmark.catalog} / 150). Apply the optional demo filter after this cutoff.`,
-        `각 영상에서 같은 시청자가 이어서 본 영상 최대 20개를 살펴봅니다. d번째 뒤에 나온 영상과의 연결에 1/d를 더합니다. 영상마다 합계가 큰 순으로 100개까지 남기고 log(1 + 합계 × ${benchmark.catalog} / 150)로 점수를 계산합니다. 데모 필터는 이 단계가 끝난 뒤 적용합니다.`
+        `For each video, look at the next 20 watches by the same viewer. A video d positions later adds 1/d to that pair’s count. Keep the 100 strongest links per source and score each as log(1 + count × ${benchmark.catalog} / 150). Apply the optional research filter after this cutoff.`,
+        `각 영상에서 같은 시청자가 이어서 본 영상 최대 20개를 살펴봅니다. d번째 뒤에 나온 영상과의 연결에 1/d를 더합니다. 영상마다 합계가 큰 순으로 100개까지 남기고 log(1 + 합계 × ${benchmark.catalog} / 150)로 점수를 계산합니다. 연구용 필터는 이 단계가 끝난 뒤 적용합니다.`
       )}</p>
       <p>{t(
         'The latest seven watches receive 80% of the weight. Each step back multiplies the weight by 0.6. Up to 13 older watches split the rest evenly. With seven or fewer watches, those watches share all the weight. We break ties by the SHA-256 hash of the video ID, exclude watched videos and fill gaps with popular videos.',
@@ -153,33 +208,87 @@ const interval = demo.diff_vs_pop.map(value => value.toFixed(5)).join('–')
     </details>
 
     <details>
-      <summary>{t('Reproduce the experiment', '실험 재현하기')}</summary>
+      <summary>{t('How did the filtered approximation compare with seven-day popularity?', '필터를 적용한 근사 방식과 7일 인기순의 차이는 얼마나 컸나요?')}</summary>
       <p>{t(
-        'Install Git, curl, Node.js, pnpm, rustup and uv. These commands download the KuaiRand-Pure archive and build both engines. The Python reference runs locally through uv.',
-        'Git, curl, Node.js, pnpm, rustup과 uv를 준비하세요. 아래 명령은 KuaiRand-Pure 원본 파일을 내려받고 두 엔진을 빌드합니다. 비교 기준인 Python 코드는 uv로 로컬에서 실행합니다.'
+        `With the filter, Hit@10 was ${points} percentage points higher and NDCG@10 was ${gain} higher. We resampled viewers 2,000 times, keeping both scores for each person together. The 95% paired bootstrap interval for the NDCG@10 difference was ${interval}.`,
+        `필터를 적용한 근사 방식은 7일 인기순보다 적중률이 ${points}%포인트, NDCG@10이 ${gain} 높았습니다. 차이가 얼마나 달라질 수 있는지 알아보려고 각 시청자의 두 점수를 한 쌍으로 묶어 시청자 표본을 2,000번 다시 뽑았습니다. NDCG@10 차이의 95% 부트스트랩 구간은 ${interval}이었습니다.`
+      )}</p>
+    </details>
+
+    <h2 id="reproduce">{t('Reproduce the results', '실험 재현하기')}</h2>
+    <p>{t(
+      'Use Linux x86-64. We tested on Ubuntu 24.04 with glibc 2.39, Python 3.10.12 and NumPy 1.26.4. Even the last bit can change a close ranking. On macOS ARM64 the same Python code changed one of the 19,183 ml1m lists without changing the hit count.',
+      'Linux x86-64를 사용하세요. 검증 환경은 Ubuntu 24.04, glibc 2.39, Python 3.10.12, NumPy 1.26.4입니다. 점수가 비슷하면 마지막 한 비트 차이로도 순위가 바뀝니다. 같은 Python 코드를 macOS ARM64에서 돌렸을 때 ml1m 목록 19,183개 중 하나가 달랐고 적중 수는 같았습니다.'
+    )}</p>
+    <p>{t(
+      'Run step 1 in Bash, then choose either dataset or run both in the same shell. Use Git, curl, a C compiler, rustup, Node.js 26.15.0, pnpm 12.29.0 and uv 0.13.10. Keep the authors’ checkout clean.',
+      'Bash에서 1단계를 마친 뒤 같은 셸에서 원하는 데이터셋만 실행하거나 둘 다 실행하세요. Git, curl, C 컴파일러, rustup, Node.js 26.15.0, pnpm 12.29.0, uv 0.13.10이 필요합니다. 비교용 원본 코드는 수정하지 마세요.'
+    )}</p>
+
+    <details>
+      <summary>{t('1. Build the engines and run the CI check', '1. 엔진 빌드와 CI 검사')}</summary>
+      <p>{t(
+        'Start with a fresh copy of OpenRecommender. Record the revision printed by Git. These commands build native Rust and Wasm, pin the authors’ code and use the same OpenBLAS, OpenMP and CPU settings as CI.',
+        'OpenRecommender를 새로 내려받고 Git이 출력하는 커밋을 기록하세요. Rust와 Wasm을 빌드하고 저자의 코드 버전을 고정합니다. CI와 같이 OpenBLAS와 OpenMP의 스레드를 하나씩으로 제한하고 CPU 연산 설정을 맞춥니다.'
       )}</p>
       <pre><code>git clone https://github.com/open-recommender/open-recommender.git
 cd open-recommender
+git rev-parse HEAD
 rustup toolchain install 1.100.1 --profile minimal
 export RUSTUP_TOOLCHAIN=1.100.1
 rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-bindgen-cli --version 0.2.130
 pnpm install --frozen-lockfile --ignore-scripts
-mkdir -p .tools
-curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
 cargo build --release --locked
 pnpm build:engine
+mkdir -p .tools
 git clone https://github.com/spotify-research/sequential-capacity-probes.git .tools/probes
 git -C .tools/probes checkout --detach {reference.commit}
-uv run --no-project --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
-pnpm benchmark .tools/KuaiRand-Pure.tar.gz</code></pre>
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+if grep -qw avx512f /proc/cpuinfo; then export NPY_DISABLE_CPU_FEATURES=AVX512F,AVX512_SKX; fi
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes</code></pre>
+      <p>{t(
+        'CI uses synthetic histories, including 1–201 watches and request limits of 1–50. These checks are separate from the dataset totals. A missing ID, a changed rank, a non-finite score or a single changed float32 bit fails the comparison.',
+        'CI는 합성 기록을 사용해 시청 기록 길이 1~201건과 요청 수량 1~50개를 검사합니다. 이 검사는 위의 실험 합계에서 제외했습니다. ID가 빠지거나 순위가 달라지거나 점수가 유한하지 않거나 float32의 한 비트라도 다르면 검사에 실패합니다.'
+      )} <a href={`${reports}/pctm.py`}>{t('Comparison script', '비교 스크립트')}</a></p>
+    </details>
+
+    <details>
+      <summary>{t('2. KuaiRand-Pure · Main table and smaller samples', '2. KuaiRand-Pure · 첫 표와 소표본')}</summary>
+      <pre><code>curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
+UV_PYTHON=3.10.12 pnpm benchmark .tools/KuaiRand-Pure.tar.gz
+uv run --no-project --python 3.10.12 --script benchmarks/replay.py .tools/probes .tools/KuaiRand-Pure.tar.gz --api</code></pre>
       <p><a href="https://zenodo.org/records/10439422">KuaiRand-Pure.tar.gz</a> · SHA-256 <code>{reference.inputSha256}</code></p>
       <p>{t(
-        `The first check compares the lists for each of ${count(pctm.matching)} viewers and verifies benchmarks/pctm.json. The final command runs the baselines and earlier approximations and writes benchmarks/dist/results.json.`,
-        `첫 번째 검사는 시청자 ${count(pctm.matching)}명의 추천 목록을 비교하고 benchmarks/pctm.json의 결과와 일치하는지 확인합니다. 마지막 명령은 인기순, 마지막 영상 기준, 이전 근사 방식으로 계산한 결과를 benchmarks/dist/results.json에 저장합니다.`
+        'The PCTM script checks the archive, all five settings and the six smaller samples against pctm.json. The pnpm command checks the simple methods and earlier approximations against expected.json and writes benchmarks/dist/results.json. The last command replays the three dates and checks the local SQLite API against each reference list.',
+        'PCTM 스크립트는 원본 파일의 해시를 확인하고 다섯 가지 설정과 소표본 여섯 개의 결과를 pctm.json과 대조합니다. pnpm 명령은 인기순, 마지막 영상 기준, 이전 근사 방식의 결과를 expected.json과 대조한 뒤 benchmarks/dist/results.json에 저장합니다. 마지막 명령은 세 날짜의 기록을 순서대로 재생해 로컬 SQLite API의 응답을 원본 목록과 하나씩 대조합니다.'
       )}</p>
     </details>
-    <h2>{t('Data and attribution', '데이터 출처')}</h2>
+
+    <details>
+      <summary>{t('3. Amazon · Three rows from Table 1', '3. Amazon · 논문 표 1의 세 결과')}</summary>
+      <p>{t(
+        'Step 1 is enough to start. The authors’ scripts prepare Beauty, Sports and Toys from the public S3Rec files. Check the source terms before using the data and keep it out of releases.',
+        '1단계만 마치면 실행할 수 있습니다. 논문 저자의 스크립트가 S3Rec 공개 파일에서 Beauty, Sports, Toys 데이터를 준비합니다. 사용 전에 원본 이용 조건을 확인하고 데이터를 배포물에서 제외하세요.'
+      )} <a href="https://github.com/RUCAIBox/CIKM2020-S3Rec/tree/2a81540ae18615d88ef88227b0c066e5b74781e5/data">{t('S3Rec inputs', 'S3Rec 원본')}</a></p>
+      <pre><code>(
+  cd .tools/probes
+  export PYTHONPATH="$PWD/src"
+  uv run --no-project --python 3.10.12 scripts/setup_dependency.py
+  uv run --no-project --python 3.10.12 \
+    --with numpy==1.26.4 --with pandas==2.3.3 --with scipy==1.12.0 \
+    --with rectools==0.13.0 --with PyYAML==6.0.2 --with requests==2.34.2 \
+    scripts/prepare_data.py --source public --datasets s3_beauty s3_sports s3_toys
+)
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes .tools/probes/data/processed \
+  --table1 beauty sports toys</code></pre>
+      <p>{t(
+        'The script checks the original split hashes and row counts. It compares every returned list and score, then checks Recall@10 and NDCG@10 against the authors’ recorded values within 1e-12.',
+        '스크립트는 원본 학습·평가 파일의 해시와 행 수를 확인합니다. 반환한 목록과 점수를 하나씩 비교한 뒤 Recall@10과 NDCG@10이 저자가 기록한 값과 1e-12 이내로 일치하는지 확인합니다.'
+      )}</p>
+    </details>
+    <h2>{t('KuaiRand data and local research demo', 'KuaiRand 출처와 로컬 연구용 데모')}</h2>
     <Credit />
   </article>
 </Layout>

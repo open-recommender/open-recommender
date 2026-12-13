@@ -125,11 +125,13 @@ function cleanup(project: Project, now: number) {
   const cutoff = now - RETENTION
   db.run(sql`DELETE FROM receipts WHERE project=${id} AND received<=${now - DAY}`)
   db.run(sql`DELETE FROM deletions WHERE project=${id} AND expires<=${now}`)
-  const expired = db.run(sql`DELETE FROM events WHERE project=${id} AND received<=${cutoff}`)
+  // Only a watch leaving the training set changes the model input.
+  db.run(sql`UPDATE projects SET revision=revision+1 WHERE id=${id}
+    AND EXISTS(SELECT 1 FROM events WHERE project=${id} AND watched<=${cutoff})`)
+  db.run(sql`DELETE FROM events WHERE project=${id} AND received<=${cutoff}`)
   // Late arrivals keep only a receipt until their retry window ends.
-  const late = db.run(sql`UPDATE events SET event=NULL,user=NULL,item=NULL,watched=NULL
+  db.run(sql`UPDATE events SET event=NULL,user=NULL,item=NULL,watched=NULL
     WHERE project=${id} AND watched<=${cutoff}`)
-  if (expired.changes || late.changes) project.queries.changed.run()
 }
 
 function status(project: Project, now: number) {

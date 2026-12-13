@@ -67,9 +67,6 @@ function flush(batch: string[], results: ReturnType<typeof engine.rank>[]) {
   results.length = 0
 }
 
-const replay = process.argv.includes('--replay')
-let hits = 0
-let dcg = 0
 let model: ReturnType<typeof dataset> | undefined
 let compared = 0
 let mismatches = 0
@@ -87,17 +84,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const result = engine.rank(query)
   if (result.strategy === 'personalized') personalized++
   if (result.items.length === 0) empty++
-  if (replay) {
-    const [target] = expected
-    assert.ok(expected.length === 1 && target !== undefined && !history.includes(target))
-    assert.ok(result.items.length === 10 && new Set(result.items).size === 10)
-    assert.ok(result.items.every((id) => !history.includes(id)))
-    const rank = result.items.indexOf(target)
-    if (rank >= 0) {
-      hits++
-      dcg += 1 / Math.log2(rank + 2)
-    }
-  } else if (result.items.join(',') !== expected.join(',')) mismatches++
+  if (result.items.join(',') !== expected.join(',')) mismatches++
   compared++
   results.push(result)
   queries.push(JSON.stringify(query))
@@ -105,7 +92,5 @@ for await (const line of createInterface({ input: process.stdin })) {
 }
 if (queries.length > 0) flush(queries, results)
 assert.ok(compared > 0)
-const report = replay
-  ? { compared, hits, dcg, personalized }
-  : { compared, mismatches, personalized, empty }
+const report = { compared, mismatches, personalized, empty }
 process.stdout.write(JSON.stringify(report) + '\n')

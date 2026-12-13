@@ -6,7 +6,7 @@ OpenRecommender implements the Probabilistic Collaborative Transition Model from
 
 ### What matched
 
-The authors’ code on Linux x86-64, native Rust and Wasm returned the same **181,357 ordered top tens** across the Amazon and KuaiRand runs below. This counts predictions, including repeated viewers across runs. The [authors’ run metadata](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/artifacts/table1-clean-room/model-metadata/beauty/pctm.json) identifies Linux x86-64 as the reference platform.
+The authors’ code on Linux x86-64, native Rust and Wasm returned the same **181,357 ordered top tens** across the Amazon and KuaiRand holdouts below. The [separate replay](#final-day-before-a-weekly-refresh) adds 28,406 personalized predictions with changing histories. This counts predictions, including repeated viewers across runs. The [authors’ run metadata](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/artifacts/table1-clean-room/model-metadata/beauty/pctm.json) identifies Linux x86-64 as the reference platform.
 
 All **1,813,570 returned scores** matched the Linux reference bit for bit in float32, including 274,100 with the API’s ML1M settings. Native Rust and Wasm emitted identical results. The check rejects any changed ID, rank or score bit, as well as non-finite values. These results cover the returned items on the tested inputs.
 
@@ -181,24 +181,27 @@ Across all 10,067 first watches per sample, including excluded viewers, the 20 �
 
 ## Final day before a weekly refresh
 
-After building both engines, run this separate replay. It prints one aggregate per day and a pooled result.
+With the same pinned checkout and engines as [the holdouts](#reproduce-locally), run the rolling experiment. The first command uses only synthetic watches, as in CI. The second checks the [daily results and ordered-list hashes](replay.json). Include `--api` to send recommendations and subsequent watches through the local HTTP handlers and compare each ordered response. This additional check rebuilds six in-memory SQLite databases.
 
 ```sh
-uv run --no-project --script benchmarks/replay.py .tools/KuaiRand-Pure.tar.gz
+uv run --no-project --python 3.10.12 --script benchmarks/replay.py .tools/probes
+uv run --no-project --python 3.10.12 --script benchmarks/replay.py .tools/probes .tools/KuaiRand-Pure.tar.gz --api
 ```
 
-Each date simulates the last day of a weekly cycle. At midnight UTC+8, compare a fresh model with one trained six days earlier. Both use the preceding 14 days at their own training time. Update seven-day popularity at midnight for the baseline and both models' fallback. Keep the catalog fixed to videos observed before midnight. Score each viewer's watches in order, then append each watch immediately, including skipped targets. Use their latest 20 watches to score and exclude all their previous watches since April 8.
+Predict each next long view immediately before it happens. Then append the watch to that viewer’s history. The fresh PCTM model trains at midnight UTC+8. Its comparison model trains six days earlier. Each fit sees up to 28 days of prior events, limited by the start of the archive. Both use the authors’ ML1M settings and the full catalog from their own fit. Both score up to 200 recent watches and exclude every previously watched video in the retained history.
 
-| 2022            | Eligible | Viewers | Popular NDCG@10 |   Fresh | Six days old | Relative change |
-| --------------- | -------: | ------: | --------------: | ------: | -----------: | --------------: |
-| Apr 28          |    3,893 |   3,200 |         0.02740 | 0.03367 |      0.03447 |          +2.37% |
-| May 1           |    6,368 |   4,457 |         0.02800 | 0.04378 |      0.04530 |          +3.47% |
-| May 5           |    3,911 |   3,075 |         0.03000 | 0.03266 |      0.03534 |          +8.18% |
-| Pooled by watch |   14,172 |   8,766 |         0.02839 | 0.03793 |      0.03957 |          +4.32% |
+The authors’ experiments use fixed histories. For this service experiment we update the input to their history and scoring functions. A video new since training occupies its real position in the history but adds no transition evidence. Seven-day popularity is recomputed hourly, using only past watches. It supplies the baseline and the recommendations for 212 requests without history.
 
-Of 14,415 watches, skip 212 without history, 24 outside the catalog and seven repeats, in that order. 3,477 predictions used an earlier watch from the same day. Popularity, fresh and older models hit 811, 1,063 and 1,069 targets in the top ten respectively. Native Rust and Wasm agreed on all 28,344 rankings. Each contained ten distinct, unseen IDs.
+| 2022            | Watches | Viewers | Popular NDCG@10 |   Fresh | Six days old | Relative change |
+| --------------- | ------: | ------: | --------------: | ------: | -----------: | --------------: |
+| Apr 28          |   3,971 |   3,269 |         0.02748 | 0.04002 |      0.03606 |          −9.89% |
+| May 1           |   6,477 |   4,539 |         0.02991 | 0.05016 |      0.04602 |          −8.25% |
+| May 5           |   3,967 |   3,126 |         0.03044 | 0.04214 |      0.04064 |          −3.57% |
+| Pooled by watch |  14,415 |   8,943 |         0.02939 | 0.04516 |      0.04180 |          −7.45% |
 
-We observed no NDCG decline on these dates. The older snapshots also had more training data on every date, including 353,332 versus 140,786 watches on April 28. This confounds model age with sample size. Viewers can recur, the windows overlap the frozen experiment and the archive limits training to short windows. Test the refresh schedule on an independent period before choosing a cadence.
+All 14,415 watches count, including seven repeats. Of these, 3,481 predictions had earlier history from the same day. Popularity, fresh and older models hit 839, 1,274 and 1,167 targets respectively. Each model issued 14,203 personalized lists. Across both, all 28,406 lists and 284,060 returned scores matched the authors’ Linux implementation. The 424 popularity responses are separate from that comparison.
+
+The older fit scored lower on all three dates. It also saw fewer watches, including 353,332 versus 387,703 on April 28. We cannot separate the effects of age and training volume here. Viewers recur and the dates overlap the frozen experiment. Test another period before choosing a refresh schedule.
 
 ## Attribution
 
