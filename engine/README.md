@@ -1,6 +1,40 @@
 # Recommendation engine
 
-Run from the repository root. The native CLI and WebAssembly module use the same Rust functions.
+Fit and query a Probabilistic Collaborative Transition Model (PCTM) in a Rust
+process, from the native command line or in WebAssembly.
+
+## Embed in Rust
+
+Add the engine as a Cargo dependency from the project's Git repository.
+
+```toml
+[dependencies]
+recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.2.0" }
+```
+
+```rust
+use recommender_engine::{Pctm, PctmError, Profile};
+
+fn main() -> Result<(), PctmError> {
+    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
+    let items = model.recommend(&["A"], &[], 2)?;
+    assert_eq!(items.iter().map(|item| item.id).collect::<Vec<_>>(), ["C", "B"]);
+    Ok(())
+}
+```
+
+Pass one oldest-first history per user when fitting. The fitted model owns its
+catalogue and can serve many queries. Pass an oldest-first query history, any
+additional exclusions, and a limit from 1 to 50. The returned recommendations
+contain IDs borrowed from the model and scores for that query. The entire query
+history is excluded, and the result can have fewer items than requested.
+
+Run the embedded example from this repository with
+`cargo run -p recommender-engine --example embedded`.
+
+## Build the CLI and WebAssembly module
+
+Run from the repository root.
 
 ```sh
 cargo test --workspace --locked

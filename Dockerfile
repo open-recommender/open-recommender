@@ -25,6 +25,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches/ ./patches/
 COPY site/package.json ./site/
 COPY sdk/package.json ./sdk/
+COPY core/package.json ./core/
 RUN npm install --global --ignore-scripts --no-fund --no-audit pnpm@12.29.0 \
     && pnpm --filter @open-recommender/open-recommender install --prod --frozen-lockfile --ignore-scripts
 
@@ -35,7 +36,7 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY --chmod=u=rwX,go=rX package.json server.ts LICENSE site/static/NOTICE.txt ./
 COPY --chmod=u=rwX,go=rX api/ ./api/
 COPY --chmod=u=rwX,go=rX runtime/ ./runtime/
-COPY --from=engine /app/engine/dist/engine.js /app/engine/dist/engine_bg.wasm ./engine/dist/
+COPY --from=engine /app/engine/dist/engine.js /app/engine/dist/engine.d.ts /app/engine/dist/engine_bg.wasm ./engine/dist/
 COPY --chmod=u=rwX,go=rX sdk/index.ts ./sdk/
 COPY --chmod=u=rwX,go=rX scripts/baselines.ts scripts/compare.ts scripts/events.ts scripts/import.ts scripts/migrate.ts scripts/paired.ts scripts/snapshot.ts ./scripts/
 ENV HOST=0.0.0.0 DB_PATH=/data/recommender.sqlite

@@ -27,6 +27,12 @@ const next = await client.recommend('viewer-42', { limit: 3 })
 
 [Set up the TypeScript SDK](./sdk/) · [See a working example](./integration/)
 
+## Embed the engine
+
+Use the v0.2 engine from source to rank item IDs in a Node.js or Rust process. Your app supplies the ordered watch histories and controls when to fit a new model. If you want to record watches and serve recommendations over HTTP, run the v0.1.0 server below.
+
+[Embed the engine in Node.js or Rust](./embedded/)
+
 ## Run locally
 
 Use Docker and curl in a Bash or Zsh terminal. For the release image, also use `shasum`. Start with port 8787 free and a fresh Docker volume named `recommender`.

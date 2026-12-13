@@ -1,0 +1,23 @@
+{
+  "name": "@open-recommender/core",
+  "version": "0.2.0",
+  "description": "Train and rank PCTM recommendations locally in Node.js with Rust and WebAssembly.",
+  "license": "Apache-2.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "imports": {
+    "#engine": "./dist/engine.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "mkdir -p dist && cp ../engine/dist/engine.js ../engine/dist/engine.d.ts ../engine/dist/engine_bg.wasm ../LICENSE dist/ && tsc -p .",
+    "prepack": "pnpm build"
+  }
+}

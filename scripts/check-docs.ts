@@ -6,6 +6,7 @@ const root = 'dist/docs'
 const site = new URL('https://open-recommender.github.io/open-recommender/')
 const guides = [
   '',
+  'embedded/',
   'ranking/',
   'sdk/',
   'api/',

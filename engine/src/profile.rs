@@ -2,13 +2,19 @@
 
 use serde::Deserialize;
 
-#[derive(Clone, Copy, Deserialize)]
+/// A published PCTM parameter set.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum Profile {
+pub enum Profile {
+    /// `MovieLens` 1M.
     Ml1m,
+    /// `MovieLens` 20M.
     Ml20m,
+    /// Amazon Beauty.
     Beauty,
+    /// Amazon Sports and Outdoors.
     Sports,
+    /// Amazon Toys and Games.
     Toys,
 }
 

@@ -1,5 +1,29 @@
 # Predicting the next watch
 
+## Embedded recommendation latency
+
+The [embedded benchmark](embedded.ts) compares a resident `Recommender` with the existing JSON-based `engine.rank` on identical synthetic ML1M workloads. Each catalog has one 20-item cyclic history per item. Every item appears 20 times. Both paths train once with full rows, then rank the same histories with a limit of ten. The benchmark checks that all 3,300 ordered lists match, contain ten distinct IDs, and exclude watched IDs.
+
+On an Apple M4 Pro, macOS ARM64, Node 26.15.0, the recorded single-process results were:
+
+| Catalog items | Resident p50 / p95 | Existing engine p50 / p95 |
+| ------------: | -----------------: | ------------------------: |
+|           100 |           5 / 6 µs |              100 / 110 µs |
+|         1,000 |         12 / 13 µs |              382 / 401 µs |
+|        10,000 |        91 / 109 µs |          3,427 / 3,888 µs |
+
+Each row uses 100 warmup pairs and 1,000 measured pairs, alternating which path runs first. Percentiles use the nearest-rank 500th and 950th sorted samples, rounded to microseconds. [Raw samples and machine metadata](embedded.json) are included. The timer covers each recommendation call, including JSON serialization and parsing. The existing path's per-history row selection and request construction happen before timing. Model fitting and initialization are excluded from both paths. This is a small, regular synthetic workload in one process, not an HTTP, concurrent-load, memory, or training benchmark. Results depend on hardware, runtime and data shape.
+
+To reproduce from the repository root, install dependencies and build the engine and core, then run:
+
+```sh
+pnpm build:engine
+pnpm --filter @open-recommender/core build
+node benchmarks/embedded.ts > /tmp/open-recommender-embedded.json
+```
+
+Use Node 26 as specified in the root package. Re-running replaces the recorded samples with measurements from the current machine.
+
 ## Check PCTM against Spotify Research
 
 OpenRecommender implements the Probabilistic Collaborative Transition Model from Aleksandr V. Petrov et al., [Do Sequential Recommendation Benchmarks Really Require Higher-Order Sequence Modelling?](https://arxiv.org/abs/2608.19833), RecSys 2026. The Rust implementation is independent. [The comparison](pctm.py) runs the authors’ [Python code](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py) and checks every ordered top ten from both native Rust and WebAssembly.

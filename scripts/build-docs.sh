@@ -13,7 +13,7 @@ cp site/src/content.config.ts "$stage/src/"
 cp site/src/styles/{docs.css,posters.webp} "$stage/src/styles/"
 for locale in '' 'ko/'; do
   guides="site/src/content/docs/${locale}docs"
-  cp "$guides"/{index,ranking,sdk,api,data,operations,integration,results,project}.mdx "$guides/troubleshooting.md" \
+  cp "$guides"/{index,embedded,ranking,sdk,api,data,operations,integration,results,project}.mdx "$guides/troubleshooting.md" \
     "$stage/src/content/docs/$locale"
 done
 cp site/src/content/docs/docs/_{RankChanges,ScoreChanges,Flow,Cutoff,LocalServer}.astro "$stage/src/content/docs/"

@@ -1,4 +1,6 @@
-//! JSON boundary shared by the command line and the WebAssembly module.
+//! Fit and query a PCTM model in process with [`Pctm::fit_histories`] and
+//! [`Pctm::recommend`]. The command line and WebAssembly module also share
+//! JSON adapters for training and ranking.
 
 mod eligibility;
 mod evidence;
@@ -8,7 +10,8 @@ mod ranking;
 mod selection;
 mod training;
 
-pub use pctm::Pctm;
+pub use pctm::{Pctm, PctmError, Recommendation};
+pub use profile::Profile;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 

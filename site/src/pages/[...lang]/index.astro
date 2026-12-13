@@ -22,7 +22,8 @@ const description = ko ? 'OpenRecommender는 시청 기록만으로 다음 영�
       <p class="text-lg text-muted-foreground">{description}</p>
       <div class="mt-1 flex flex-wrap items-center gap-5 sm:gap-7">
         <a href={prefix+'/demo/'} class={cn(buttonVariants({size:'lg'}))}>{ko ? '데모 체험' : 'Try the demo'} <ArrowRight data-icon="inline-end" aria-hidden="true"/></a>
-        <a href={prefix+'/docs/'} class="font-medium">{ko ? '직접 설치하기' : 'Self-host guide'}</a>
+        <a href={prefix+'/docs/embedded/'} class="font-medium">{ko ? '추천 엔진 내장하기' : 'Embed the engine'}</a>
+        <a href={prefix+'/docs/#'+(ko ? '로컬에서-실행하기' : 'run-locally')} class="font-medium">{ko ? '직접 설치하기' : 'Self-host guide'}</a>
       </div>
     </div>
     <Example/>

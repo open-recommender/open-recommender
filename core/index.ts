@@ -1,0 +1,82 @@
+import { readFile } from 'node:fs/promises'
+import { Pctm, initSync } from '#engine'
+
+export type Profile = 'ml1m' | 'ml20m' | 'beauty' | 'sports' | 'toys'
+export interface Options {
+  readonly limit?: number
+  readonly excluded?: readonly string[]
+}
+
+let ready: Promise<void> | undefined
+
+async function initialize() {
+  const module = await readFile(new URL('./engine_bg.wasm', import.meta.url))
+  initSync({ module })
+}
+
+// wasm-bindgen exposes Rust Result errors as strings.
+function call<T>(run: () => T): T {
+  try {
+    return run()
+  } catch (error) {
+    if (typeof error === 'string') throw new Error(error, { cause: error })
+    throw error
+  }
+}
+
+/** One immutable in-memory model. Keep it for multiple queries and dispose when done. */
+export class Recommender {
+  #model: Pctm | undefined
+
+  private constructor(model: Pctm) {
+    this.#model = model
+  }
+
+  /** Each inner list is one viewer's watches, oldest first. */
+  static async fit(histories: readonly (readonly string[])[], profile: Profile = 'ml1m') {
+    const input = JSON.stringify({ histories, profile })
+    ready ??= initialize()
+    await ready
+    return new Recommender(call(() => Pctm.fit(input)))
+  }
+
+  recommend(history: readonly string[], options: Options = {}): string[] {
+    return this.#rank(history, options, false, (item): item is string => typeof item === 'string')
+  }
+
+  recommendWithScores(history: readonly string[], options: Options = {}): [string, number][] {
+    return this.#rank(history, options, true, isScore)
+  }
+
+  #rank<T>(
+    history: readonly string[],
+    { limit = 10, excluded = [] }: Options,
+    withScores: boolean,
+    valid: (value: unknown) => value is T,
+  ): T[] {
+    const model = this.#model
+    if (!model) throw new Error('Model has been disposed')
+    const input = JSON.stringify({ history, limit, excluded, withScores })
+    const items: unknown = JSON.parse(call(() => model.rank(input)))
+    if (!Array.isArray(items) || !items.every(valid)) throw new Error('Invalid ranking')
+    return items
+  }
+
+  dispose(): void {
+    this.#model?.free()
+    this.#model = undefined
+  }
+
+  [Symbol.dispose](): void {
+    this.dispose()
+  }
+}
+
+function isScore(value: unknown): value is [string, number] {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    typeof value[0] === 'string' &&
+    Number.isFinite(value[1])
+  )
+}

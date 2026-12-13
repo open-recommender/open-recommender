@@ -46,7 +46,7 @@ prepare_image() (
   docker image load -i "$out/$arch.tar.gz"
   test "$(docker image inspect "$image" --format '{{.Id}} {{.Os}}/{{.Architecture}}')" = "$built $DOCKER_DEFAULT_PLATFORM"
   # Read the exact module and its JS bindings after reloading the image.
-  for file in engine/dist/engine_bg.wasm engine/dist/engine.js; do
+  for file in engine/dist/engine_bg.wasm engine/dist/engine.js engine/dist/engine.d.ts; do
     docker run --pull never --rm --network none "$image" cat "$file" >"$stage/${file##*/}"
     if [[ "$arch" == arm64 ]]; then
       mv "$stage/${file##*/}" "$file"
@@ -64,6 +64,7 @@ prepare_image amd64
 
 # Test and bundle the browser demo with the engine from the server images.
 shasum -a 256 engine/dist/engine_bg.wasm
+pnpm build:core
 pnpm test
 LOCAL_KUAIRAND=0 pnpm build:site
 pnpm build:docs
