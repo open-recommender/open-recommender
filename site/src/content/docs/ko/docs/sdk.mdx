@@ -8,12 +8,22 @@ import { TabItem, Tabs } from '@astrojs/starlight/components'
 
 OpenRecommender SDK는 백엔드에서 시청 기록을 보내고 다음에 볼 영상의 ID를 받는 TypeScript 라이브러리입니다. `track()`으로 한 편을 기록하고 `recommend()`로 다음 두 편을 받아 봅니다. `API_KEY`는 백엔드에만 보관하세요.
 
-## SDK 받기
-
-Node.js 26.15와 Bash 또는 Zsh를 사용하세요. 릴리스 파일을 받으려면 curl과 shasum도 필요합니다.
+## SDK 설치하기
 
 <Tabs>
-<TabItem label="GitHub 릴리스">
+<TabItem label="npm">
+
+Node.js 26.15를 사용하세요. 앱 디렉터리에서 정확한 버전을 조회한 뒤 설치합니다. 조회에 실패하면 소스에서 빌드하거나 체크섬을 확인해 v0.1.0 패키지를 설치하세요.
+
+```sh
+npm view @open-recommender/sdk@0.4.0 version &&
+  npm install --save-exact @open-recommender/sdk@0.4.0
+```
+
+</TabItem>
+<TabItem label="v0.1.0 릴리스">
+
+Bash 또는 Zsh에서 curl과 shasum으로 v0.1.0 파일을 내려받아 체크섬을 확인하세요.
 
 ```sh
 APP_DIR=$(mktemp -d)
@@ -39,7 +49,7 @@ pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
 </TabItem>
 </Tabs>
 
-## 백엔드에 설치하기
+### 압축 파일에서 설치하기
 
 다운로드 검증 또는 빌드가 끝나면 임시 디렉터리에 설치하세요. 기존 프로젝트에서는 `sdk.tgz`를 프로젝트 디렉터리에 복사하고 그곳에서 설치 명령을 실행하세요.
 

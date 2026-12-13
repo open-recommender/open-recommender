@@ -237,7 +237,7 @@ if (process.argv[2] === '--worker') {
   assert.equal(baselineBuild.version, '0.2.0')
   const baseline = measure(baselineDirectory)
   const currentBuild = buildInfo('core')
-  assert.equal(currentBuild.version, '0.3.0')
+  assert.match(currentBuild.version, /^0[.][34][.]0$/u)
   const current = measure('core')
   write({
     cpu: cpus()[0]?.model,

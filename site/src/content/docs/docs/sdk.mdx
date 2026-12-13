@@ -8,12 +8,22 @@ import { TabItem, Tabs } from '@astrojs/starlight/components'
 
 Use the OpenRecommender TypeScript client in your backend to record a watch with `track()` and get two video IDs with `recommend()`. Keep `API_KEY` on the server.
 
-## Get the SDK
-
-Use Node.js 26.15 in Bash or Zsh. The release download uses curl and shasum.
+## Install the SDK
 
 <Tabs>
-<TabItem label="GitHub Releases">
+<TabItem label="npm">
+
+Use Node.js 26.15. From your app directory, check for the exact version before installing it. If the lookup fails, build from source or use the checksum-verified v0.1.0 download.
+
+```sh
+npm view @open-recommender/sdk@0.4.0 version &&
+  npm install --save-exact @open-recommender/sdk@0.4.0
+```
+
+</TabItem>
+<TabItem label="v0.1.0 release">
+
+Use curl and shasum in Bash or Zsh to download and verify the v0.1.0 archive.
 
 ```sh
 APP_DIR=$(mktemp -d)
@@ -39,7 +49,7 @@ pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
 </TabItem>
 </Tabs>
 
-## Install in your backend
+### Install from the archive
 
 After the checksum passes or the build finishes, install in the temporary directory. For an existing project, copy `sdk.tgz` into the project and run the install command there.
 

@@ -5,11 +5,11 @@ process, from the native command line or in WebAssembly.
 
 ## Embed in Rust
 
-Add the engine as a Cargo dependency from the project's Git repository.
+Use Rust 1.100.1 or later. Add the engine from crates.io after the crate is published.
 
 ```toml
 [dependencies]
-recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.3.0" }
+recommender-engine = "0.4.0"
 ```
 
 ```rust
@@ -28,6 +28,8 @@ catalogue and can serve many queries. Pass an oldest-first query history, any
 additional exclusions, and a limit from 1 to 50. The returned recommendations
 contain IDs borrowed from the model and scores for that query. The entire query
 history is excluded, and the result can have fewer items than requested.
+
+To use the local release archive, extract `recommender-engine-0.4.0.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.4.0" }`.
 
 Run the embedded example from this repository with
 `cargo run -p recommender-engine --example embedded`.

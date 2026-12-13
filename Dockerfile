@@ -30,6 +30,8 @@ RUN npm install --global --ignore-scripts --no-fund --no-audit pnpm@12.29.0 \
     && pnpm --filter @open-recommender/open-recommender install --prod --frozen-lockfile --ignore-scripts
 
 FROM base
+LABEL org.opencontainers.image.source="https://github.com/open-recommender/open-recommender" \
+    org.opencontainers.image.licenses="Apache-2.0"
 WORKDIR /app
 RUN mkdir -p /data && chown node:node /data
 COPY --from=dependencies /app/node_modules ./node_modules

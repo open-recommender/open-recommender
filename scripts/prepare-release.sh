@@ -12,6 +12,10 @@ if [[ -e "$destination" ]]; then
   exit 1
 fi
 
+version=$(node -p 'require("./sdk/package.json").version')
+test "$version" = "$(node -p 'require("./core/package.json").version')"
+crate="recommender-engine-$version.crate"
+core="open-recommender-core-$version.tgz"
 mkdir -p dist/releases
 stage=$(mktemp -d "$PWD/dist/releases/.stage.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
@@ -20,13 +24,14 @@ mkdir "$out"
 printf '%s\n' "$revision" >"$out/REVISION"
 
 # Build from a clean source archive so ignored files never enter the package.
+cargo package --locked -p recommender-engine --target-dir "$stage/target"
+cp "$stage/target/package/$crate" "$out/"
 git archive --format=tar.gz --prefix=open-recommender/ "$revision" >"$out/source.tar.gz"
 tar -xzf "$out/source.tar.gz" -C "$stage"
 cd "$stage/open-recommender"
 cp LICENSE openapi.yaml "$out"
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --filter @open-recommender/sdk pack --out "$out/sdk.tgz"
-version=$(node -p 'require("./sdk/package.json").version')
 
 prepare_image() (
   arch=$1
@@ -65,6 +70,17 @@ prepare_image amd64
 # Test and bundle the browser demo with the engine from the server images.
 shasum -a 256 engine/dist/engine_bg.wasm
 pnpm build:core
+npm pack ./core --ignore-scripts --pack-destination "$out"
+test -f "$out/$core"
+cp examples/embedded.mjs "$stage/"
+(
+  cd "$stage"
+  echo '{"private":true,"type":"module"}' >package.json
+  npm install --offline --ignore-scripts --no-audit --no-fund "$out/$core"
+  node embedded.mjs export
+)
+cargo run --locked -p recommender-engine --example snapshot -- "$stage"
+(cd "$stage" && node embedded.mjs verify)
 pnpm test
 LOCAL_KUAIRAND=0 pnpm build:site
 pnpm build:docs
@@ -73,6 +89,6 @@ tar -czf "$out/site.tar.gz" -C site/dist .
 tar -czf "$out/docs.tar.gz" -C dist/docs .
 
 cd "$out"
-shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz ./*.tar.gz >SHA256SUMS
+shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz "$core" "$crate" ./*.tar.gz >SHA256SUMS
 mv "$out" "$destination"
 echo "Prepared v$version at $destination"

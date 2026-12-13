@@ -4,17 +4,15 @@ Use `@open-recommender/sdk` in a Node.js backend to send watch events and get ra
 
 ## Install
 
-In your app directory, download and verify the [v0.1.0 release package](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) using curl and shasum.
+Use Node.js 26.15 or later. Install from npm after the package is published.
 
 ```sh
-release=https://github.com/open-recommender/open-recommender/releases/download/v0.1.0
-curl -fLO "$release/sdk.tgz" &&
-  curl -fLO "$release/SHA256SUMS" &&
-  grep '  sdk\.tgz$' SHA256SUMS | shasum -a 256 -c - &&
-  npm install ./sdk.tgz
+npm install @open-recommender/sdk@0.4.0
 ```
 
-To build from source, run these commands in the repository root with Node.js 26.15 and pnpm 12.29. Copy the resulting `sdk.tgz` into your app directory and run `npm install ./sdk.tgz` there.
+To install from a local release archive, run `npm install --offline ./open-recommender-sdk-0.4.0.tgz`. If you downloaded the server release's `sdk.tgz`, verify it using the release's `SHA256SUMS` and install with `npm install --offline ./sdk.tgz`.
+
+To build a tarball from source, run these commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts

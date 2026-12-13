@@ -3,17 +3,31 @@ title: Embed the recommendation engine
 description: Fit a model from watch histories and rank items inside a Node.js or Rust app.
 ---
 
+import { TabItem, Tabs } from '@astrojs/starlight/components'
 import Scale from './_Scale.astro'
 
-Use the v0.3 engine from the `main` branch when your app already stores watch history and can run ranking in its own process. The engine fits a model in memory. Your app supplies the histories, decides when to fit a replacement model, and looks up each result's title and other details by ID.
+Embed the engine when your app already stores watch histories and can rank items in its own process. The engine fits a model in memory. Your app supplies the histories, decides when to train again, and looks up video details by ID.
 
-The [self-hosted server](../#run-locally) and [TypeScript HTTP SDK](../sdk/) are available as v0.1.0. Use them when you want OpenRecommender to record watches and serve recommendations over HTTP.
+Use the [self-hosted server](../#run-locally) and [TypeScript SDK](../sdk/) when you want OpenRecommender to record watches and serve recommendations over HTTP.
 
 ## Node.js
 
-### Build and install the package
+### Install the package
 
-Use Git, Node 26.15, pnpm 12.29, and stable Rust with rustup. Build the Node.js ESM package from a checkout of `main`.
+<Tabs>
+<TabItem label="npm">
+
+Use Node.js 26.15. The install runs only if npm finds the exact version. If the lookup fails, use the source build.
+
+```sh
+npm view @open-recommender/core@0.4.0 version &&
+  npm install --save-exact @open-recommender/core@0.4.0
+```
+
+</TabItem>
+<TabItem label="Build from source">
+
+Build the Node.js ESM package from `main` using Git, Node.js 26.15, pnpm 12.29 and stable Rust with rustup.
 
 ```sh
 git clone --branch main https://github.com/open-recommender/open-recommender.git
@@ -29,8 +43,11 @@ npm pack ./core --ignore-scripts
 From your app directory, install the tarball. Replace the path with the location of the file created by `npm pack`.
 
 ```sh
-npm install /path/to/open-recommender-core-0.3.0.tgz
+npm install /path/to/open-recommender-core-0.4.0.tgz
 ```
+
+</TabItem>
+</Tabs>
 
 ### Fit and rank
 
@@ -95,12 +112,28 @@ We trained on synthetic groups of ten videos on an Apple M4 Pro running Node 26.
 
 ## Rust
 
-Add the engine from `main` to your app's `Cargo.toml`. Commit your app's `Cargo.lock` to keep the resolved source revision reproducible.
+<Tabs>
+<TabItem label="crates.io">
+
+Add the exact version from crates.io if it is available. If the lookup fails, use the Git dependency.
+
+```sh
+cargo info recommender-engine@0.4.0 --registry crates-io &&
+  cargo add recommender-engine@=0.4.0
+```
+
+</TabItem>
+<TabItem label="Git">
+
+Add the Git dependency to your app's `Cargo.toml`. Commit your app's `Cargo.lock` to pin the resolved revision.
 
 ```toml
 [dependencies]
-recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "0.3.0" }
+recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "=0.4.0" }
 ```
+
+</TabItem>
+</Tabs>
 
 ```rust
 use recommender_engine::{Pctm, Profile};

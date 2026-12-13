@@ -1,7 +1,23 @@
 {
   "name": "@open-recommender/sdk",
-  "version": "0.1.0",
+  "version": "0.4.0",
+  "description": "Record watch events and request recommendations from an OpenRecommender server.",
+  "keywords": [
+    "pctm",
+    "recommendation",
+    "recommender",
+    "sdk"
+  ],
+  "homepage": "https://open-recommender.github.io/open-recommender/",
+  "bugs": {
+    "url": "https://github.com/open-recommender/open-recommender/issues"
+  },
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/open-recommender/open-recommender.git",
+    "directory": "sdk"
+  },
   "files": [
     "dist"
   ],
@@ -12,8 +28,15 @@
       "import": "./dist/index.js"
     }
   },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && cp ../LICENSE dist/",
     "prepack": "pnpm build"
+  },
+  "engines": {
+    "node": ">=26.15.0"
   }
 }

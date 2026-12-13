@@ -2,37 +2,65 @@
 set -euo pipefail
 
 # Run from a clean checkout with the Wasm toolchain installed.
+cd "$(dirname "$0")/.."
 revision=$(git rev-parse HEAD)
 if [[ -n $(git status --porcelain) ]]; then
   echo 'Commit changes before building the embedded release.' >&2
   exit 1
 fi
 out="$PWD/dist/embedded/$revision"
-mkdir -p "$out"
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 version=$(node -p 'require("./core/package.json").version')
 crate="recommender-engine-$version.crate"
-package="open-recommender-core-$version.tgz"
+core="open-recommender-core-$version.tgz"
+sdk="open-recommender-sdk-$version.tgz"
+if [[ $(node -p 'require("./sdk/package.json").version') != "$version" ]]; then
+  echo 'Core and SDK versions must match.' >&2
+  exit 1
+fi
 
 pnpm build:engine
 pnpm build:core
-npm pack ./core --ignore-scripts --pack-destination "$stage" --silent
+pnpm build:sdk
+npm pack ./core ./sdk --ignore-scripts --pack-destination "$stage"
 cp examples/embedded.mjs "$stage/"
 (
   cd "$stage"
   echo '{"private":true,"type":"module"}' >package.json
-  npm install --offline --ignore-scripts --no-fund --no-audit "./$package"
+  npm install --offline --ignore-scripts --no-fund --no-audit "./$core" "./$sdk"
   node embedded.mjs export
+  node --input-type=module <<'JS'
+import assert from 'node:assert/strict'
+import { OpenRecommender } from '@open-recommender/sdk'
+
+const paths = []
+const client = new OpenRecommender({
+  baseUrl: 'https://example.invalid',
+  apiKey: 'offline-test',
+  fetch: async (url, options) => {
+    paths.push(new URL(url).pathname)
+    assert.equal(options.headers.get('Authorization'), 'Bearer offline-test')
+    const body = JSON.parse(options.body)
+    assert.equal(body.userId, 'viewer-42')
+    return Response.json(body.itemId === 'film-A' ? { duplicate: false } : { items: ['film-B'] })
+  },
+})
+assert.equal((await client.track('viewer-42', 'film-A')).duplicate, false)
+assert.deepEqual(await client.recommend('viewer-42', { limit: 10 }), ['film-B'])
+assert.deepEqual(paths, ['/v1/events', '/v1/recommendations'])
+JS
 )
 cargo run --locked -p recommender-engine --example snapshot -- "$stage"
 (cd "$stage" && node embedded.mjs verify)
 
 cargo package --locked -p recommender-engine --target-dir "$stage/target"
-cp "$stage/target/package/$crate" "$stage/$package" LICENSE "$out/"
-printf '%s\n' "$revision" >"$out/REVISION"
+cp "$stage/target/package/$crate" LICENSE "$stage/"
+printf '%s\n' "$revision" >"$stage/REVISION"
 (
-  cd "$out"
-  shasum -a 256 REVISION LICENSE "$package" "$crate" >SHA256SUMS
+  cd "$stage"
+  shasum -a 256 REVISION LICENSE "$core" "$sdk" "$crate" >SHA256SUMS
   shasum -a 256 -c SHA256SUMS
 )
+mkdir -p "$out"
+cp "$stage/REVISION" "$stage/LICENSE" "$stage/$core" "$stage/$sdk" "$stage/$crate" "$stage/SHA256SUMS" "$out/"
