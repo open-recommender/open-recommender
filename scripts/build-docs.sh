@@ -16,7 +16,7 @@ for locale in '' 'ko/'; do
   cp "$guides"/{index,ranking,sdk,api,data,operations}.mdx "$guides/troubleshooting.md" \
     "$stage/src/content/docs/$locale"
 done
-cp site/src/content/docs/docs/_{RankChanges,Flow,Cutoff,LocalServer}.astro "$stage/src/content/docs/"
+cp site/src/content/docs/docs/_{RankChanges,ScoreChanges,Flow,Cutoff,LocalServer}.astro "$stage/src/content/docs/"
 cp openapi.yaml "$stage/public/"
 (
   cd "$stage"

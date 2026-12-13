@@ -5,6 +5,7 @@ description: See what changes immediately after a watch, what training learns an
 
 import { TabItem, Tabs } from '@astrojs/starlight/components'
 import RankChanges from './_RankChanges.astro'
+import ScoreChanges from './_ScoreChanges.astro'
 import Flow from './_Flow.astro'
 
 **If I watch a video about the Moon, why might a video about Mars appear next?** OpenRecommender looks at what people watched next. It can do this with video IDs alone.
@@ -13,7 +14,19 @@ Imagine a new service with three videos in its starter list. A is a Moon landing
 
 <RankChanges />
 
-The titles help us tell the videos apart. The server records the order of the video IDs A, B and C. If the other viewer had watched A then B, the model would put the recipe first instead. One example explains the change in order. It takes more data to know whether people like the result.
+Did the server know that the Moon and Mars are both in space? All it saw was the sequence **A → C**. If the other viewer had watched A then B, the recipe would have come first.
+
+## What training learns
+
+**Training** finds connections between videos by looking at the order people watched them in. You’ve only watched the **Moon landing (A)**. What changes as more people watch?
+
+A video earns **1 point** for coming immediately after A, **half a point** for coming two places later and a third of a point for coming three places later. Select **2 viewers**, then **4 viewers** to see when the winner changes.
+
+<ScoreChanges />
+
+The bars show how often and how closely each video followed A. The points add up across viewers. The order matters. If someone watched C then A, that pair only adds points to C → A.
+
+The server compresses the gaps between scores to limit the influence of frequent pairs. With just A in your history, this keeps B and C in the same order.
 
 ## What changes on each request
 
@@ -48,7 +61,7 @@ The titles help us tell the videos apart. The server records the order of the vi
 </TabItem>
 </Tabs>
 
-Recording a watch changes your own list immediately. Training combines many people’s watch sequences into a model, a saved list of connections between videos. The server uses up to 20 of your latest watches to look up these connections. It excludes **all** videos they watched in the last 28 days, including those outside the latest 20. It also excludes blocked items and duplicates.
+Recording a watch changes your own list immediately. Training combines many people’s watch sequences into a model, a saved list of connections between videos. The server uses up to 20 of your latest watches to look up these connections. It excludes **all** videos you watched in the last 28 days, including those outside the latest 20. It also excludes blocked items and duplicates.
 
 Results come from three sources, in order. The response field `strategy` identifies the source of the first item.
 
@@ -57,17 +70,6 @@ Results come from three sources, in order. The response field `strategy` identif
 3. **Seed** fills any remaining slots in the order you chose. A new viewer with no history can still get popular and seeded videos.
 
 If all candidates are excluded, you get `items: []` and `strategy: "empty"`. [Check your candidate lists](../troubleshooting/#empty-results).
-
-## What training learns
-
-Suppose someone watches **A → C → B**. Starting at A, how much evidence does each next video get?
-
-| Video | Position after A | Points from this sequence |
-| ----- | ---------------- | ------------------------- |
-| C     | Next             | 1                         |
-| B     | Two places later | ½                         |
-
-The server adds these points across viewers. A second viewer who watches A → C brings C to **2 points**. These points measure how often and how closely two videos follow each other. The model compresses large scores so one frequent pattern has less influence. Watching A → C gives no points to C → A.
 
 The server looks ahead up to 20 plays within each viewer’s last 28 days of unblocked watches. It keeps up to 100 related videos for each starting video. When you request a list, the Rust engine running as WebAssembly combines the scores for the videos you watched, giving more weight to recent plays. SQLite stores the history and model on the same server.
 
