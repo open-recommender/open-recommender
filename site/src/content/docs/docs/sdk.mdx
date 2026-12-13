@@ -8,28 +8,40 @@ import { TabItem, Tabs } from '@astrojs/starlight/components'
 
 Use the OpenRecommender TypeScript client in your backend to record a watch with `track()` and get two video IDs with `recommend()`. Keep `API_KEY` on the server.
 
-## Build the package
+## Get the SDK
 
-This preview SDK builds from source. Use Git, Node.js 26.15 and pnpm 12.29 in one Bash or Zsh terminal. Clone the repository or start at the root of an existing checkout.
+Use Node.js 26.15 in Bash or Zsh. The release download uses curl and shasum.
+
+<Tabs>
+<TabItem label="GitHub Releases">
+
+```sh
+APP_DIR=$(mktemp -d)
+release=https://github.com/open-recommender/open-recommender/releases/download/v0.1.0
+curl -fsSL "$release/sdk.tgz" -o "$APP_DIR/sdk.tgz" &&
+  curl -fsSL "$release/SHA256SUMS" -o "$APP_DIR/SHA256SUMS" &&
+  (cd "$APP_DIR" && grep '  sdk\.tgz$' SHA256SUMS | shasum -a 256 -c -)
+```
+
+</TabItem>
+<TabItem label="Build from source">
+
+Use Git and pnpm 12.29. If you already have a checkout, run the install and pack commands from its root.
 
 ```sh
 git clone https://github.com/open-recommender/open-recommender.git
 cd open-recommender
-```
-
-<LocalServer inRepo />
-
-For an existing test server, export its original `API_KEY` in this shell and set `baseUrl` below to its address. The local setup above sets the key and uses the example address.
-
-```sh
 pnpm install --frozen-lockfile --ignore-scripts
 APP_DIR=$(mktemp -d)
 pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
 ```
 
+</TabItem>
+</Tabs>
+
 ## Install in your backend
 
-Try it in the temporary directory. For an existing project, copy `sdk.tgz` into the project and run just the install command.
+After the checksum passes or the build finishes, install in the temporary directory. For an existing project, copy `sdk.tgz` into the project and run the install command there.
 
 <Tabs>
 <TabItem label="npm">
@@ -51,6 +63,10 @@ pnpm add ./sdk.tgz
 </Tabs>
 
 ## Record a watch
+
+<LocalServer />
+
+For an existing test server, export its `API_KEY` in the current shell and set `baseUrl` below to its address. The local setup above sets the key and uses the example address.
 
 Save this as `watch.mts` in the app directory. It records viewer `u8` watching `film-A` and prints the next two IDs.
 
@@ -97,3 +113,7 @@ Both methods accept calls without options. The SDK retries a transient network f
 To retry a watch, send the original `userId`, `itemId`, `eventId` and `watchedAt`. The server counts an identical event once for 28 days after receipt. Changing the payload for the same ID returns HTTP 409. Give a new playback its own event ID.
 
 For recommendations, reuse `userId`, `limit` and `idempotencyKey` to count the request once in 24 hours. New watches can still change the list. The [HTTP API](../api/#recommend-videos) also returns the ranking strategy and model version.
+
+## Handle errors
+
+`RecommendationError` exposes the HTTP `status` and error `code`. It also includes `requestId` and `resetAt` when the server supplies them. For a quota error, use `resetAt` to find when the quota resets. A network failure or timeout that persists after retry can surface as the original error. [See API errors](../api/#errors).

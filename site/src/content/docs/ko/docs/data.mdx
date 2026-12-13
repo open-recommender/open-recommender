@@ -14,13 +14,9 @@ import LocalServer from '../../docs/_LocalServer.astro'
 
 ## 비교에 필요한 도구 준비하기
 
-Bash 또는 Zsh 터미널에서 Git과 Docker를 사용하세요. 저장소를 이미 복제했다면 루트 디렉터리에서 빌드 명령만 실행하세요. 이미 이미지를 빌드했다면 이 단계를 건너뛰세요.
+Docker로 비교하려면 서버 이미지가 필요합니다. 이미 `open-recommender:local` 이미지가 있다면 이 단계를 건너뛰세요.
 
-```sh
-git clone https://github.com/open-recommender/open-recommender.git
-cd open-recommender
-docker build -t open-recommender:local .
-```
+<LocalServer imageOnly />
 
 <details>
 <summary>Docker 없이 엔진 빌드하기</summary>
@@ -167,9 +163,9 @@ pnpm compare "$HISTORY_DIR/validation.jsonl" \
 
 Docker 명령은 실행 중인 `open-recommender` 컨테이너에서 실행합니다. 스크립트는 컨테이너에 설정된 서버 키를 사용해 8787 포트로 연결합니다.
 
-<LocalServer inRepo persistent />
+<LocalServer persistent />
 
-Docker 이미지를 이미 빌드했고 서버만 시작하면 된다면 위 설정에서 빌드 명령을 건너뛰세요. 터미널에서 아래 명령을 실행하면 파일이 실행 중인 컨테이너로 전달됩니다.
+터미널에서 아래 명령을 실행하면 파일이 실행 중인 컨테이너로 전달됩니다.
 
 ```sh
 docker exec -i open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"

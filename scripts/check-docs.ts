@@ -4,7 +4,18 @@ import { join, posix } from 'node:path'
 
 const root = 'dist/docs'
 const site = new URL('https://open-recommender.github.io/open-recommender/')
-const guides = ['', 'ranking/', 'sdk/', 'api/', 'data/', 'operations/', 'troubleshooting/']
+const guides = [
+  '',
+  'ranking/',
+  'sdk/',
+  'api/',
+  'data/',
+  'operations/',
+  'troubleshooting/',
+  'integration/',
+  'results/',
+  'project/',
+]
 const pages = [
   ...guides.flatMap((guide) => [guide + 'index.html', 'ko/' + guide + 'index.html']),
   '404.html',
@@ -22,6 +33,7 @@ const expected = [
 ]
 const assets = [
   /^_astro\/[\w.-]+\.(css|js|svg)$/u,
+  /^_astro\/engine_bg\.[\w-]+\.wasm$/u,
   /^_astro\/fonts\/[\da-f]+\.woff2$/u,
   /^pagefind\/pagefind-(?:component-ui|modular-ui|ui|highlight|worker)\.(css|js)$/u,
   /^pagefind\/pagefind\.(en|ko)_[\da-f]+\.pf_meta$/u,
@@ -35,6 +47,10 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
   assert.ok(expected.includes(file) || assets.some((pattern) => pattern.test(file)), file)
   files.add(file)
 }
+const engines = [...files].filter((file) => file.endsWith('.wasm'))
+const [engine] = engines
+assert.ok(engine && engines.length === 1)
+assert.deepEqual(readFileSync(join(root, engine)), readFileSync('engine/dist/engine_bg.wasm'))
 for (const file of expected) assert.ok(files.has(file), file)
 for (const lang of ['en', 'ko']) {
   const prefix = (path: string) =>
@@ -65,7 +81,7 @@ for (const page of pages) {
   const lang = page.startsWith('ko/') ? 'ko' : 'en'
   assert.ok(html.includes('<html lang="' + lang + '"'), page)
   // Each integration guide must include its own optional server setup.
-  if (/^(?:ko\/)?(?:api|data|sdk|operations)\/index\.html$/u.test(page)) {
+  if (/^(?:ko\/)?(?:api|data|sdk|operations|integration)\/index\.html$/u.test(page)) {
     assert.ok(html.includes('data-local-server'), page + ' needs a local server example')
   }
   const current = new URL(page.replace(/index\.html$/u, ''), site)

@@ -14,13 +14,9 @@ Does personalization predict the next video better than popularity? The offline 
 
 ## Get ready to compare
 
-Use Git and Docker in a Bash or Zsh terminal. If you already have the repository, run the build from its root. If you already built the image, skip this step.
+The Docker comparison uses the server image. Skip this step if you already have `open-recommender:local`.
 
-```sh
-git clone https://github.com/open-recommender/open-recommender.git
-cd open-recommender
-docker build -t open-recommender:local .
-```
+<LocalServer imageOnly />
 
 <details>
 <summary>Build the engine without Docker</summary>
@@ -167,9 +163,9 @@ Use your own JSONL file of watches less than 28 days old, with up to 100,000 dis
 
 Run the Docker command against the running `open-recommender` container. The script uses the container’s server keys and connects on port 8787.
 
-<LocalServer inRepo persistent />
+<LocalServer persistent />
 
-If you already built the Docker image and need to start a server, skip the build command in the setup above. From your terminal, stream the file into the running container.
+From your terminal, stream the file into the running container.
 
 ```sh
 docker exec -i open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"

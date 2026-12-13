@@ -10,16 +10,40 @@ await reco.track('viewer-42', 'film-A')
 const ids = await reco.recommend('viewer-42', { limit: 10 })
 ```
 
-**Development preview.** Build from source. The server and SDK run locally. There is no published package or hosted API yet.
+**Release v0.1.0.** Self-host the server and install the TypeScript SDK from [GitHub Releases](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0).
 
-[Quickstart](https://open-recommender.github.io/open-recommender/) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
+[Try the live demo](https://open-recommender.github.io/open-recommender/) · [Quickstart](https://open-recommender.github.io/open-recommender/#run-locally) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
 ## Run with Docker
 
-Run these commands at the repository root with Docker on amd64 or arm64. Docker builds the Rust engine and installs the server dependencies. The first build needs network access. You do not need a local Node.js, pnpm or Rust installation.
+Download and verify the image for your Docker host. Set `arch=amd64` for Intel or AMD, or use `arch=arm64` for Apple Silicon and other ARM64 hosts. The commands use curl and shasum.
 
 ```sh
+arch=arm64
+release=https://github.com/open-recommender/open-recommender/releases/download/v0.1.0
+curl -fLO "$release/$arch.tar.gz" &&
+  curl -fLO "$release/SHA256SUMS" &&
+  grep "  ./$arch\.tar\.gz$" SHA256SUMS | shasum -a 256 -c - &&
+  docker load -i "$arch.tar.gz" &&
+  docker tag "open-recommender:0.1.0-4cd867d78cc8-$arch" open-recommender:local
+```
+
+<details>
+<summary>Build the image from source</summary>
+
+Use Git and Docker. If you already have a checkout, run the build command from its root.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
 docker build -t open-recommender:local .
+```
+
+</details>
+
+Once the image is ready, generate separate backend and admin keys and start the server.
+
+```sh
 generate_recommender_key() {
   docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
 }
@@ -30,7 +54,7 @@ docker run --rm -d --name open-recommender \
   -e API_KEY -e ADMIN_KEY open-recommender:local
 ```
 
-Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. The TypeScript SDK is optional. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
+Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. To use the TypeScript SDK in your backend, see the [SDK installation and reference](sdk/README.md). Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
 
 ### Compare or import watch history
 

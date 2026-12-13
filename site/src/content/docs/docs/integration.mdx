@@ -1,0 +1,90 @@
+---
+title: Integrate a video service
+description: Record a completed playback and show the next playable videos using the TypeScript SDK.
+---
+
+import LocalServer from './_LocalServer.astro'
+
+Use OpenRecommender to rank the **Up next** row in a video service. Your backend records a completed playback, resolves the returned IDs in its own catalog, and checks which videos the viewer can play.
+
+## Set up a test catalog
+
+Start a fresh OpenRecommender test server and use the starter list `film-A`, `film-B`, `film-C`. The [API guide](../api/) has the setup and seed commands. Install [`sdk.tgz` from v0.1.0](https://github.com/open-recommender/open-recommender/releases/download/v0.1.0/sdk.tgz) in a Node.js 26 backend project with `npm install ./sdk.tgz`.
+
+<LocalServer />
+
+Use stable catalog IDs for watches, starter lists, and lookups. This example maps those IDs to three videos. The third video is hidden in the service catalog to demonstrate what happens when a recommendation is no longer playable.
+
+| Catalog ID | Title          | Visibility |
+| ---------- | -------------- | ---------- |
+| `film-A`   | Forest Walk    | Public     |
+| `film-B`   | River Crossing | Public     |
+| `film-C`   | Night Sky      | Hidden     |
+
+## Record a playback and build Up next
+
+Save this as `next.mts` in the backend project. Export the server’s `API_KEY` and run `node next.mts`. Set `RECOMMENDER_URL` to your test server’s address if it differs from the local default.
+
+```ts title="next.mts"
+import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
+
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the backend environment')
+
+const client = new OpenRecommender({
+  baseUrl: process.env.RECOMMENDER_URL ?? 'http://127.0.0.1:8787',
+  apiKey,
+  timeoutMs: 1_000,
+})
+
+const catalog = new Map([
+  ['film-A', { title: 'Forest Walk', hidden: false }],
+  ['film-B', { title: 'River Crossing', hidden: false }],
+  ['film-C', { title: 'Night Sky', hidden: true }],
+])
+
+const watch = {
+  userId: 'viewer-demo-17',
+  itemId: 'film-A',
+  eventId: crypto.randomUUID(),
+  watchedAt: new Date().toISOString(),
+}
+
+await client.track(watch.userId, watch.itemId, {
+  eventId: watch.eventId,
+  watchedAt: watch.watchedAt,
+})
+
+const request = { limit: 10, idempotencyKey: crypto.randomUUID() }
+
+async function upNext(userId: string, options: typeof request) {
+  try {
+    const ids = await client.recommend(userId, options)
+    return ids.flatMap((id) => {
+      const video = catalog.get(id)
+      return video && !video.hidden ? [{ id, title: video.title }] : []
+    })
+  } catch (error) {
+    if (error instanceof RecommendationError) {
+      console.warn('Up next unavailable', error.status, error.code, error.requestId)
+    } else {
+      console.warn('Up next unavailable')
+    }
+    return []
+  }
+}
+
+console.log(await upNext(watch.userId, request))
+```
+
+Expect `[{ id: 'film-B', title: 'River Crossing' }]`. OpenRecommender excludes the recently watched `film-A`. The backend drops the hidden `film-C` and preserves the order of the remaining videos. In your app, also check publication status and viewer access when resolving each ID. Render a shorter row when fewer videos qualify and omit it when the list is empty.
+
+## Handle retries and protect viewer data
+
+In production, record the playback in your own service and persist a delivery job before calling `track()`. Use the viewer’s stable pseudonymous ID from the authenticated session. Take the video ID from the playback record and give each playback its own event ID. Keep the API key in the backend’s secret store and send only IDs and watch times. Keep names and email addresses in your service.
+
+If delivery fails after the SDK’s built-in retry, keep the job for retryable errors and replay the same viewer ID, video ID, event ID, and watch time. The server deduplicates identical events for 28 days after receipt. Playback can continue while the job is pending, but Up next can still include the current video until the watch is recorded. If you show the row before delivery succeeds, filter out the current video in the backend as well. Check error codes before retrying and honor `resetAt` when a rate limit provides it.
+
+When retrying the same Up next request across SDK calls, reuse its viewer ID, limit, and idempotency key. The key deduplicates usage for 24 hours. The server can return a different order when the underlying data changes. In the example, if the recommendation call ultimately fails, the backend logs the status, code, and request ID when available and hides the row.
+
+See the [SDK guide](../sdk/) for client options and the [operations guide](../operations/) for key management and deployment.
