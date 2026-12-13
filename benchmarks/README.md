@@ -4,7 +4,21 @@
 
 OpenRecommender implements the Probabilistic Collaborative Transition Model from Aleksandr V. Petrov et al., [Do Sequential Recommendation Benchmarks Really Require Higher-Order Sequence Modelling?](https://arxiv.org/abs/2608.19833), RecSys 2026. The Rust implementation is independent. [The comparison](pctm.py) runs the authors’ [Python code](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py) and checks every ordered top ten from both native Rust and WebAssembly.
 
-All 95,915 lists matched. Each of the five [published configurations](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) ran on the same 19,183 returning viewers in KuaiRand-Pure. This checks implementation agreement on the [split below](#frozen-protocol). Reproducing Table 1 would require the five original datasets and their evaluation protocols.
+### Original paper splits
+
+We reproduced the three Amazon PCTM rows of [Table 1](https://arxiv.org/html/2608.19833v1). For each dataset, we used its own frozen settings and compared the ten ordered recommendations for each eligible user. All **77,215 lists** agreed with the authors’ Python code. RecTools 0.13.0 returned the published NDCG@10 values to four decimals. Each holdout contains the last eligible interaction per user, as determined by the original split builder. These are product interactions. The video evaluation below uses a different protocol.
+
+| Dataset | Training rows | Matching lists | Recall@10 | NDCG@10 |  Paper |
+| ------- | ------------: | -------------: | --------: | ------: | -----: |
+| Beauty  |       176,139 |         22,311 |   0.09982 |  0.0635 | 0.0635 |
+| Sports  |       260,739 |         35,539 |   0.06157 |  0.0368 | 0.0368 |
+| Toys    |       148,185 |         19,365 |   0.11304 |  0.0738 | 0.0738 |
+
+The [reference checks](pctm.py) validate both split hashes and row counts against the [manifest](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/data/manifest.json), compare lists directly and verify NDCG@10 and Recall@10 against the authors’ [run metadata](https://github.com/spotify-research/sequential-capacity-probes/tree/705710f78abd613cd8ee139f7435d813eef2f8ab/artifacts/table1-clean-room/model-metadata) within 1e-12. The [local results](pctm-paper.json) include ordered-list digests. We have not run the original MovieLens datasets or the paper’s other models. [Run the Amazon comparison](#reproduce-the-amazon-results).
+
+### KuaiRand-Pure
+
+All 95,915 lists matched. Each of the five [published configurations](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) ran on the same 19,183 returning viewers in KuaiRand-Pure. This checks implementation agreement on the [split below](#frozen-protocol).
 
 | Profile                       | Matching lists |  Hits | Hit@10 | NDCG@10 | Distinct IDs |
 | ----------------------------- | -------------: | ----: | -----: | ------: | -----------: |
@@ -68,6 +82,26 @@ pnpm --filter @open-recommender/site exec astro preview --host 127.0.0.1 --outDi
 ```
 
 The local research build writes to `site/.tools/kuairand/`. The default `pnpm build:site` always uses fictional histories, even if an earlier experiment left a snapshot in `site/public`. Keep the research build private until the distribution conditions are resolved.
+
+### Reproduce the Amazon results
+
+Use the built engines and pinned `.tools/probes` checkout from [Reproduce locally](#reproduce-locally). You can skip the KuaiRand download and both KuaiRand runs. The commands below prepare only the three Amazon datasets from the [S3Rec inputs](https://github.com/RUCAIBox/CIKM2020-S3Rec/tree/2a81540ae18615d88ef88227b0c066e5b74781e5/data) using the authors’ pinned eSASRec dependency. Keep the data outside your release and review the original dataset terms before use.
+
+```sh
+(
+  cd .tools/probes
+  export PYTHONPATH="$PWD/src"
+  uv run --no-project --python 3.10 scripts/setup_dependency.py
+  uv run --no-project --python 3.10 \
+    --with numpy==1.26.4 --with pandas==2.3.3 --with scipy==1.12.0 \
+    --with rectools==0.13.0 --with PyYAML==6.0.2 --with requests==2.34.2 \
+    scripts/prepare_data.py --source public --datasets s3_beauty s3_sports s3_toys
+)
+uv run --no-project --script benchmarks/pctm.py .tools/probes .tools/probes/data/processed \
+  --table1 beauty sports toys
+```
+
+A changed split, a missing user, any ordered-list mismatch or a changed reference metric fails the command. Run a single dataset by passing just its name after `--table1`.
 
 ## Frozen protocol
 

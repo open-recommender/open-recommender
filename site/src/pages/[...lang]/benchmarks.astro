@@ -2,6 +2,7 @@
 export { getStaticPaths } from '../../lib/pages.ts'
 import benchmark from '../../../../benchmarks/expected.json'
 import reference from '../../../../benchmarks/pctm.json'
+import paper from '../../../../benchmarks/pctm-paper.json'
 import Layout from '../../components/Layout.astro'
 import Results from '../../components/Results.tsx'
 import Credit from '../../components/Credit.astro'
@@ -11,6 +12,8 @@ const t = (english: string, korean: string) => ko ? korean : english
 const count = (value: number) => value.toLocaleString(ko ? 'ko-KR' : 'en-US')
 const { pop, pctm: approximation, demo } = benchmark.models
 const pctm = reference.models.ml1m
+const paperResults = Object.entries(paper.models)
+const paperLists = count(paperResults.reduce((total, [, model]) => total + model.matching, 0))
 const { excluded } = benchmark
 const viewers = count(benchmark.evaluated)
 const extraHits = count(pctm.hits - pop.hits)
@@ -66,6 +69,24 @@ const interval = demo.diff_vs_pop.map(value => value.toFixed(5)).join('–')
       `이전 근사 방식은 최근 시청 기록 20건만 보고 영상마다 연결을 최대 100개 남깁니다. 시청 횟수에 따른 가산점 없이 빈자리를 인기순으로 채웁니다. 서버 PCTM은 이 방식보다 적중 수가 ${fewerHits}건 적었지만 추천한 영상의 종류는 ${count(approximation.unique)}개에서 ${count(pctm.unique)}개로 늘었습니다.`
     )}</p>
     <p><a href={ko ? '/ko/demo/' : '/demo/'}>{t('Try changing a watch history in the demo', '데모에서 시청 기록을 바꿔 보기')}</a></p>
+
+    <h2>{t('Does the engine reproduce the paper?', '논문과 같은 결과가 나왔나요?')}</h2>
+    <p>{t(
+      `We reproduced the PCTM results for three Amazon datasets in Table 1. Each used its own training data, test data and settings. All ${paperLists} top-ten lists matched the authors’ implementation in order. These results measure product recommendations separately from the video test above.`,
+      `논문 표 1의 Amazon 데이터셋 세 개에서 PCTM 결과를 재현했습니다. 각각 논문과 같은 학습 자료, 평가 자료, 설정을 썼습니다. 추천 목록 ${paperLists}개가 모두 원본과 순서까지 일치했습니다. 이 실험은 상품 추천을 평가하므로 위의 영상 추천과 점수를 직접 비교할 수 없습니다.`
+    )}</p>
+    <ul>
+      {paperResults.map(([name, model]) => (
+        <li><strong>{name.charAt(0).toUpperCase() + name.slice(1)}</strong>
+          {t(` · ${count(model.matching)} lists`, ` · 추천 목록 ${count(model.matching)}개`)}
+          {' · NDCG@10 ' + model.ndcg.toFixed(4)}
+        </li>
+      ))}
+    </ul>
+    <p>{t(
+      'All three scores match Table 1 to four decimal places. We have not run either original MovieLens dataset.',
+      '세 점수 모두 소수점 넷째 자리까지 논문과 같습니다. MovieLens 원본 데이터셋 두 개는 아직 실험하지 않았습니다.'
+    )} <a href="https://arxiv.org/html/2608.19833v1">{t('Paper', '논문 보기')}</a> · <a href="https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#reproduce-the-amazon-results">{t('Reproduce these results', '실험 재현 방법')}</a></p>
 
     <h2>{t('What changed with the demo filter?', '데모 필터를 적용하면 어떻게 달라지나요?')}</h2>
     <p>{t(

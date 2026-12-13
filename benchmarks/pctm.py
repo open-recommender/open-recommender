@@ -2,8 +2,9 @@
 # requires-python = ">=3.10,<3.11"
 # dependencies = ["numpy==1.26.4","pandas==2.3.3","scipy==1.12.0","rectools==0.13.0"]
 # ///
-"""Compare ordered lists directly against Spotify Research on the KuaiRand split."""
+"""Compare ordered lists directly against Spotify Research on KuaiRand and the original paper splits."""
 
+import argparse
 import hashlib
 import json
 import subprocess
@@ -55,28 +56,32 @@ def compare(profile, histories, queries):
     )
     if native != wasm:
         raise RuntimeError(f"Native and Wasm rankings differ for {profile}")
-    return np.array([json.loads(line) for line in native.splitlines()], dtype=np.int64)
+    return [json.loads(line) for line in native.splitlines()]
 
 
 def rankings(train, first, configs):
-    from capacity_probes.metrics import official_metrics
-    from capacity_probes.models.pctm import build_pctm, recommend_pctm
-    from capacity_probes.sequences import EvaluationSet, SequenceStore
-
     train, first = frame(train), frame(first)
-    store = SequenceStore.from_frame(train)
     by_user = train.groupby(Columns.User)[Columns.Item].agg(list).to_dict()
-    catalog = set(store.catalog)
+    catalog = set(train[Columns.Item])
     valid = [
         u in by_user and v in catalog and v not in by_user[u]
         for u, v in zip(first[Columns.User], first[Columns.Item], strict=True)
     ]
-    test = first.loc[valid].reset_index(drop=True)
+    return check_rankings(train, first.loc[valid].reset_index(drop=True), configs)
+
+
+def check_rankings(train, test, configs):
+    from capacity_probes.metrics import official_metrics
+    from capacity_probes.models.pctm import build_pctm, recommend_pctm
+    from capacity_probes.sequences import EvaluationSet, SequenceStore
+
+    store = SequenceStore.from_frame(train)
     evaluation = EvaluationSet.from_holdout(store, test)
     n = len(evaluation.users)
-    if not np.array_equal(evaluation.users, test[Columns.User]):
+    if not np.array_equal(evaluation.users, np.sort(test[Columns.User])):
         raise ValueError("Changed evaluation users or order")
-    histories = [list(map(str, by_user[u])) for u in store.group_users]
+    ids = list(map(str, store.catalog))
+    histories = [[ids[i] for i in store.group_items(g)] for g in range(len(store.group_users))]
     queries = "".join(
         json.dumps({"history": histories[g], "limit": 10}) + "\n" for g in evaluation.groups
     )
@@ -90,18 +95,21 @@ def rankings(train, first, configs):
                 raise ValueError("Unexpected recommendation order")
             expected = rows[Columns.Item].to_numpy().reshape(n, 10)
             observed = actual.result()
-            if observed.shape != expected.shape:
+            if len(observed) != n:
                 raise ValueError("Incomplete recommendation lists")
-            equal = np.all(observed == expected, axis=1)
-            if not equal.all():
-                raise ValueError(f"{name} differs on {n - equal.sum()} of {n} rankings")
+            matches = sum(
+                actual_ids == list(map(str, expected_ids))
+                for actual_ids, expected_ids in zip(observed, expected, strict=True)
+            )
+            if matches != n:
+                raise ValueError(f"{name} differs on {n - matches} of {n} rankings")
             metrics = official_metrics(rows, train, test)
             if not np.isclose(stats.ndcg10, metrics["ndcg@10"]) or not np.isclose(
                 stats.recall10, metrics["recall@10"]
             ):
                 raise ValueError("Evaluator disagreement")
             models[name] = {
-                "matching": int(equal.sum()),
+                "matching": matches,
                 "hits": round(n * metrics["recall@10"]),
                 "hit": metrics["recall@10"],
                 "ndcg": metrics["ndcg@10"],
@@ -132,6 +140,39 @@ def small_samples(train, first, config):
             }
 
 
+def paper(repo, data, names):
+    check_source(repo)
+    from capacity_probes.data import verify_processed
+    from capacity_probes.io import read_interactions
+
+    settings = json.loads((repo / "configs/table1.json").read_text())
+    evidence = repo / "artifacts/table1-clean-room/model-metadata"
+    baseline = json.loads((HERE / "pctm-paper.json").read_text())
+    if baseline["commit"] != COMMIT or set(baseline["models"]) != {"beauty", "sports", "toys"}:
+        raise ValueError("Unexpected paper comparison revision or dataset coverage")
+    for name in names:
+        config = settings["datasets"][name]
+        directory = config["directory"]
+        verify_processed(repo, data, [directory])
+        split = data / directory / "leave_one_out"
+        train = read_interactions(split / "train.csv")
+        test = read_interactions(split / "holdout.csv")
+        n, models = check_rankings(train, test, {name: config})
+        expected = json.loads((evidence / name / "pctm.json").read_text())
+        if n != expected["custom_metrics"]["users"] or expected["config"] != config["pctm"]:
+            raise ValueError(f"Unexpected population or configuration for {name}")
+        result = models[name]
+        reported = settings["reported_ndcg10"][name]["pctm"]
+        if round(result["ndcg"], 4) != reported:
+            raise ValueError(f"Table 1 NDCG mismatch for {name}")
+        for metric, key in (("ndcg", "ndcg@10"), ("hit", "recall@10")):
+            value = expected["official_metrics"][key]
+            if not np.isclose(result[metric], value, rtol=0, atol=1e-12):
+                raise ValueError(f"Metadata mismatch for {name} {key}")
+        if name in baseline["models"]:
+            verify_model(name, result, baseline["models"][name])
+
+
 def run(repo, archive):
     check_source(repo)
     configs = json.loads((repo / "configs/table1.json").read_text())["datasets"]
@@ -149,13 +190,37 @@ def run(repo, archive):
     }
 
 
-if __name__ == "__main__":
-    report = run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]))
+def verify_model(name, actual, expected):
+    if actual.keys() != expected.keys():
+        raise ValueError(f"Unexpected result fields for {name}")
+    for key, value in actual.items():
+        if key in ("hit", "ndcg"):
+            if np.isclose(value, expected[key], rtol=0, atol=1e-12):
+                continue
+        elif value == expected[key]:
+            continue
+        raise ValueError(f"Reference {key} changed for {name}")
+
+
+def check_kuairand(repo, archive):
+    report = run(repo, archive)
     baseline = json.loads((HERE / "pctm.json").read_text())
-    for name, model in report["models"].items():
-        expected = baseline["models"][name]
-        for metric in ("hit", "ndcg"):
-            if not np.isclose(model.pop(metric), expected.pop(metric), rtol=0, atol=1e-12):
-                raise SystemExit(f"Reference {metric} changed for {name}")
-    if report != baseline:
-        raise SystemExit("Reference results changed")
+    actual, expected = report.pop("models"), baseline.pop("models")
+    if report != baseline or actual.keys() != expected.keys():
+        raise ValueError("KuaiRand reference results changed")
+    for name, model in actual.items():
+        verify_model(name, model, expected[name])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repo", type=Path, help="Pinned Spotify Research checkout")
+    parser.add_argument("input", type=Path, help="KuaiRand archive or processed paper data root")
+    parser.add_argument(
+        "--table1", nargs="+", choices=["beauty", "sports", "toys", "ml1m", "ml20m"]
+    )
+    args = parser.parse_args()
+    if args.table1:
+        paper(args.repo.resolve(), args.input, args.table1)
+    else:
+        check_kuairand(args.repo.resolve(), args.input)
