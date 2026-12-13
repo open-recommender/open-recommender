@@ -1,0 +1,29 @@
+{
+  "commit": "705710f78abd613cd8ee139f7435d813eef2f8ab",
+  "models": {
+    "beauty": {
+      "matching": 22311,
+      "hits": 2227,
+      "hit": 0.09981623414459236,
+      "ndcg": 0.06351669441168159,
+      "unique": 11973,
+      "listsSha256": "5016da08de5089ec54f5544a57887431be8b9c6400a85ce0c7a922d04ff00393"
+    },
+    "sports": {
+      "matching": 35539,
+      "hits": 2188,
+      "hit": 0.06156616674639129,
+      "ndcg": 0.036794512955713954,
+      "unique": 16151,
+      "listsSha256": "9e05d41dae7ec15e9c5ac3e68d45e5b2664242e6f9608168113f54a2df1380cb"
+    },
+    "toys": {
+      "matching": 19365,
+      "hits": 2189,
+      "hit": 0.11303898786470436,
+      "ndcg": 0.07377001569106882,
+      "unique": 11332,
+      "listsSha256": "8ce5186fa7162b294959e94bccaf5b76c18ee868b17d4f4fc18672f95f8399ef"
+    }
+  }
+}

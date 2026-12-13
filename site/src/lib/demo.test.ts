@@ -25,11 +25,37 @@ await test('the bundled sample starts with popularity and excludes every watched
     const items = ranking.results.map((row) => row.item.id)
     assert.equal(new Set(items).size, items.length)
     assert.ok(items.every((item) => !watched.includes(item)))
-    assert.ok(picks(data, watched, 0).every((item) => !watched.includes(item.id)))
+    assert.ok(picks(data, watched, 0).items.every((item) => !watched.includes(item.id)))
   }
   const all = [...data.catalog.keys()]
-  assert.deepEqual(picks(data, all, 0), [])
+  assert.deepEqual(picks(data, all, 0), { items: [], more: false })
   assert.equal(recommend(engine, data, all).strategy, 'empty')
+})
+
+await test('the fictional demo follows the upstream ML1M rankings, including unconnected items', () => {
+  const data = example(engine)
+  for (const [history, expected] of [
+    [['1'], ['9', '13', '8', '10', '11', '7', '14', '16', '15', '6']],
+    [
+      ['1', '9'],
+      ['13', '8', '10', '11', '7', '14', '16', '15', '6', '12'],
+    ],
+    [
+      ['1', '2', '3'],
+      ['7', '11', '15', '10', '14', '9', '13', '8', '16', '6'],
+    ],
+    [
+      ['1', '2', '3', '4'],
+      ['8', '7', '16', '11', '15', '10', '14', '9', '13', '12'],
+    ],
+  ] as [string[], string[]][]) {
+    const { strategy, results } = recommend(engine, data, history)
+    assert.equal(strategy, 'personalized')
+    assert.deepEqual(
+      results.map(({ item }) => item.id),
+      expected,
+    )
+  }
 })
 
 function fixture(viewers: number) {
@@ -54,4 +80,53 @@ await test('snapshot rows use external IDs, preserve support and exclude rare ed
   assert.equal(results[0].reason?.viewers, 5)
   assert.equal(results[0].reason.from.title, 'Film')
   assert.equal(results[1]?.reason, undefined)
+})
+
+await test('translating both demos preserves the watch choices, rankings and explanations', () => {
+  for (const [en, ko] of [
+    [example(engine), example(engine, true)],
+    [readSnapshot(fixture(5)), readSnapshot(fixture(5), true)],
+  ] as const) {
+    const watched: string[] = []
+    for (const id of en.catalog.keys()) {
+      assert.notEqual(en.catalog.get(id)?.title, ko.catalog.get(id)?.title)
+      assert.deepEqual(
+        picks(en, watched, 0).items.map((v) => v.id),
+        picks(ko, watched, 0).items.map((v) => v.id),
+      )
+      const ranking = [en, ko].map((data) =>
+        recommend(engine, data, watched).results.map((row) => [
+          row.item.id,
+          row.popularRank,
+          row.reason?.from.id,
+          row.reason?.viewers,
+        ]),
+      )
+      assert.deepEqual(ranking[0], ranking[1])
+      watched.push(id)
+    }
+  }
+})
+
+await test('the last four candidates cannot repeat as a new page', () => {
+  const data = example(engine)
+  const pool = [...new Set([...data.starters, ...data.links.keys()])]
+  assert.equal(picks(data, pool.slice(4), 0).more, false)
+  assert.equal(picks(data, pool.slice(5), 0).more, true)
+})
+
+await test('snapshot videos need at least five watches as well as link support', () => {
+  const snapshot = fixture(5)
+  snapshot.meta[0][3] = 4
+  assert.throws(() => readSnapshot(snapshot), /Insufficient watches/)
+})
+
+await test('unrecognized categories never become localized video titles', () => {
+  const snapshot = fixture(5)
+  for (const topic of ['unknown', 'constructor']) {
+    snapshot.meta[0][1] = topic
+    for (const ko of [true, false]) {
+      assert.throws(() => readSnapshot(snapshot, ko), /Unknown video category/)
+    }
+  }
 })

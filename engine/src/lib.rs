@@ -1,10 +1,14 @@
 //! JSON boundary shared by the command line and the WebAssembly module.
 
 mod eligibility;
+mod evidence;
+mod pctm;
+mod profile;
 mod ranking;
 mod selection;
 mod training;
 
+pub use pctm::Pctm;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -43,7 +47,7 @@ pub fn train(json: &str) -> Result<String, String> {
     serde_json::to_string(&model).map_err(|error| error.to_string())
 }
 
-/// Rank a user's recent history and backfill with popularity and seed items.
+/// Rank the full PCTM catalogue or select from a separate fallback or demo list.
 ///
 /// # Errors
 /// Rejects invalid IDs, limits and malformed model rows.

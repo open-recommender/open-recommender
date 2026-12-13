@@ -1,6 +1,110 @@
 # Predicting the next watch
 
-The frozen Python experiment, native Rust engine and WebAssembly engine agreed on all ten IDs in order for every eligible viewer, with and without the demo filter. The small samples also matched. That is 54,820 ranking comparisons across 14 model runs, including repeated viewers.
+## Check PCTM against Spotify Research
+
+OpenRecommender implements the Probabilistic Collaborative Transition Model from Aleksandr V. Petrov et al., [Do Sequential Recommendation Benchmarks Really Require Higher-Order Sequence Modelling?](https://arxiv.org/abs/2608.19833), RecSys 2026. The Rust implementation is independent. [The comparison](pctm.py) runs the authors’ [Python code](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py) and checks every ordered top ten from both native Rust and WebAssembly.
+
+### What matched
+
+The authors’ code on Linux x86-64, native Rust and Wasm returned the same **181,357 ordered top tens** across the Amazon and KuaiRand holdouts below. The [separate replay](#final-day-before-a-weekly-refresh) adds 28,406 personalized predictions with changing histories. This counts predictions, including repeated viewers across runs. The [authors’ run metadata](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/artifacts/table1-clean-room/model-metadata/beauty/pctm.json) identifies Linux x86-64 as the reference platform.
+
+All **1,813,570 returned scores** matched the Linux reference bit for bit in float32, including 274,100 with the API’s ML1M settings. Native Rust and Wasm emitted identical results. The check rejects any changed ID, rank or score bit, as well as non-finite values. These results cover the returned items on the tested inputs.
+
+### Why the reference platform matters
+
+The same upstream code with NumPy 1.26.4 on macOS ARM64 and Linux x86-64 produced one different ordered list among 19,183 KuaiRand viewers with ML1M. The hit count and NDCG stayed the same. Small rounding differences in `log1p` accumulate when a viewer watches items repeatedly. Even the last bit can break a near tie.
+
+The [Rust logarithm](../engine/src/evidence.rs) uses the float32 evaluation order of [Sun’s log1p in glibc 2.35](https://github.com/bminor/glibc/blob/release/2.35/master/sysdeps/ieee754/flt-32/s_log1pf.c) for nonnegative transition evidence. A float64 logarithm rounded to float32 changed one list. The standard Rust libm float32 implementation matched all lists but differed on 289 scores. We check against the Linux x86-64 reference on Ubuntu 24.04 (glibc 2.39, Python 3.10.12, NumPy 1.26.4). Running the same Python code on another platform may fail the strict comparison even when the engine is unchanged.
+
+### Original paper splits
+
+We reproduced the three Amazon PCTM rows of [Table 1](https://arxiv.org/html/2608.19833v1). For each dataset, we used its own frozen settings and compared the ten ordered recommendations for each eligible user. All **77,215 lists** agreed with the authors’ Python code. RecTools 0.13.0 returned the published NDCG@10 values to four decimals. Each holdout contains the last eligible interaction per user, as determined by the original split builder. These are product interactions. The video evaluation below uses a different protocol.
+
+| Dataset | Training rows | Matching lists | Recall@10 | NDCG@10 |  Paper |
+| ------- | ------------: | -------------: | --------: | ------: | -----: |
+| Beauty  |       176,139 |         22,311 |   0.09982 |  0.0635 | 0.0635 |
+| Sports  |       260,739 |         35,539 |   0.06157 |  0.0368 | 0.0368 |
+| Toys    |       148,185 |         19,365 |   0.11304 |  0.0738 | 0.0738 |
+
+The [reference checks](pctm.py) validate both split hashes and row counts against the [manifest](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/data/manifest.json), compare lists directly and verify NDCG@10 and Recall@10 against the authors’ [run metadata](https://github.com/spotify-research/sequential-capacity-probes/tree/705710f78abd613cd8ee139f7435d813eef2f8ab/artifacts/table1-clean-room/model-metadata) within 1e-12. The [local results](pctm-paper.json) include ordered-list digests. We have not run the original MovieLens datasets or the paper’s other models. [Run the Amazon comparison](#reproduce-the-amazon-results).
+
+### KuaiRand-Pure
+
+All 95,915 lists matched. Each of the five [published configurations](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) ran on the same 19,183 returning viewers in KuaiRand-Pure. This checks implementation agreement on the [split below](#frozen-protocol).
+
+| Profile                       | Matching lists |  Hits | Hit@10 | NDCG@10 | Distinct IDs |
+| ----------------------------- | -------------: | ----: | -----: | ------: | -----------: |
+| ml1m (API and fictional demo) |         19,183 | 1,397 |  7.28% | 0.03738 |        5,664 |
+| ml20m                         |         19,183 |   926 |  4.83% | 0.02462 |        6,332 |
+| beauty                        |         19,183 | 1,491 |  7.77% | 0.04039 |        2,692 |
+| sports                        |         19,183 | 1,502 |  7.83% | 0.04082 |        1,292 |
+| toys                          |         19,183 | 1,478 |  7.70% | 0.03978 |        1,500 |
+
+The service uses the published MovieLens 1M parameters without tuning on KuaiRand. It ranks all training items, scores up to 200 recent watches and excludes all previously watched items. The [stored results](pctm.json) include a SHA-256 digest of each ordered matrix of little-endian 64-bit IDs. [Synthetic inputs](pctm-fixture.json) also exercise the engine and HTTP API without downloading the dataset.
+
+### Fewer watches
+
+With the same ML1M settings, seven-day popularity won five of the six smaller [samples](#size-sensitivity) by Hit@10. Each cell counts viewers whose next video appeared in the first ten suggestions. The 8,227 additional PCTM lists matched the authors’ implementation in both Rust and Wasm. The samples can overlap. Compare the two methods within each row.
+
+| Watches | Seed | Eligible | Popularity hits | PCTM hits |
+| ------- | ---- | -------: | --------------: | --------: |
+| 5,000   | 42   |      177 |              56 |        27 |
+| 5,000   | 73   |      132 |              36 |        17 |
+| 5,000   | 123  |      167 |              66 |        12 |
+| 50,000  | 42   |    2,509 |             145 |       147 |
+| 50,000  | 73   |    2,674 |             242 |       219 |
+| 50,000  | 123  |    2,568 |             209 |       169 |
+
+## Later dates with a frozen baseline
+
+**PCTM passed the proposed quality check on the full sample. Neither smaller size passed consistently.** The [protocol](holdout.md) fixes how to pick the simple baseline and which viewers to compare. We used May 3–5 only to choose between 24-hour popularity, seven-day popularity and last-video transitions. The strongest validation baseline was 24-hour popularity for the full catalog and seven-day popularity for both smaller sizes. We kept those choices for May 6–8. The [aggregate file](holdout.json) reports all three simple methods and their catalog coverage.
+
+In each row we predicted each eligible viewer’s first watch once, with a model frozen at midnight UTC+8 on May 6. A hit earns more NDCG@10 credit nearer the top. The interval is for **PCTM minus the selected baseline** in NDCG points, using 2,000 paired viewer resamples. We require a relative gain of at least 5% and a positive lower bound for each seed.
+
+| Training watches / seed | Personalized | Eligible | Baseline hits | PCTM hits | Baseline NDCG | PCTM NDCG | Relative gain | 95% interval for difference |
+| ----------------------- | -----------: | -------: | ------------: | --------: | ------------: | --------: | ------------: | --------------------------: |
+| 431,008                 |        7,964 |    7,947 |           502 |       598 |       0.03378 |   0.03897 |       +15.34% |        +0.00144 to +0.00873 |
+| 5,000 / 42              |          839 |       69 |            21 |         9 |       0.15477 |   0.06654 |       −57.00% |        −0.16326 to −0.01967 |
+| 5,000 / 73              |          906 |       65 |            14 |         4 |       0.12910 |   0.02607 |       −79.81% |        −0.17036 to −0.04522 |
+| 5,000 / 123             |          846 |       81 |            23 |        13 |       0.12163 |   0.07890 |       −35.13% |        −0.10220 to +0.01445 |
+| 50,000 / 42             |        2,112 |      833 |            69 |        60 |       0.03624 |   0.03574 |        −1.39% |        −0.01201 to +0.01124 |
+| 50,000 / 73             |        2,056 |      922 |            78 |        65 |       0.03519 |   0.04160 |       +18.20% |        −0.00490 to +0.01827 |
+| 50,000 / 123            |        2,033 |      910 |            77 |        82 |       0.03503 |   0.04739 |       +35.28% |        +0.00052 to +0.02386 |
+
+Each sample starts with the same 8,105 first requests. The full fit covers 26,016 training viewers and 6,635 videos. We used popularity for 141 viewers without history and PCTM for 7,964 returning viewers. Of those, 13 watched unfitted videos and four watched repeats. This leaves 7,947 eligible viewers. On that group PCTM recommended 4,107 different videos versus 19 for the selected baseline. The command-line comparator uses seven-day popularity, which scored 377 hits here. No first request returned an empty list.
+
+Viewer history also matters. In the full fit, PCTM scored 0.04774 versus 0.03589 for viewers with 1–5 watches and 0.04663 versus 0.03638 with 6–20. At 21 or more watches the baseline scored slightly higher, 0.03085 versus 0.02963. These subgroups are descriptive. Restricting the small catalogs leaves many targets outside them. For example, among the 839 personalized requests at 5,000 watches with seed 42, just 69 had an eligible answer. Nine hits correspond to 13.04% of eligible viewers and 1.07% of all returning viewers.
+
+### Compare your own history
+
+[`pnpm compare`](../site/src/content/docs/docs/data.mdx) runs the serving code twice on the same local SQLite snapshot. The default baseline is seven-day popularity. It makes one prediction per viewer at the cutoff and reports the first watch at or after it, including repeat watches and unseen targets. Use `allRequests` to count empty lists and cold starts. The top-level scores use only returning viewers with a new target in the training catalog.
+
+For example, replaying the 431,008-watch sample above gives 598 hits for PCTM and 377 for seven-day popularity among 7,947 eligible viewers. The 502 baseline hits in the table use **one-day** popularity. With seven-day popularity, PCTM puts the answer higher for 484 viewers, lower for 282, and earns equal credit for 7,181, including shared misses. Across all 8,105 first requests the two systems hit 609 and 388 times. Both use seven-day popularity for the 141 cold viewers.
+
+To choose a baseline before scoring the test data, provide an earlier cutoff. For the full sample above, use a JSONL file containing qualifying watches through May 8 in UTC+8.
+
+```sh
+pnpm compare history.jsonl 2022-05-05T16:00:00Z --validate-from 2022-05-02T16:00:00Z
+```
+
+The validation period had 8,603 eligible viewers. One-day popularity won with NDCG@10 of 0.03387, ahead of seven-day popularity (0.03161) and last-video transitions (0.02270). After refitting, PCTM scored 0.03897 against 0.03378 on the test period, a 15.34% relative gain. Look under `validation.test.paired` for this comparison. The top-level `paired` field still compares with seven-day popularity. The CLI chooses a baseline for one input. The smaller research samples use one choice per size averaged across three seeds.
+
+The local paired interval resamples eligible viewers 2,000 times in UTF-8 ID order using xorshift32 seeded with 422 and rejection sampling. It linearly interpolates the 2.5th and 97.5th percentiles of the mean NDCG@10 differences. The [frozen study](holdout.md) uses NumPy's generator, so the interval endpoints can differ. These comparisons measure next-watch prediction from past behavior. They cannot establish a change in actual plays.
+
+### Does model age matter at equal volume?
+
+On each of May 6, 7 and 8 we compared fresh and six-day-old fits with the same training viewers and watch count per viewer. The pairs used 396,365, 403,092 and 400,371 watches per fit respectively. We predicted the first watch of each day with the same current history for both models. Each viewer gets one vote by averaging over their active days, including misses and cold starts. Mean NDCG@10 was 0.03987 for the fresh model and 0.03713 for the older one, down 6.88%. The paired 95% interval for older minus fresh was −0.00418 to −0.00127. The underlying videos and their popularity still changed. These three dates cannot establish the best refresh interval or an increase in live plays.
+
+The seven fixed fits and six age comparisons added 36,954 personalized top tens and 369,540 scores. All matched the authors’ Linux x86-64 code with the changing input histories described in the [protocol](holdout.md). After [preparing the engines and inputs](#reproduce-locally), run the tests and full comparison.
+
+```sh
+uv run --no-project --python 3.10.12 --script benchmarks/test_holdout.py
+uv run --no-project --python 3.10.12 --script benchmarks/holdout.py .tools/probes .tools/KuaiRand-Pure.tar.gz
+```
+
+## Earlier experiment and baselines
+
+For the earlier approximation, the frozen Python experiment, native Rust engine and WebAssembly engine agreed on all ten IDs in order for every eligible viewer, with and without the demo filter. The small samples also matched. That is 54,820 ranking comparisons across 14 model runs, including repeated viewers.
 
 | Original evaluation                         | Hits out of 19,183 | Hit@10 | NDCG@10 | Distinct IDs |
 | ------------------------------------------- | -----------------: | -----: | ------: | -----------: |
@@ -10,30 +114,60 @@ The frozen Python experiment, native Rust engine and WebAssembly engine agreed o
 | PCTM approximation                          |              1,448 |  7.55% | 0.03921 |        1,659 |
 | Demo filter, at least five viewers per link |              1,469 |  7.66% | 0.04000 |          823 |
 
-The filter yielded 21 more hits overall and roughly halved exposure breadth. The API uses unfiltered links after opt-in. A service with sparse watch histories may do better with popularity.
+The filter yielded 21 more hits overall and roughly halved exposure breadth. A service with sparse watch histories may do better with popularity.
 
 ## Reproduce locally
 
-Build the [engine](../engine/README.md) and install uv. Run these commands from the repository root. The experiment uses Python only for offline reference calculations. Native Rust and Wasm train independently on the same inputs. A model difference or ranking mismatch fails the run. No viewer histories are committed.
+Use Linux x86-64 with glibc (tested on Ubuntu 24.04). Build the [engine](../engine/README.md) and install uv. For consistent NumPy math, CI uses one BLAS thread and disables AVX-512 dispatch on hosts that advertise it. Run these commands from the repository root. The experiment uses Python only for offline reference calculations. Native Rust and Wasm train independently on the same inputs. A model difference or ranking mismatch fails the run. No viewer histories are committed.
 
 ```sh
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+if grep -qw avx512f /proc/cpuinfo; then export NPY_DISABLE_CPU_FEATURES=AVX512F,AVX512_SKX; fi
 mkdir -p .tools
 curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
 cargo build --release --locked
 pnpm build:engine
+git clone https://github.com/spotify-research/sequential-capacity-probes.git .tools/probes
+git -C .tools/probes checkout --detach 705710f78abd613cd8ee139f7435d813eef2f8ab
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
 pnpm benchmark .tools/KuaiRand-Pure.tar.gz
 ```
 
-The script verifies the input SHA-256 and [reference metrics](expected.json), then writes `benchmarks/dist/results.json`. To rebuild the optional local demo, also download the first 1,120,001 bytes of the [category file](https://zenodo.org/records/18159199). Its hash is checked separately.
+Run `pctm.py` with just the pinned checkout to skip dataset downloads. It checks the synthetic API example and histories of 1–201 watches with repeated items, more than 100 successors and a previously watched item outside the scoring window. These 1,010 extra lists do not count toward the dataset totals.
+
+The pull request workflow runs the synthetic comparison, which also checks all limits 1–50 for histories of lengths 1–201 and five profiles. Each of the 50,250 lists must be a prefix of the authors’ ranking for the complete unseen set. Scores are checked once per unseen candidate (25,750 total). [An independent dense calculation](equations.py) evaluates equations 1–3 in float64 and verifies the order and the reduction to Algorithm 2 after subtracting the candidate-independent term. The [algebraic proof](../engine/README.md#verification-scope) and the floating-point comparisons test different properties.
+
+The final command evaluates the earlier approximation and baselines. It verifies the input SHA-256 and [reference metrics](expected.json), then writes `benchmarks/dist/results.json`. To rebuild the optional local demo, also download the first 1,120,001 bytes of the [category file](https://zenodo.org/records/18159199). Its hash is checked separately.
 
 ```sh
 curl -fL --range 0-1120000 --max-filesize 1120001 https://zenodo.org/records/18159199/files/kuairand_video_categories.csv -o .tools/categories.part
 pnpm benchmark .tools/KuaiRand-Pure.tar.gz .tools/categories.part
-cp benchmarks/dist/demo.json site/public/demo.json
-pnpm build:site
+pnpm build:kuairand
+pnpm --filter @open-recommender/site exec astro preview --host 127.0.0.1 --outDir .tools/kuairand
 ```
 
-The site copies the optional aggregate into its static build when present. Remove the local demo file before building a fictional-only site. Review the data license and privacy risk before distributing an aggregate.
+The local research build writes to `site/.tools/kuairand/`. The default `pnpm build:site` always uses fictional histories, even if an earlier experiment left a snapshot in `site/public`. Keep the research build private until the distribution conditions are resolved.
+
+### Reproduce the Amazon results
+
+Use the built engines and pinned `.tools/probes` checkout from [Reproduce locally](#reproduce-locally). You can skip the KuaiRand download and both KuaiRand runs. The commands below prepare only the three Amazon datasets from the [S3Rec inputs](https://github.com/RUCAIBox/CIKM2020-S3Rec/tree/2a81540ae18615d88ef88227b0c066e5b74781e5/data) using the authors’ pinned eSASRec dependency. Keep the data outside your release and review the original dataset terms before use.
+
+```sh
+(
+  cd .tools/probes
+  export PYTHONPATH="$PWD/src"
+  uv run --no-project --python 3.10 scripts/setup_dependency.py
+  uv run --no-project --python 3.10 \
+    --with numpy==1.26.4 --with pandas==2.3.3 --with scipy==1.12.0 \
+    --with rectools==0.13.0 --with PyYAML==6.0.2 --with requests==2.34.2 \
+    scripts/prepare_data.py --source public --datasets s3_beauty s3_sports s3_toys
+)
+uv run --no-project --python 3.10.12 --script benchmarks/pctm.py .tools/probes .tools/probes/data/processed \
+  --table1 beauty sports toys
+```
+
+A changed split, a missing user, any ordered-list mismatch or a changed reference metric fails the command. Run a single dataset by passing just its name after `--table1`.
 
 ## Frozen protocol
 
@@ -60,7 +194,7 @@ The 100-candidate cap missed the proposed 2% loss budget in one 50,000-watch sam
 
 ## History length and candidate width
 
-**Keep personalization opt-in.** At 5,000 watches, seven-day popularity beat every personalized setting on mean NDCG@10. At 50,000 watches, the current 20-watch, 100-candidate policy improved mean NDCG@10, but each seed’s paired interval included zero. Its worst loss against uncapped scoring was 3.23%.
+**Keep personalization opt-in.** At 5,000 watches, seven-day popularity beat every personalized setting on mean NDCG@10. At 50,000 watches, the earlier 20-watch, 100-candidate policy improved mean NDCG@10, but each seed’s paired interval included zero. Its worst loss against uncapped scoring was 3.23%.
 
 After building both engines, run the separate offline experiment.
 
@@ -94,24 +228,27 @@ Across all 10,067 first watches per sample, including excluded viewers, the 20 �
 
 ## Final day before a weekly refresh
 
-After building both engines, run this separate replay. It prints one aggregate per day and a pooled result.
+With the same pinned checkout and engines as [the holdouts](#reproduce-locally), run the rolling experiment. The first command uses only synthetic watches, as in CI. The second checks the [daily results and ordered-list hashes](replay.json). Include `--api` to send recommendations and subsequent watches through the local HTTP handlers and compare each ordered response. This additional check rebuilds six in-memory SQLite databases.
 
 ```sh
-uv run --no-project --script benchmarks/replay.py .tools/KuaiRand-Pure.tar.gz
+uv run --no-project --python 3.10.12 --script benchmarks/replay.py .tools/probes
+uv run --no-project --python 3.10.12 --script benchmarks/replay.py .tools/probes .tools/KuaiRand-Pure.tar.gz --api
 ```
 
-Each date simulates the last day of a weekly cycle. At midnight UTC+8, compare a fresh model with one trained six days earlier. Both use the preceding 14 days at their own training time. Update seven-day popularity at midnight for the baseline and both models' fallback. Keep the catalog fixed to videos observed before midnight. Score each viewer's watches in order, then append each watch immediately, including skipped targets. Use their latest 20 watches to score and exclude all their previous watches since April 8.
+Predict each next long view immediately before it happens. Then append the watch to that viewer’s history. The fresh PCTM model trains at midnight UTC+8. Its comparison model trains six days earlier. Each fit sees up to 28 days of prior events, limited by the start of the archive. Both use the authors’ ML1M settings and the full catalog from their own fit. Both score up to 200 recent watches and exclude every previously watched video in the retained history.
 
-| 2022            | Eligible | Viewers | Popular NDCG@10 |   Fresh | Six days old | Relative change |
-| --------------- | -------: | ------: | --------------: | ------: | -----------: | --------------: |
-| Apr 28          |    3,893 |   3,200 |         0.02740 | 0.03367 |      0.03447 |          +2.37% |
-| May 1           |    6,368 |   4,457 |         0.02800 | 0.04378 |      0.04530 |          +3.47% |
-| May 5           |    3,911 |   3,075 |         0.03000 | 0.03266 |      0.03534 |          +8.18% |
-| Pooled by watch |   14,172 |   8,766 |         0.02839 | 0.03793 |      0.03957 |          +4.32% |
+The authors’ experiments use fixed histories. For this service experiment we update the input to their history and scoring functions. A video new since training occupies its real position in the history but adds no transition evidence. Seven-day popularity is recomputed hourly, using only past watches. It supplies the baseline and the recommendations for 212 requests without history.
 
-Of 14,415 watches, skip 212 without history, 24 outside the catalog and seven repeats, in that order. 3,477 predictions used an earlier watch from the same day. Popularity, fresh and older models hit 811, 1,063 and 1,069 targets in the top ten respectively. Native Rust and Wasm agreed on all 28,344 rankings. Each contained ten distinct, unseen IDs.
+| 2022            | Watches | Viewers | Popular NDCG@10 |   Fresh | Six days old | Relative change |
+| --------------- | ------: | ------: | --------------: | ------: | -----------: | --------------: |
+| Apr 28          |   3,971 |   3,269 |         0.02748 | 0.04002 |      0.03606 |          −9.89% |
+| May 1           |   6,477 |   4,539 |         0.02991 | 0.05016 |      0.04602 |          −8.25% |
+| May 5           |   3,967 |   3,126 |         0.03044 | 0.04214 |      0.04064 |          −3.57% |
+| Pooled by watch |  14,415 |   8,943 |         0.02939 | 0.04516 |      0.04180 |          −7.45% |
 
-We observed no NDCG decline on these dates. The older snapshots also had more training data on every date, including 353,332 versus 140,786 watches on April 28. This confounds model age with sample size. Viewers can recur, the windows overlap the frozen experiment and the archive limits training to short windows. Test the refresh schedule on an independent period before choosing a cadence.
+All 14,415 watches count, including seven repeats. Of these, 3,481 predictions had earlier history from the same day. Popularity, fresh and older models hit 839, 1,274 and 1,167 targets respectively. Each model issued 14,203 personalized lists. Across both, all 28,406 lists and 284,060 returned scores matched the authors’ Linux implementation. The 424 popularity responses are separate from that comparison.
+
+The older fit scored lower on all three dates. It also saw fewer watches, including 353,332 versus 387,703 on April 28. We cannot separate the effects of age and training volume here. Viewers recur and the dates overlap the frozen experiment. Test another period before choosing a refresh schedule.
 
 ## Attribution
 

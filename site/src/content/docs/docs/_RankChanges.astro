@@ -1,0 +1,131 @@
+---
+const ko = Astro.currentLocale === 'ko'
+const stages = ko ? [
+  ['처음', '1위 A · 2위 B', '아직 시청 기록이 없습니다. 운영자가 정해 둔 A, B, C 중 앞의 두 편을 보여 줍니다.'],
+  ['A 시청', '1위 B · 2위 C', '방금 본 A가 빠집니다. B가 한 칸 올라가고 빈자리에 C가 들어옵니다. 아직 학습은 하지 않았습니다.'],
+  ['학습', '1위 C · 2위 B', '다른 사람은 A → C → B 순서로 봤습니다. C와 B는 한 번씩 등장했습니다. A 바로 뒤에 나온 C가 B보다 앞섭니다.'],
+] : [
+  ['Start', '1. A · 2. B', 'Nobody has watched anything yet. The starter list is A, B, C. You see the first two videos.'],
+  ['Watch A', '1. B · 2. C', 'A drops out as soon as you watch it. B moves up and C fills the open spot. No training has happened yet.'],
+  ['Train', '1. C · 2. B', 'The other viewer watched A → C → B. Both C and B appear once. C comes right after A, so the model ranks it above B.'],
+]
+const videos = ko ? ['달 착륙', '김치볶음밥', '화성 탐사'] : ['Moon landing', 'Fried rice', 'Mars mission']
+---
+
+<figure class="guide-figure not-content">
+  <div class="choices" role="radiogroup" aria-label={ko ? '추천 과정' : 'Recommendation steps'}>
+    {stages.map(([label], i) => (
+      <label>
+        <input type="radio" name="rank-step" value={i} checked={i === 0} aria-describedby={`reason-${i}`} />
+        <span>{i+1}</span>{label}
+      </label>
+    ))}
+  </div>
+  <div class="scene" aria-hidden="true">
+    <div>
+      <strong>{ko ? '시청 기록' : 'Watch history'}</strong>
+      <div class="history">
+        <div>{ko ? '나' : 'You'}<b class="mine">A</b></div>
+        <div>{ko ? '다른 사람' : 'Other viewer'}<b class="other">A → C → B</b></div>
+      </div>
+    </div>
+    <div>
+      <strong>{ko ? '내 추천 목록' : 'Your recommendations'}</strong>
+      <div class="board">
+        <span>1</span><span>2</span>
+        {videos.map((title, i) => (
+          <div class="video"><b>{'ABC'[i]}</b>{title}</div>
+        ))}
+      </div>
+    </div>
+  </div>
+  <figcaption aria-live="polite" aria-atomic="true">
+    {stages.map(([, result, reason], i) => (
+      <div data-step={i} id={`reason-${i}`}><strong>{result}</strong>{reason}</div>
+    ))}
+  </figcaption>
+</figure>
+
+<style>
+  .scene, .history > div, .video {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+  .video:last-child {
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-text-accent);
+  }
+  .scene {
+    gap: 8%;
+    margin-top: 1.25rem;
+  }
+  .scene > div {
+    flex: 1;
+  }
+  .history, .board {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    height: 7.5rem;
+    margin-top: .5rem;
+  }
+  .history > div {
+    justify-content: space-between;
+    color: var(--muted-foreground);
+    border-bottom: 1px solid var(--border);
+  }
+  b {
+    color: var(--foreground);
+  }
+  .board {
+    position: relative;
+    align-items: center;
+    overflow: hidden;
+  }
+  .board span {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  .video {
+    position: absolute;
+    inset: 0 0 auto 1.5rem;
+    padding: .25rem;
+    height: 50%;
+    transform: translateY(var(--row));
+    border-radius: .75rem;
+    background: var(--background);
+    border: .25rem solid var(--sl-color-bg-nav);
+  }
+  .video b {
+    color: inherit;
+    font-size: 1rem;
+    width: 2rem;
+    text-align: center;
+  }
+  @supports selector(:has(*)) {
+    .video:nth-of-type(1) { --row: -100%; }
+    .video:nth-of-type(2) { --row: 0%; }
+    .video:nth-of-type(3) { --row: 100%; }
+    figure:has([value="0"]:checked) {
+      .video:nth-of-type(1) { --row: 0%; }
+      .video:nth-of-type(2) { --row: 100%; }
+      .video:nth-of-type(3) { --row: 200%; }
+    }
+    figure:has([value="2"]:checked) {
+      .video:nth-of-type(2) { --row: 100%; }
+      .video:nth-of-type(3) { --row: 0%; }
+    }
+    figure:has([value="0"]:checked) .mine,
+    figure:not(:has([value="2"]:checked)) .other {
+      font-size: 0;
+      &::before { content: "—"; font-size: .875rem; }
+    }
+  }
+  @container (width < 28rem) {
+    .scene { display: block; }
+    .history { height: 4.5rem; margin: 0 0 1rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .video { transition: transform .48s cubic-bezier(.22,.68,.25,1); }
+  }
+</style>

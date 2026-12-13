@@ -1,0 +1,133 @@
+---
+title: 빠른 시작
+description: OpenRecommender가 시청 기록을 바탕으로 다음 영상을 추천하는 방법을 알아봅니다.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+OpenRecommender는 시청 기록을 바탕으로 다음에 볼 영상의 ID를 추천합니다. 내 컴퓨터에 서버를 띄우고 `film-A`를 시청해 보세요. 방금 본 영상이 추천에서 빠지고, 다른 사람의 시청 기록으로 학습하면 `film-C`가 `film-B`보다 앞에 나오는 과정을 확인할 수 있습니다.
+
+## 로컬에서 실행하기
+
+Git, Docker, curl을 준비하고 모든 명령을 같은 Bash 또는 Zsh 터미널에서 실행하세요. 8787 포트가 비어 있는지 확인하고 `recommender`라는 이름의 새 Docker 볼륨을 사용하세요.
+
+<Steps>
+
+1. ### Docker로 빌드하기
+
+   저장소를 복제하세요. 이미 복제했다면 저장소의 루트 디렉터리로 이동하세요.
+
+   ```sh
+   git clone https://github.com/open-recommender/open-recommender.git
+   cd open-recommender
+   ```
+
+   Docker가 amd64 또는 arm64 환경에서 서버와 WebAssembly 엔진을 빌드합니다. 첫 빌드에는 네트워크 연결이 필요합니다. Node.js, pnpm, Rust는 별도로 설치할 필요가 없습니다.
+
+   ```sh
+   docker build -t open-recommender:local .
+   ```
+
+2. ### 서버 시작하기
+
+   백엔드용 키와 관리 도구용 키를 따로 생성하세요. 두 키 모두 클라이언트 코드에 넣거나 버전 관리 시스템에 올리지 마세요.
+
+   ```sh
+   generate_recommender_key() {
+     docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
+   }
+   export API_KEY=$(generate_recommender_key)
+   export ADMIN_KEY=$(generate_recommender_key)
+   docker run --rm -d --name open-recommender \
+     -p 127.0.0.1:8787:8787 -v recommender:/data \
+     -e API_KEY -e ADMIN_KEY open-recommender:local
+
+   curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
+     -H "Authorization: Bearer $ADMIN_KEY" http://127.0.0.1:8787/admin/status
+   ```
+
+   새 데이터베이스라면 응답에 `"personalized":false`와 `"modelVersion":null`이 표시됩니다. 이 예제의 서버는 localhost에서만 연결을 받습니다. 원격으로 연결할 때는 HTTPS를 사용하세요.
+
+3. ### 기본 추천 목록 설정하기
+
+   아래 명령을 실행하면 기본 추천 목록 전체가 바뀝니다. 시청 기록이 하나도 없어도 새 시청자에게 영상을 추천할 수 있습니다.
+
+   ```sh
+   curl -fsS -w '\n' -X PUT http://127.0.0.1:8787/admin/seed \
+     -H "Authorization: Bearer $ADMIN_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"items":["film-A","film-B","film-C"]}'
+   ```
+
+4. ### 시청 기록 저장하고 추천 요청하기
+
+   `u7`이 `film-A`를 시청한 기록을 저장한 뒤 영상 두 편을 추천받습니다.
+
+   ```sh
+   WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
+     -H "Authorization: Bearer $API_KEY" \
+     -H "Content-Type: application/json" --data @- <<JSON
+   {"eventId":"play-1","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+   JSON
+
+   curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
+     -H "Authorization: Bearer $API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"userId":"u7","limit":2}'
+   ```
+
+   처음 저장하면 `"duplicate":false`가 반환됩니다. 이어지는 추천 요청의 응답에서 `"items":["film-B","film-C"]`와 `"strategy":"seed"`를 확인하세요. 시청한 `film-A`는 즉시 `u7`의 추천 목록에서 빠집니다.
+
+   저장을 재시도할 때는 처음 보낸 이벤트 ID와 시청 시각을 그대로 사용하세요. [시청 시각을 바꾸면 HTTP 409 오류가 발생합니다](./troubleshooting/#재시도-중-충돌이-발생할-때).
+
+5. ### 개인화 추천 확인하기
+
+   다른 시청자 `u9`가 `film-A` → `film-C` → `film-B` 순서로 본 기록을 저장합니다. 세 영상의 시청 시각이 같아 이벤트 ID 끝에 1, 2, 3을 붙여 순서를 정합니다. 모델을 학습한 뒤 `u7`에게 다시 두 편을 추천해 보세요.
+
+   ```sh
+   step=0
+   for item in film-A film-C film-B; do
+     step=$((step + 1))
+     curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
+       -H "Authorization: Bearer $API_KEY" \
+       -H "Content-Type: application/json" --data @- <<JSON
+   {"eventId":"demo-$step","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
+   JSON
+   done
+
+   curl -fsS -w '\n' -X POST http://127.0.0.1:8787/admin/train \
+     -H "Authorization: Bearer $ADMIN_KEY"
+
+   curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
+     -H "Authorization: Bearer $API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"userId":"u7","limit":2}'
+   ```
+
+   응답에서 `"items":["film-C","film-B"]`, `"strategy":"personalized"`, `"modelVersion":"v1"`을 확인하세요. `film-C`와 `film-B`는 학습 기록에 한 번씩 등장합니다. `film-A` 바로 뒤에 나온 `film-C`가 한 편을 건너뛰고 나온 `film-B`보다 높은 점수를 받습니다. 두 영상 모두 모델이 골랐습니다. 자세한 내용은 [추천 순위를 정하는 방법](./ranking/)을 참고하세요. 시청 기록을 유지하면서 개인화를 끄려면 [`DELETE /admin/model`](./api/#관리-작업)을 호출하세요.
+
+</Steps>
+
+## 다음 단계
+
+- <a id="optional-typescript-sdk" href="./sdk/">
+    TypeScript SDK로 백엔드 연결하기
+  </a>
+- <a id="optional-comparison-on-your-own-data" href="./data/">
+    개인화 추천과 인기순 추천 비교하기
+  </a>
+- <a id="import-recent-watches" href="./data/#최근-시청-기록-가져오기">
+    최근 시청 기록 가져오기
+  </a>
+- <a id="if-you-get-an-empty-list" href="./troubleshooting/#추천-결과가-비어-있을-때">
+    추천 결과가 비어 있는 원인 찾기
+  </a>
+
+## 서버 중지 및 재시작
+
+```sh
+docker stop open-recommender
+```
+
+Docker가 컨테이너를 삭제해도 SQLite 데이터는 지정한 볼륨에 남습니다. [서버 시작하기](#서버-시작하기)의 `docker run --rm -d` 명령을 같은 볼륨으로 다시 실행하세요. 이 예제의 볼륨 이름은 `recommender`입니다. 키를 새로 생성했다면 백엔드와 관리 도구에도 새 키를 적용하세요. 시청 기록을 다시 전송하지 않아도 바로 추천을 요청할 수 있습니다.

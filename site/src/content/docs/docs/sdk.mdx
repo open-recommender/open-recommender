@@ -1,0 +1,99 @@
+---
+title: TypeScript SDK
+description: Install the server-side client in a separate Node.js app, track a watch and retry a request safely.
+---
+
+import LocalServer from './_LocalServer.astro'
+import { TabItem, Tabs } from '@astrojs/starlight/components'
+
+Use the OpenRecommender TypeScript client in your backend to record a watch with `track()` and get two video IDs with `recommend()`. Keep `API_KEY` on the server.
+
+## Build the package
+
+This preview SDK builds from source. Use Git, Node.js 26.15 and pnpm 12.29 in one Bash or Zsh terminal. Clone the repository or start at the root of an existing checkout.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+```
+
+<LocalServer inRepo />
+
+For an existing test server, export its original `API_KEY` in this shell and set `baseUrl` below to its address. The local setup above sets the key and uses the example address.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+APP_DIR=$(mktemp -d)
+pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
+```
+
+## Install in your backend
+
+Try it in the temporary directory. For an existing project, copy `sdk.tgz` into the project and run just the install command.
+
+<Tabs>
+<TabItem label="npm">
+
+```sh
+cd "$APP_DIR"
+npm install ./sdk.tgz
+```
+
+</TabItem>
+<TabItem label="pnpm">
+
+```sh
+cd "$APP_DIR"
+pnpm add ./sdk.tgz
+```
+
+</TabItem>
+</Tabs>
+
+## Record a watch
+
+Save this as `watch.mts` in the app directory. It records viewer `u8` watching `film-A` and prints the next two IDs.
+
+```ts title="watch.mts"
+import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
+
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the server environment')
+
+const client = new OpenRecommender({
+  baseUrl: 'http://127.0.0.1:8787',
+  apiKey,
+})
+
+try {
+  await client.track('u8', 'film-A')
+  const items = await client.recommend('u8', { limit: 2 })
+  console.log(items)
+} catch (error) {
+  if (error instanceof RecommendationError) {
+    console.error(error.status, error.code, error.requestId)
+  }
+  throw error
+}
+```
+
+```sh
+node watch.mts
+```
+
+On the fresh server, expect `['film-B', 'film-C']`. The starter list contains A, B and C. Watching A excludes it immediately. Existing history and training can change the order, and `[]` means no videos qualify. Look up IDs and check access rights in your own catalog.
+
+## Options and retries
+
+Use an HTTPS `baseUrl` for remote servers. HTTP is allowed on loopback. The constructor also accepts `timeoutMs` (5,000 per attempt by default) and an optional `fetch` implementation.
+
+| Method                           | Options                                                          | Returns                  |
+| -------------------------------- | ---------------------------------------------------------------- | ------------------------ |
+| `track(userId, itemId, options)` | `eventId` and `watchedAt` default to a UUID and the current time | `{ eventId, duplicate }` |
+| `recommend(userId, options)`     | `limit` defaults to 10. `idempotencyKey` defaults to a UUID      | `string[]`               |
+
+Both methods accept calls without options. The SDK retries a transient network failure or HTTP 502, 503 or 504 once. If a job queue can retry your work later, persist the original inputs before the first attempt.
+
+To retry a watch, send the original `userId`, `itemId`, `eventId` and `watchedAt`. The server counts an identical event once for 28 days after receipt. Changing the payload for the same ID returns HTTP 409. Give a new playback its own event ID.
+
+For recommendations, reuse `userId`, `limit` and `idempotencyKey` to count the request once in 24 hours. New watches can still change the list. The [HTTP API](../api/#recommend-videos) also returns the ranking strategy and model version.

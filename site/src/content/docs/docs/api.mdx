@@ -1,0 +1,204 @@
+---
+title: API reference
+description: Track watches and get recommendations from a self-hosted OpenRecommender instance.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components'
+import { LinkButton } from 'starlight-theme-black/components'
+import LocalServer from './_LocalServer.astro'
+
+Record `u7` watching `film-A`, then ask for recommendations. The next list excludes `film-A` even before you train a model.
+
+For a fresh test, expand the setup below and run the commands. They start a local server at `http://127.0.0.1:8787` with a temporary database and a starter list of `film-A`, `film-B` and `film-C`. Run the examples in the same shell.
+
+<LocalServer />
+
+Already running a server? Use a test project, replace the local URL and export `API_KEY` and `ADMIN_KEY` in your shell. You’ll need curl. Results and usage depend on existing data. Keep both keys on the server and use HTTPS for remote connections.
+
+| Routes   | Authorization header                | Body limit |
+| -------- | ----------------------------------- | ---------- |
+| `/v1`    | `Authorization: Bearer <API_KEY>`   | 8 KiB      |
+| `/admin` | `Authorization: Bearer <ADMIN_KEY>` | 1 MiB      |
+
+Send `Content-Type: application/json` with request bodies. Every response includes a unique `requestId`. Unknown fields are rejected.
+
+IDs are case-sensitive strings of 1–128 UTF-8 bytes without NUL characters. Use pseudonymous viewer IDs. Keep names, email addresses and credentials out of events.
+
+<LinkButton
+  href="https://open-recommender.github.io/open-recommender/openapi.yaml"
+  icon="external"
+  variant="secondary"
+>
+  OpenAPI specification
+</LinkButton>
+
+## Record a watch
+
+`POST /v1/events`
+
+Run the curl command once to record `u7` watching `film-A` now. Expect HTTP 201 and `duplicate: false`. To retry, keep `WATCHED_AT` unchanged and repeat only the curl command.
+
+<Tabs>
+<TabItem label="curl">
+
+```sh
+WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8787/v1/events \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" --data @- <<JSON
+{"eventId":"play-981","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+JSON
+```
+
+</TabItem>
+<TabItem label="JSON">
+
+```json
+{
+  "eventId": "play-981",
+  "userId": "u7",
+  "itemId": "film-A",
+  "watchedAt": "2026-12-13T00:00:00.000Z"
+}
+```
+
+</TabItem>
+</Tabs>
+
+The curl example supplies the current UTC time. When sending JSON yourself, set `watchedAt` to the actual watch time in RFC 3339 format with a time zone. It must be less than 28 days old and at most five minutes ahead. Future watches use the receipt time. The server orders watches by millisecond, breaking ties by `eventId`.
+
+Give each playback, including a replay, an `eventId` unique within the project.
+
+- **201** returns `duplicate: false`. The next recommendation excludes the item.
+- **200** returns `duplicate: true` for an identical retry within 28 days of receipt. Usage stays unchanged.
+- **409** means the same ID was reused with a different viewer, item or timestamp during that window.
+
+## Recommend videos
+
+`POST /v1/recommendations`
+
+Request up to 10 videos for `u7` using either curl or Node.js. Run just one example to match the usage counts below.
+
+<Tabs>
+<TabItem label="curl">
+
+```sh
+curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"u7","limit":10}'
+```
+
+</TabItem>
+<TabItem label="Node.js">
+
+Paste the whole block into the same shell with Node.js 26 installed. It uses the built-in `fetch` API.
+
+```sh
+node --input-type=module <<'JS'
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the server environment')
+const response = await fetch('http://127.0.0.1:8787/v1/recommendations', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({ userId: 'u7', limit: 10 }),
+})
+console.log(response.status, await response.json())
+JS
+```
+
+</TabItem>
+<TabItem label="JSON">
+
+```json
+{ "userId": "u7", "limit": 10 }
+```
+
+</TabItem>
+</Tabs>
+
+The optional `limit` accepts integers from 1 to 50 and defaults to 10. To count a request only once in 24 hours, send a unique `Idempotency-Key` header of 1–128 printable ASCII characters excluding spaces and commas. Reuse the key, viewer and limit on retries. Results can change with new watches and blocks.
+
+On the fresh server, HTTP 200 returns just two IDs. `u7` has seen `film-A`, so only `film-B` and `film-C` remain in the starter list. Your `requestId` will differ.
+
+```json
+{
+  "items": ["film-B", "film-C"],
+  "strategy": "seed",
+  "modelVersion": null,
+  "requestId": "8de0c77d-32db-4c65-881f-73533b3eef06"
+}
+```
+
+Results exclude duplicates, blocked videos and everything the viewer watched in the last 28 days. Personalization uses up to 200 recent watches. Resolve titles, thumbnails and access rights in your catalog.
+
+Use `strategy` to see how the server chose the results. `modelVersion` identifies the model used for this request, even when PCTM returns an empty list. It is `null` if the request used no model.
+
+- **`personalized`** — With an active model and watch history, [PCTM](../ranking/) scores the entire training catalog. The list can be short because no other source fills gaps.
+- **`popular` or `seed`** — Without a model or history, the server ranks videos by seven-day popularity and fills remaining slots from the starter list. The first item determines `strategy`.
+- **`empty`** — When the chosen method has no eligible items, `items` is `[]`.
+
+In the [TypeScript SDK](../sdk/), `track()` returns `{ eventId, duplicate }` and `recommend()` returns only the item IDs. Use HTTP directly for ranking details and admin operations.
+
+## Admin operations
+
+Set a separate `ADMIN_KEY` to enable these routes. All return HTTP 200 on success.
+
+| Action                     | JSON body                                                                               |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `PUT /admin/seed`          | `{"items":["film-A","film-B"]}` replaces the starter list                               |
+| `POST /admin/items/block`  | `{"itemId":"film-A"}` removes an item from recommendations                              |
+| `POST /admin/users/delete` | `{"userId":"u7"}` deletes the viewer’s history and clears the model and popularity list |
+| `POST /admin/train`        | No body. Enables personalization, trains and returns `modelVersion`                     |
+| `DELETE /admin/model`      | No body. Disables personalization and keeps watches, popularity and the starter list    |
+| `GET /admin/status`        | No body. Returns model status and usage                                                 |
+
+Supply up to 1,000 unique starter IDs in display order. Send `{"items":[]}` to clear the list. Blocking immediately prevents recommendations, new watches and starter list entries for that item. Previously learned relationships can still affect other recommendations until the next training run. There is no unblock route.
+
+After deletion, the server rejects watches and recommendations for that viewer ID for 28 days plus five minutes. Recorded usage stays counted.
+
+Training uses watches of unblocked videos from the past 28 days. Even one watch can create a model. A viewer who already saw that one video may get an empty list. If there are no qualifying watches, training returns HTTP 200 with `modelVersion: null`.
+
+Check `GET /admin/status` after recording the watch and requesting recommendations once. Use the admin key for this call.
+
+```sh
+curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+The sample shows one watch, one recommendation request and three videos. No training has run, so `personalized` is `false` and both `modelVersion` and `trainedAt` are `null`.
+
+```json
+{
+  "requestId": "7b061310-894b-46dc-b783-c91083efaccc",
+  "personalized": false,
+  "modelVersion": null,
+  "trainedAt": null,
+  "usage": { "events": 1, "recommendations": 1, "items": 3 }
+}
+```
+
+`personalized` means training is enabled. A null `modelVersion` means no model is available. Usage counts events and recommendations for the current UTC month and all catalog items, including blocked ones.
+
+The server refreshes seven-day popularity at startup, hourly and during training. With personalization enabled, changed data triggers retraining at the first maintenance check after seven days, or sooner if no model is available. Models expire after 28 days.
+
+## Errors
+
+See [troubleshooting](../troubleshooting/) for common causes and recovery steps.
+
+Use the response `code` and `requestId` for diagnosis. The SDK retries a transient network failure or HTTP 502, 503 or 504 once. For manual retries across SDK calls, supply the original `eventId` and `watchedAt` or `idempotencyKey` and `limit` from the first call.
+
+| HTTP status | What to do                                                                        |
+| ----------- | --------------------------------------------------------------------------------- |
+| 400 or 413  | Check inputs, timestamp and payload size                                          |
+| 401         | Check the bearer token                                                            |
+| 403         | Check key scope, deleted viewers and blocked items                                |
+| 404         | Check the request path                                                            |
+| 405         | Use an HTTP method listed in the response’s `Allow` header                        |
+| 415         | Send JSON with `Content-Type: application/json`                                   |
+| 409         | Restore the original request body or choose a new key for a new operation         |
+| 429         | Check configured usage or catalog limits. Wait until `resetAt` when provided      |
+| 503         | Retry `/v1` briefly with unchanged inputs. Check status before repeating training |

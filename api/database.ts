@@ -1,7 +1,10 @@
-import { createHmac } from 'node:crypto'
-import { DatabaseSync, type SQLTagStore } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
+import { sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/node-sqlite'
 import type { Engine } from '../runtime/engine.ts'
-import { ApiError, type Limits } from './store.ts'
+import { prepare } from './queries.ts'
+import type { Limits } from './store.ts'
+import { integer, signWith, text, validateOptions } from './policy.ts'
 
 export interface Options {
   path: string
@@ -10,25 +13,8 @@ export interface Options {
   limits?: Limits
 }
 
-export interface Project {
-  id: string
-  sql: SQLTagStore
-  engine: Engine
-  limits: Limits
-  hash: (...parts: (number | string)[]) => string
-  write: <T>(operation: () => T) => T
-  close: () => void
-}
-
-export function integer(value: unknown) {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw new ApiError('unavailable')
-  return value
-}
-
-export function text(value: unknown) {
-  if (typeof value !== 'string') throw new ApiError('unavailable')
-  return value
-}
+export type Project = ReturnType<typeof connect>
+export const immediate = { behavior: 'immediate' } as const
 
 const schema = `
   CREATE TABLE projects (
@@ -88,65 +74,61 @@ const schema = `
     expires INTEGER NOT NULL,
     PRIMARY KEY (project,user)
   ) STRICT;
+`
 
+// v1 kept a truncated model without the frequencies required for ML-1M.
+// Preserve the opt-in and version counter, then retrain on the next maintenance pass.
+const pctm = `
+  CREATE TABLE model_catalog (
+    project TEXT NOT NULL REFERENCES projects(id),
+    version INTEGER NOT NULL,
+    payload TEXT NOT NULL, checksum TEXT NOT NULL,
+    PRIMARY KEY (project,version)
+  ) STRICT;
   CREATE TABLE model (
     project TEXT NOT NULL,
     source TEXT NOT NULL,
     version INTEGER NOT NULL,
     payload TEXT NOT NULL, checksum TEXT NOT NULL,
     PRIMARY KEY (project,version,source),
+    FOREIGN KEY(project,version) REFERENCES model_catalog(project,version) ON DELETE CASCADE,
     FOREIGN KEY(project,source) REFERENCES items(project,id)
   ) STRICT;
-  PRAGMA user_version = 1;
+  PRAGMA user_version = 2;
 `
 
-function transaction<T>(db: DatabaseSync, operation: () => T) {
-  db.exec('BEGIN IMMEDIATE')
+export function connect({ path, engine, projectId: id = 'default', limits = {} }: Options) {
+  validateOptions(id, limits)
+  const client = new DatabaseSync(path, { timeout: 5000, enableForeignKeyConstraints: true })
   try {
-    const result = operation()
-    db.exec('COMMIT')
-    return result
-  } catch (error) {
-    if (db.isTransaction) db.exec('ROLLBACK')
-    throw error
-  }
-}
-
-export function connect({
-  path,
-  engine,
-  projectId: id = 'default',
-  limits = {},
-}: Options): Project {
-  if (!id || !id.isWellFormed() || id.includes('\0')) throw new Error('Invalid project ID')
-  for (const cap of Object.values(limits)) {
-    if (!Number.isSafeInteger(cap) || cap < 0) throw new Error('Invalid usage limit')
-  }
-  const db = new DatabaseSync(path, { timeout: 5000, enableForeignKeyConstraints: true })
-  try {
-    db.exec('PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON')
-    const sql = db.createTagStore()
-    const write = <T>(operation: () => T) => transaction(db, operation)
-    const secret = write(() => {
-      const version = integer(sql.get`PRAGMA user_version`?.['user_version'])
-      if (version === 0) db.exec(schema)
-      if (version > 1) throw new Error('Unsupported database version')
-      sql.run`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`
-      return text(sql.get`SELECT secret FROM projects WHERE id=${id}`?.['secret'])
-    })
+    client.exec('PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON')
+    const db = drizzle({ client })
+    const secret = db.transaction((tx) => {
+      const version = integer(tx.get(sql`PRAGMA user_version`)?.['user_version'])
+      if (version < 0 || version > 2) throw new Error('Unsupported database version')
+      if (version === 0) client.exec(schema)
+      if (version === 1) {
+        client.exec(`DROP TABLE model;
+          UPDATE projects SET revision=revision+1, trained_revision=NULL, trained_at=NULL
+          WHERE personalized=1`)
+      }
+      if (version < 2) client.exec(pctm)
+      tx.run(sql`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`)
+      return text(tx.get(sql`SELECT secret FROM projects WHERE id=${id}`)?.['secret'])
+    }, immediate)
     return {
       id,
       engine,
       limits,
-      sql,
-      write,
-      hash: (...parts) => createHmac('sha256', secret).update(JSON.stringify(parts)).digest('hex'),
+      db,
+      queries: prepare(db, id),
+      hash: signWith(secret),
       close: () => {
-        db.close()
+        client.close()
       },
     }
   } catch (error) {
-    db.close()
+    client.close()
     throw error
   }
 }

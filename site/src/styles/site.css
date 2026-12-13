@@ -51,6 +51,10 @@
     font-family: var(--font-sans);
     scroll-padding-top: 1rem;
   }
+  html:lang(ko) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
   body {
     line-height: 1.5;
     margin: 0;

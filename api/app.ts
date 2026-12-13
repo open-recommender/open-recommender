@@ -75,7 +75,15 @@ export function createApp(options: Options) {
       failure.status,
     )
   })
-  app.notFound((c) => c.json({ requestId: c.var.requestId, code: 'not_found' }, 404))
+  app.notFound((c) => {
+    const allowed = app.routes
+      .filter((route) => route.path === c.req.path && route.method !== 'ALL')
+      .map((route) => route.method)
+    if (!allowed.length) return c.json({ requestId: c.var.requestId, code: 'not_found' }, 404)
+    if (allowed.includes('GET')) allowed.push('HEAD')
+    c.header('Allow', allowed.join(', '))
+    return c.json({ requestId: c.var.requestId, code: 'method_not_allowed' }, 405)
+  })
 
   app.post('/v1/events', async (c) => {
     const { duplicate } = await c.var.store.track(await input.watch(c.req), now())

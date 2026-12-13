@@ -1,0 +1,58 @@
+---
+import { Code } from '@astrojs/starlight/components'
+
+interface Props {
+  inRepo?: boolean
+  persistent?: boolean
+}
+const { inRepo, persistent } = Astro.props
+const ko = Astro.currentLocale === 'ko'
+const clone = `git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender`
+const start = String.raw`docker build -t open-recommender:local .
+generate_recommender_key() {
+  docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
+}
+export API_KEY=$(generate_recommender_key)
+export ADMIN_KEY=$(generate_recommender_key)
+docker run --rm -d --name open-recommender \
+  -p 127.0.0.1:8787:8787 -v ${persistent ? 'recommender:' : ''}/data \
+  -e API_KEY -e ADMIN_KEY open-recommender:local
+
+curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
+  -H "Authorization: Bearer $ADMIN_KEY" http://127.0.0.1:8787/admin/status`
+const seed = String.raw`curl -fsS -w '\n' -X PUT http://127.0.0.1:8787/admin/seed \
+  -H "Authorization: Bearer $ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"items":["film-A","film-B","film-C"]}'`
+---
+
+<details data-pagefind-ignore data-local-server>
+  <summary>{ko ? '처음이라면 로컬 테스트 서버 만들기' : 'Start a local test server from scratch'}</summary>
+  <p>{ko
+    ? 'Git, Docker, curl을 준비하세요. 8787 포트를 비워 두고 같은 Bash 또는 Zsh 터미널에서 실행하세요. 기존 서버가 있다면 이 단계를 건너뛰세요.'
+    : 'Use Git, Docker and curl in one Bash or Zsh terminal with port 8787 free. Skip this setup if you already have a server.'}
+  </p>
+  {!inRepo && <>
+    <p>{ko ? '저장소를 복제하세요. 이미 복제했다면 저장소 루트로 이동하세요.' : 'Clone the repository or open the root of your existing checkout.'}</p>
+    <Code code={clone} lang="sh" />
+  </>}
+  <p>{ko
+    ? '이미지를 빌드하고 서버용 키와 관리자용 키를 만듭니다. 마지막 명령이 서버 상태를 출력하면 준비가 끝납니다.'
+    : 'Build the image and generate separate backend and admin keys. The server is ready when the last command prints its status.'}
+  </p>
+  <Code code={start} lang="sh" />
+  {!persistent && <>
+    <p>{ko
+      ? '방금 만든 임시 서버에만 기본 추천 목록을 넣으세요. 이 명령은 기존 목록을 모두 교체합니다.'
+      : 'Set the starter list only on this fresh test server. This replaces the entire list.'}
+    </p>
+    <Code code={seed} lang="sh" />
+  </>}
+  <p>
+    {ko ? '실습이 끝나면 ' : 'When finished, run '}<code>docker stop open-recommender</code>{ko ? '를 실행하세요. ' : '. '}
+    {persistent
+      ? (ko ? '데이터는 recommender 볼륨에 남습니다.' : 'The recommender volume keeps your data.')
+      : (ko ? '이 서버의 임시 데이터는 사라집니다.' : 'This removes the temporary database.')}
+  </p>
+</details>

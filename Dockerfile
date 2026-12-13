@@ -22,6 +22,7 @@ FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b
 FROM base AS dependencies
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches/ ./patches/
 COPY site/package.json ./site/
 COPY sdk/package.json ./sdk/
 RUN npm install --global --ignore-scripts --no-fund --no-audit pnpm@12.29.0 \
@@ -31,11 +32,12 @@ FROM base
 WORKDIR /app
 RUN mkdir -p /data && chown node:node /data
 COPY --from=dependencies /app/node_modules ./node_modules
-COPY package.json server.ts LICENSE ./
-COPY api/ ./api/
-COPY runtime/ ./runtime/
+COPY --chmod=u=rwX,go=rX package.json server.ts LICENSE site/static/NOTICE.txt ./
+COPY --chmod=u=rwX,go=rX api/ ./api/
+COPY --chmod=u=rwX,go=rX runtime/ ./runtime/
 COPY --from=engine /app/engine/dist/engine.js /app/engine/dist/engine_bg.wasm ./engine/dist/
-COPY scripts/snapshot.ts ./scripts/
+COPY --chmod=u=rwX,go=rX sdk/index.ts ./sdk/
+COPY --chmod=u=rwX,go=rX scripts/baselines.ts scripts/compare.ts scripts/events.ts scripts/import.ts scripts/migrate.ts scripts/paired.ts scripts/snapshot.ts ./scripts/
 ENV HOST=0.0.0.0 DB_PATH=/data/recommender.sqlite
 USER node
 VOLUME ["/data"]

@@ -1,0 +1,99 @@
+---
+title: TypeScript SDK
+description: 별도의 Node.js 앱에 서버용 클라이언트를 설치하고 시청을 기록한 뒤 안전하게 요청을 재시도하는 방법을 알아봅니다.
+---
+
+import LocalServer from '../../docs/_LocalServer.astro'
+import { TabItem, Tabs } from '@astrojs/starlight/components'
+
+OpenRecommender SDK는 백엔드에서 시청 기록을 보내고 다음에 볼 영상의 ID를 받는 TypeScript 라이브러리입니다. `track()`으로 한 편을 기록하고 `recommend()`로 다음 두 편을 받아 봅니다. `API_KEY`는 백엔드에만 보관하세요.
+
+## 패키지 빌드하기
+
+SDK는 아직 개발판이라 저장소에서 직접 빌드합니다. Git, Node.js 26.15, pnpm 12.29를 준비하세요. 같은 Bash 또는 Zsh 터미널에서 아래 명령을 실행하세요. 이미 저장소를 복제했다면 저장소 루트에서 시작하세요.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+```
+
+<LocalServer inRepo />
+
+기존 테스트 서버를 쓰려면 서버를 시작할 때 지정한 `API_KEY`를 현재 셸에 환경 변수로 설정하고 아래 `baseUrl`을 해당 서버 주소로 바꾸세요. 새 임시 서버를 만들었다면 키와 주소를 그대로 사용할 수 있습니다.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+APP_DIR=$(mktemp -d)
+pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
+```
+
+## 백엔드에 설치하기
+
+앞에서 만든 임시 디렉터리에 설치해 보세요. 기존 프로젝트에서 사용하려면 `sdk.tgz`를 프로젝트 디렉터리로 복사한 뒤 그곳에서 설치 명령만 실행하세요.
+
+<Tabs>
+<TabItem label="npm">
+
+```sh
+cd "$APP_DIR"
+npm install ./sdk.tgz
+```
+
+</TabItem>
+<TabItem label="pnpm">
+
+```sh
+cd "$APP_DIR"
+pnpm add ./sdk.tgz
+```
+
+</TabItem>
+</Tabs>
+
+## 시청 기록하기
+
+다음 코드를 앱 디렉터리에 `watch.mts`로 저장하세요. 시청자 `u8`이 `film-A`를 봤다고 기록한 뒤 추천 영상 ID를 출력합니다.
+
+```ts title="watch.mts"
+import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
+
+const apiKey = process.env.API_KEY
+if (!apiKey) throw new Error('Set API_KEY in the server environment')
+
+const client = new OpenRecommender({
+  baseUrl: 'http://127.0.0.1:8787',
+  apiKey,
+})
+
+try {
+  await client.track('u8', 'film-A')
+  const items = await client.recommend('u8', { limit: 2 })
+  console.log(items)
+} catch (error) {
+  if (error instanceof RecommendationError) {
+    console.error(error.status, error.code, error.requestId)
+  }
+  throw error
+}
+```
+
+```sh
+node watch.mts
+```
+
+새 임시 서버는 기본 목록 A, B, C에서 방금 본 A를 뺀 `['film-B', 'film-C']`를 반환합니다. 기존 서버는 시청 기록과 학습 결과에 따라 순서가 달라지거나 추천할 영상이 없으면 `[]`를 반환할 수 있습니다. 앱에서 ID로 영상을 조회하고 시청 권한을 확인하세요.
+
+## 옵션과 재시도
+
+원격 서버의 `baseUrl`에는 HTTPS 주소를 사용하세요. 루프백 주소에는 HTTP도 허용됩니다. 생성자에서 요청 시도별 제한 시간인 `timeoutMs`를 설정하거나 직접 구현한 `fetch` 함수를 전달할 수 있습니다. 기본 제한 시간은 5,000밀리초입니다.
+
+| 메서드                           | 옵션                                                                     | 반환값                   |
+| -------------------------------- | ------------------------------------------------------------------------ | ------------------------ |
+| `track(userId, itemId, options)` | `eventId`의 기본값은 새 UUID이고 `watchedAt`의 기본값은 현재 시각입니다. | `{ eventId, duplicate }` |
+| `recommend(userId, options)`     | `limit`의 기본값은 10이고 `idempotencyKey`의 기본값은 새 UUID입니다.     | `string[]`               |
+
+두 메서드 모두 옵션을 생략할 수 있습니다. 일시적인 네트워크 오류가 발생하거나 HTTP 502, 503, 504 응답을 받으면 SDK가 한 번 재시도합니다. 작업 큐에서 나중에 같은 작업을 다시 실행할 수 있다면 처음 요청을 보내기 전에 입력값을 저장해 두세요.
+
+시청 요청은 처음 보낸 `userId`, `itemId`, `eventId`, `watchedAt`을 그대로 다시 보내세요. 서버는 수신 후 28일 동안 같은 시청을 한 번만 셉니다. 같은 ID로 내용을 바꾸면 HTTP 409를 반환합니다. 영상을 다시 봤다면 새 이벤트 ID를 쓰세요.
+
+추천 요청은 `userId`, `limit`, `idempotencyKey`를 유지하면 24시간 동안 한 번만 집계됩니다. 사이에 다른 영상을 봤다면 추천 목록이 달라질 수 있습니다. 추천 방식이나 모델 버전도 필요하면 [HTTP API](../api/#영상-추천받기)를 사용하세요.

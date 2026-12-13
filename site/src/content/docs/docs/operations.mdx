@@ -1,0 +1,165 @@
+---
+title: Operations
+description: Configure storage for a self-hosted server, protect its keys, and rehearse a database restore.
+---
+
+import LocalServer from './_LocalServer.astro'
+import Flow from './_Flow.astro'
+
+A self-hosted server stores one project’s watches and model. By default it uses a SQLite file. You can configure it to use PostgreSQL, MySQL or MariaDB at startup.
+
+For the SQLite rehearsal, use Docker, curl, two free ports (8787 and 8788) and a fresh volume named `recommender`. If you already run a server, substitute its container name, image, volume and paths below.
+
+<LocalServer persistent />
+
+## Server settings
+
+| Variable       | Default                                                                | Purpose                                                      |
+| -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `API_KEY`      | Required                                                               | Record watches and request recommendations from your backend |
+| `ADMIN_KEY`    | Unset                                                                  | Enable management requests with a separate key               |
+| `DATABASE_URL` | Unset                                                                  | Connection URL for PostgreSQL, MySQL or MariaDB              |
+| `DB_PATH`      | `/data/recommender.sqlite` in Docker, `recommender.sqlite` on the host | SQLite database file when `DATABASE_URL` is unset            |
+| `HOST`         | `0.0.0.0` in Docker, `127.0.0.1` on the host                           | Server bind address                                          |
+| `PORT`         | `8787`                                                                 | Server port inside the container or on the host              |
+
+Generate independent random keys. Store them in a secret manager. Keep them out of client code, Git and logs. To rotate a key in Docker, recreate the container with the new keys and the existing storage settings. A database restore leaves the environment keys unchanged.
+
+Before accepting remote traffic, terminate HTTPS at a reverse proxy, restrict access to `/admin/` and set request limits. The default server tracks usage without a monthly quota. Monitor disk space and request latency during training. The server runs maintenance at startup and hourly.
+
+## Use PostgreSQL, MySQL or MariaDB
+
+Create a dedicated empty database and give the server account permission to create tables and indexes and to read and write its data. On first connection OpenRecommender creates its `reco_*` tables and indexes. Drizzle uses transactions and a row lock per project. IDs are compared by their exact UTF-8 bytes.
+
+| URL scheme                       | Driver                      | Default port |
+| -------------------------------- | --------------------------- | ------------ |
+| `postgres://` or `postgresql://` | `pg`                        | 5432         |
+| `mysql://` or `mariadb://`       | `mysql2` with InnoDB tables | 3306         |
+
+Use a URL such as `postgresql://USER:PASSWORD@db.example.com/recommender` with percent-encoded credentials. Keep the URL out of Git. Only `sslmode` is accepted as a query parameter. Both `verify-full` and `require` verify the certificate and host name. Without this parameter, loopback connections use plain TCP and other hosts use verified TLS. Use `sslmode=disable` only for isolated local tests. For a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its CA file before starting Node. With Docker, mount the file and pass `-e NODE_EXTRA_CA_CERTS` with its path inside the container.
+
+Export `DATABASE_URL`, `API_KEY` and `ADMIN_KEY` in your host shell. Build the image and generate keys with the setup above if needed. With port 8787 free, run the command below in place of the SQLite container command. Use a database hostname reachable from the container. Inside Docker, `localhost` points to the OpenRecommender container. If the database is another container, attach both to the same Docker network with `--network` and use the database container’s name.
+
+```sh
+docker run --rm -d --name open-recommender \
+  -p 127.0.0.1:8787:8787 -e API_KEY -e ADMIN_KEY -e DATABASE_URL open-recommender:local
+```
+
+An empty or invalid `DATABASE_URL` stops startup. The storage backend is selected at startup and changing the URL does not move existing data. Your app can keep its own database and send [watch events](../api/#record-a-watch) over HTTP or [import recent history from JSONL](../data/#import-recent-watches).
+
+The Docker integration tests (`pnpm test:databases`) cover PostgreSQL 18, MySQL 8.4 and MariaDB 11.8.
+
+## Check the running project
+
+Export the `API_KEY` and `ADMIN_KEY` used to start the server in your current shell. The local setup above does this for you. The status request uses the admin key.
+
+```sh
+curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+On a new server `modelVersion` and `trainedAt` are `null` and all `usage` counts are zero. For an existing project, record `personalized`, `modelVersion`, `trainedAt` and `usage` to compare after recovery. If they look unexpectedly empty, stop writes and check the active database settings and, for SQLite, the volume.
+
+## Back up and rehearse a restore
+
+:::caution[Protect your backups]
+Backups contain private records and project secrets. Encrypt backups, restrict access to backups and restored copies, and keep a backup separate from the live database. Apply your retention policy to every copy. Keep a protected record of deletion and block requests separate from the database. If you cannot account for those requests since the backup, keep the restored server offline.
+:::
+
+### PostgreSQL, MySQL and MariaDB
+
+1. Use your database provider’s backup tools to capture a consistent copy of the entire OpenRecommender database, including the schema and data in all `reco_*` tables. Record the backup time and project status. If writes continue during backup, status is an approximate baseline.
+2. Use the provider’s restore tools to load the backup into a separate, isolated instance of the same database engine and a compatible version. Restore to an empty database or let the provider create a fresh instance from the backup. Keep production clients disconnected from the recovery target.
+3. Start a private OpenRecommender server with the same application version and a `DATABASE_URL` for the restored database. Before allowing production traffic, check `GET /admin/status` against the backup records. Usage is reported for the current UTC month, and startup maintenance can refresh or expire the model. Investigate unexpected differences before continuing.
+4. On the rehearsal copy, request a recommendation for a known test viewer and verify that items already blocked in the backup are still excluded. Recommendation requests can update usage, so compare status first.
+
+### SQLite
+
+This SQLite example uses container `open-recommender`, image `open-recommender:local` and the `recommender` volume mounted at `/data`. Both destination filenames must be new.
+
+<Flow
+  steps={[
+    ['Live · 8787', 'recommender.sqlite'],
+    ['Snapshot', 'backup.sqlite'],
+    ['Rehearsal · 8788', 'restored.sqlite'],
+  ]}
+>
+  All three files are in `/data`. The second container opens its own restored copy. The live
+  database stays in place.
+</Flow>
+
+```sh
+docker exec open-recommender node scripts/snapshot.ts backup /data/backup.sqlite
+docker run --rm -v recommender:/data -e DB_PATH=/data/restored.sqlite \
+  open-recommender:local node scripts/snapshot.ts restore /data/backup.sqlite
+```
+
+Both commands check SQLite integrity, foreign keys and the presence of a project in a temporary copy. They publish the checked file without overwriting an existing path. The destination directory must support hard links.
+
+The single snapshot file is enough to restore SQLite from read-only storage to a fresh volume. Use the `backup` command above to capture watches that are still in the running server’s write-ahead log.
+
+Start a second container on a different loopback port to inspect the restored database.
+
+```sh
+docker run --rm -d --name recommender-check \
+  -p 127.0.0.1:8788:8787 -v recommender:/data \
+  -e API_KEY -e ADMIN_KEY -e DB_PATH=/data/restored.sqlite open-recommender:local
+```
+
+Once it starts, compare the restored status with your snapshot records.
+
+```sh
+curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:8788/admin/status \
+  -H "Authorization: Bearer $ADMIN_KEY"
+docker stop recommender-check
+```
+
+### Before switching traffic
+
+1. Pause production writes, including recommendation requests that update usage. If the source is healthy, take a fresh backup and repeat the restore and checks. For an older backup, identify watches and settings that changed after the backup and any data you cannot recover.
+2. Keep the replacement private until you account for every viewer deletion and item block recorded after the backup. Reapply them using the [admin routes](../api/#admin-operations) and confirm the requests succeeded. Exclude deleted viewers and blocked items from any watch replay. Preserve event IDs and original timestamps when replaying eligible watches.
+3. Restore the intended project settings. If personalization should be enabled, run `POST /admin/train` after replay to rebuild the model from eligible watches. A restored model can still reflect blocked items until retrained. If personalization should be off, use `DELETE /admin/model`. Recheck status and privately verify that deleted viewers’ requests are rejected and blocked items are absent from recommendations.
+4. Stop the old server and direct traffic to the verified replacement, using its `DATABASE_URL` or `DB_PATH`. Keep the original database protected until recovery is confirmed.
+
+## Move a SQLite project
+
+This offline transfer supports a trusted, standalone SQLite v2 snapshot containing only the default project. It moves project data between self-hosted deployments, with a dedicated empty PostgreSQL, MySQL or MariaDB database as the destination. Supply `API_KEY`, `ADMIN_KEY` and other server settings separately when starting the destination. The command excludes OpenRecommender Cloud.
+
+Pause production traffic. Record the ordered recommendations for a known test viewer, along with the request settings you will use to verify the move. Then record project status to capture any usage from that request. Stop the source server and all other writers, including import jobs. Keep the source offline through the switch.
+
+Take a fresh backup with `DATABASE_URL` unset. Use a new filename and the source server’s `DB_PATH`. Transfer only the snapshot file, without SQLite sidecar files. If the source uses the Docker setup above, run the backup in a separate container after stopping the source.
+
+```sh
+env -u DATABASE_URL node scripts/snapshot.ts backup /safe/path/backup.sqlite
+```
+
+```sh
+docker run --rm -v recommender:/data \
+  open-recommender:local node scripts/snapshot.ts backup /data/backup.sqlite
+```
+
+Export `DATABASE_URL` for the empty destination in your host shell and run the transfer before starting the destination server for the first time. Use the same Docker network and TLS settings you intend to use for the server. The container’s `node` user must be able to read the snapshot.
+
+```sh
+node scripts/migrate.ts /safe/path/backup.sqlite
+```
+
+```sh
+docker run --rm -v recommender:/data:ro -e DATABASE_URL \
+  open-recommender:local node scripts/migrate.ts /data/backup.sqlite
+```
+
+The command copies all project rows in one transaction, preserving the project secret and hashes, watches, monthly usage, retry receipts, viewer deletion markers, item blocks, and model versions. This preserves recommendation order for the same model, data and request settings. The command opens the snapshot read-only and rejects an existing destination project. A failed transfer can leave the destination schema in place.
+
+Start the destination privately with the intended settings. Compare `GET /admin/status` with the source before requesting recommendations, since recommendations can update usage. Check the recommendation order for the test viewer and confirm viewer deletions and item blocks are still enforced. Account for changes from startup maintenance and time-based retention before opening traffic. Once the destination accepts writes, reconcile new watches, usage, deletions and blocks before any rollback. Protect the source and snapshot as described above and dispose of them according to your retention and deletion requirements.
+
+## Upgrade and roll back
+
+The first time the server opens a version 1 SQLite database, it upgrades the schema to version 2. It retains watches, usage and the personalization setting, then discards the old model. When personalization is enabled, startup maintenance retrains from retained watches. Check `GET /admin/status` for the new `modelVersion`, which tracks model updates separately from the database schema.
+
+This is a development preview. Record the working Git commit, image tag and database location before upgrading. Keep credentials in your secret manager. Use a different image tag for the new build. Do not assume a newer database is compatible with the older server.
+
+1. Back up the running database. Restore it to a separate SQLite file or an isolated database instance as described above, then start the new image on the test port with that copy.
+2. Compare status and run a test recommendation. If either fails, keep the old instance in service.
+3. Pause writes, take a fresh snapshot and repeat the checks on a new copy. Switch traffic only after verifying the new instance. Keep the old database offline.
+4. To roll back, pause writes again. Account for new events, blocks and deletion requests since the switch before reopening the old image with its compatible database.

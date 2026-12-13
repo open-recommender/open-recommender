@@ -13,9 +13,15 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 async function body(req: HonoRequest, fields: string[]) {
   if (req.header('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
+    throw new ApiError('unsupported_media_type')
+  }
+  const bytes = await req.arrayBuffer()
+  let value: unknown
+  try {
+    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  } catch {
     invalid()
   }
-  const value = await req.json().catch(invalid)
   if (!isObject(value) || Object.keys(value).some((key) => !fields.includes(key))) invalid()
   return value
 }

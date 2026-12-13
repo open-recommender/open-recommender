@@ -1,0 +1,166 @@
+import type { Engine, Row } from '../runtime/engine.ts'
+import { ApiError, DAY, RETENTION } from './store.ts'
+import { integer, text, type signWith } from './policy.ts'
+
+export const WEEK = 7 * DAY
+
+export function modelState(
+  state:
+    | {
+        version: number
+        personalized: number
+        revision: number
+        trainedAt: number | null
+        trainedRevision: number | null
+      }
+    | undefined,
+  now: number,
+) {
+  if (!state) throw new ApiError('unavailable')
+  const version = integer(state.version)
+  const updated = state.trainedAt === null ? null : integer(state.trainedAt)
+  const personalized = Boolean(state.personalized)
+  const available = personalized && updated !== null && updated > now - RETENTION
+  return {
+    revision: integer(state.revision),
+    personalized,
+    version,
+    modelVersion: available ? `v${version}` : null,
+    trainedAt: updated === null ? null : new Date(updated).toISOString(),
+    due:
+      personalized &&
+      state.revision !== state.trainedRevision &&
+      (!available || updated <= now - WEEK),
+  }
+}
+
+export function trainingSet(events: Iterable<{ viewer: string; item: string }>) {
+  const histories: string[][] = []
+  const catalog = new Map<string, number>()
+  let history: string[] = []
+  let user: string | undefined
+  for (const { viewer, item } of events) {
+    if (user !== viewer) {
+      user = viewer
+      history = []
+      histories.push(history)
+    }
+    history.push(item)
+    catalog.set(item, (catalog.get(item) ?? 0) + 1)
+  }
+  return { histories, catalog }
+}
+
+function validateEdges(edges: [string, number][], catalog: Map<string, number>) {
+  const seen = new Set<string>()
+  for (const [item, score] of edges) {
+    if (!catalog.has(item) || seen.has(item) || !Number.isFinite(score) || score <= 0)
+      throw new ApiError('unavailable')
+    seen.add(item)
+  }
+}
+
+export function fit(engine: Engine, { histories, catalog }: ReturnType<typeof trainingSet>) {
+  const rows = catalog.size
+    ? engine.train({ histories, minSupport: 1, width: 0, profile: 'ml1m' }).rows
+    : []
+  const records = []
+  const frequencies = new Map<string, number>()
+  for (const [source, edges] of rows) {
+    const count = catalog.get(source)
+    if (!count || frequencies.has(source)) throw new ApiError('unavailable')
+    frequencies.set(source, count)
+    validateEdges(edges, catalog)
+    records.push({ source, payload: JSON.stringify(edges) })
+  }
+  if (frequencies.size !== catalog.size) throw new ApiError('unavailable')
+  return { records, payload: JSON.stringify([...frequencies]) }
+}
+
+function isPair(pair: unknown): pair is [string, number] {
+  return (
+    Array.isArray(pair) &&
+    pair.length === 2 &&
+    typeof pair[0] === 'string' &&
+    typeof pair[1] === 'number'
+  )
+}
+
+function decode(
+  record: { payload: string; checksum: string } | undefined,
+  sign: (payload: string) => string,
+) {
+  if (!record || sign(record.payload) !== record.checksum) throw new ApiError('unavailable')
+  const pairs: unknown = JSON.parse(record.payload)
+  if (!Array.isArray(pairs) || !pairs.every(isPair)) throw new ApiError('unavailable')
+  return pairs
+}
+
+type RecordData = { payload: string; checksum: string }
+
+interface Ranking {
+  version: number
+  history: string[]
+  limit: number
+  excluded: string[]
+  verified: ReturnType<typeof readCatalog>
+  records: (RecordData & { source: string })[]
+}
+
+export function readCatalog(
+  hash: ReturnType<typeof signWith>,
+  version: number,
+  record: RecordData | undefined,
+) {
+  const catalog = decode(record, (data) => hash('ml1m-catalog', version, data))
+  const frequencies = new Map(catalog)
+  if (
+    !catalog.length ||
+    frequencies.size !== catalog.length ||
+    catalog.some(([, n]) => !Number.isSafeInteger(n) || n <= 0)
+  )
+    throw new ApiError('unavailable')
+  return { catalog, frequencies }
+}
+
+export function readEdges(
+  hash: ReturnType<typeof signWith>,
+  version: number,
+  record: RecordData & { source: string },
+  frequencies: Map<string, number>,
+) {
+  const edges = decode(record, (data) => hash('ml1m-row', version, record.source, data))
+  validateEdges(edges, frequencies)
+  return edges
+}
+
+export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {
+  const { version, history, limit, excluded, verified, records } = input
+  const { catalog, frequencies } = verified
+  // A watch recorded after fitting may have no row. Every trained source must have one, even with no transitions.
+  const expected = new Set(history.filter((item) => frequencies.has(item)))
+  const rows: Row[] = []
+  for (const record of records) {
+    const source = text(record.source)
+    if (!expected.delete(source)) throw new ApiError('unavailable')
+    rows.push([source, readEdges(hash, version, record, frequencies)])
+  }
+  if (expected.size) throw new ApiError('unavailable')
+  const result = engine.rank({
+    history,
+    rows,
+    excluded,
+    limit,
+    popular: [],
+    seed: [],
+    pctm: { profile: 'ml1m', catalog },
+  })
+  for (const item of excluded) frequencies.delete(item)
+  if (
+    result.items.length !== Math.min(limit, frequencies.size) ||
+    result.items.some((item) => !frequencies.has(item)) ||
+    result.strategy !== (result.items.length ? 'personalized' : 'empty')
+  )
+    throw new ApiError('unavailable')
+  return result
+}

@@ -1,0 +1,41 @@
+; PCTM, equations 2 and 3 and Algorithm 2. Exact real arithmetic.
+; n is catalogue size, c is the weighted count, r is the source row sum.
+(set-logic QF_NRA)
+(declare-const n Real)
+(declare-const c Real)
+(declare-const r Real)
+(declare-const tau Real)
+(assert (and (>= n 1) (> tau 0) (>= c 0) (>= r c)))
+(define-fun posterior () Real (/ (+ c (/ tau n)) (+ r tau)))
+(define-fun factor () Real (/ tau (* n (+ r tau))))
+(define-fun evidence () Real (+ 1 (/ (* n c) tau)))
+; Check that the domain is inhabited.
+(check-sat)
+(push)
+(assert (not (and (> factor 0) (>= evidence 1)
+                  (> posterior 0) (<= posterior 1)
+                  (= posterior (* factor evidence))
+                  (= (= evidence 1) (= c 0)))))
+(check-sat)
+(pop)
+; For positive inputs apply log(x y) = log(x) + log(y) externally.
+; One history step adds w times a common log factor to both scores.
+; The base case is shift = 0 with the same popularity term on both sides.
+(reset)
+(set-logic QF_NRA)
+(declare-const a Real)
+(declare-const b Real)
+(declare-const shift Real)
+(declare-const common Real)
+(declare-const w Real)
+(declare-const e1 Real)
+(declare-const e2 Real)
+(define-fun full ((x Real) (e Real)) Real (+ x shift (* w (+ e common))))
+(define-fun reduced ((x Real) (e Real)) Real (+ x (* w e)))
+(check-sat)
+(assert (not (and
+  (= (- (full a e1) (reduced a e1)) (+ shift (* w common)))
+  (= (- (full b e2) (reduced b e2)) (+ shift (* w common)))
+  (= (< (full a e1) (full b e2)) (< (reduced a e1) (reduced b e2)))
+  (= (= (full a e1) (full b e2)) (= (reduced a e1) (reduced b e2))))))
+(check-sat)

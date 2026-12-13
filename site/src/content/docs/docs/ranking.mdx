@@ -1,0 +1,110 @@
+---
+title: How recommendations work
+description: See why PCTM might recommend a Mars mission after a Moon landing and how watch order and popularity affect the result.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components'
+import RankChanges from './_RankChanges.astro'
+import ScoreChanges from './_ScoreChanges.astro'
+import Flow from './_Flow.astro'
+
+**If I watch a video about the Moon, why might a video about Mars appear next?** OpenRecommender looks at what people watched next. It can do this with video IDs alone.
+
+Imagine a new service with three videos in its starter list. A is a Moon landing, B is a fried rice recipe and C is a Mars mission. Your screen has room for two. Select **Watch A**, then **Train**, and follow the two slots.
+
+<RankChanges />
+
+Did the server know that the Moon and Mars are both in space? All it saw was the sequence **A → C**. C and B got one watch each, so C’s closer position wins. If the other viewer had watched A → B → C, the recipe would have come first.
+
+## What training learns
+
+The **Probabilistic Collaborative Transition Model (PCTM)** learns connections between videos from the order people watch them. It uses the last 28 days of watches. For each video it counts what the same viewer watched in the next 20 plays. We’ll call the points a video earns for following A its **transition score**.
+
+A video earns **1 point** for coming immediately after A, **half a point** for coming two places later and a third of a point for coming three places later. You’ve watched only A. Select **2 viewers**, then **4 viewers** to see how other people’s watches change the transition scores.
+
+<ScoreChanges />
+
+The bars show how often and how closely each video followed A. The points add up across viewers. The order matters. If someone watched C then A, that pair only adds points to C → A.
+
+## Does the highest transition score always win?
+
+With four other viewers, B has 2.5 points and C has 2. **The server still recommends C first.** Two more steps explain why.
+
+1. **Allow for scarce evidence.** Every video in training starts with an equal chance. The model relies more on a connection as observations accumulate. Even a video that never followed A remains a candidate.
+2. **Reduce the advantage of popular videos.** B has three watches and C has two. In this setting, the less common C gets a larger bonus, enough to put it ahead.
+
+<details>
+<summary>Check the arithmetic</summary>
+
+Your one watch of A and the four other viewers’ nine watches give us ten watches of three videos. For a viewer who saw only A, the parts of the scores that affect the ranking are below. `log` means the natural logarithm.
+
+- C earns `log(1 + 2 × 3 / 150) − 0.4 × log(3 / 13) ≈ 0.626`.
+- B earns `log(1 + 2.5 × 3 / 150) − 0.4 × log(4 / 13) ≈ 0.520`.
+
+The first term uses the transition score scaled by the catalog size and divided by 150. The fraction in the second term is the video’s share of watches after adding one watch to each video. The final score lets us compare the two candidates.
+
+</details>
+
+## What changes on each request
+
+<Tabs>
+<TabItem label="Live request">
+
+<Flow
+  steps={[
+    ['Viewer history', 'Up to 200 watches'],
+    ['Score every video', 'Training catalog'],
+    ['Filter and rank', 'Return unseen IDs'],
+  ]}
+>
+  A watch immediately excludes that video for this viewer. Existing relationships can also change
+  the order.
+</Flow>
+
+</TabItem>
+<TabItem label="Training">
+
+<Flow
+  steps={[
+    ['All viewers', '28 days of watches'],
+    ['Learn pairs', 'Next 20 plays each'],
+    ['Save model', 'Ready for requests'],
+  ]}
+>
+  Training learns which videos follow one another across viewers. A new model can change the order
+  for many viewers.
+</Flow>
+
+</TabItem>
+</Tabs>
+
+**With an active model and watch history**, the server scores every video in the training catalog. It combines evidence from up to 200 of your latest watches. The most recent seven get 80% of the weight. Each step back within those seven reduces the weight by a factor of 0.6. Up to 193 older watches share the remaining 20% equally. If you have seven or fewer watches, they share all the weight.
+
+The server excludes **everything watched in the last 28 days**, even beyond the most recent 200. It also removes blocked videos and duplicates. Ties use the ascending SHA-256 hash of the video ID. Personalized lists (`personalized`) only contain model results, so asking for two can return just one.
+
+**Without a model or history**, the server uses seven-day popularity (`popular`), filling gaps from the starter list (`seed`). The response field `strategy` identifies the source of the first item. In either case, if nothing qualifies, you get `items: []` and `strategy: "empty"`. [Troubleshoot empty results](../troubleshooting/#empty-results).
+
+The server follows the [PCTM paper](https://arxiv.org/html/2608.19833v1) and the [MovieLens 1M settings](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) in the [reference implementation](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py). It trains on watches from your own service.
+
+<details>
+<summary>How did we check the rankings against the reference?</summary>
+
+We trained the authors’ code and the Rust and Wasm engines on identical interaction histories. If the reference ranks three items C, B, D, a result of C, D, B fails even though it includes all three.
+
+We ran the authors’ Python implementation on Linux x86-64. Across KuaiRand video histories and the Amazon product histories from the paper, **all 181,357 top tens matched in order**. Some viewers appear in multiple runs. All 1,813,570 returned scores matched bit for bit in 32-bit floating point. Running the reference on another platform can change the order of nearly tied items.
+
+We also [replayed watches in order](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#final-day-before-a-weekly-refresh), recording each watch only after predicting it. All 28,406 personalized top tens and 284,060 scores matched the reference. We counted the 424 popularity responses for viewers without history separately.
+
+This checks the calculation. Measure how well it predicts the next watch on your own service separately. [See the comparison and reproduction steps](https://github.com/open-recommender/open-recommender/tree/main/benchmarks#what-matched).
+
+</details>
+
+## When to train
+
+Start with a list you choose. Once viewers have watched multiple videos, hide their next watch and check how often the model puts it in the top ten. [Compare with popularity](../data/) on several time periods. Enable personalization with [`POST /admin/train`](../api/#admin-operations) if the results justify it.
+
+Training is separate from recording a watch. The hourly check refreshes a changed model after seven days, or earlier if no model is available. A model expires after 28 days. [Check model status](../operations/#check-the-running-project) to see which version is available.
+
+Say you trained on Monday and added video D on Tuesday. Watching D changes the viewer’s history immediately. It takes the newest position, moving every previous watch back one place. The model learns D’s connections at the next training run. Until then D stays out of personalized recommendations.
+
+The model cannot infer titles, languages, regional rights or subscription access from watch IDs. Check those constraints in your catalog before showing results.

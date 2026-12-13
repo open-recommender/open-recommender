@@ -1,0 +1,209 @@
+---
+title: Evaluate and load watch history
+description: Compare next-video predictions offline, then load recent watches into a running server.
+---
+
+import Cutoff from './_Cutoff.astro'
+import Flow from './_Flow.astro'
+import LocalServer from './_LocalServer.astro'
+
+Does personalization predict the next video better than popularity? The offline comparison scores two lists of up to ten unseen videos for each viewer. It uses an in-memory SQLite database. You need a running server and keys only to save real watches in the last section.
+
+- `popular` ranks videos by total watches in the seven days before the cutoff.
+- `pctm` learns which videos tend to follow one another over 28 days. It scores the full training catalog from each viewer’s latest 200 watches without filling gaps from popularity. [See an example](../ranking/).
+
+## Get ready to compare
+
+Use Git and Docker in a Bash or Zsh terminal. If you already have the repository, run the build from its root. If you already built the image, skip this step.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+docker build -t open-recommender:local .
+```
+
+<details>
+<summary>Build the engine without Docker</summary>
+
+Use Git, Node.js 26.15.0, pnpm 12.29.0 and rustup in one Bash or Zsh terminal. The first build downloads dependencies. If you already have the repository, start in its root and skip the first two commands.
+
+```sh
+git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+rustup toolchain install 1.100.1 --profile minimal
+export RUSTUP_TOOLCHAIN=1.100.1
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm build:engine
+```
+
+</details>
+
+## Prepare a watch file
+
+Write one [watch event](../api/#record-a-watch) per line in JSONL, with no blank lines or enclosing array. Give each watch a unique `eventId`, use a pseudonymous `userId` and identify the video by `itemId`. Use RFC 3339 timestamps with a time zone for `watchedAt`. Keep real files out of version control.
+
+```sh
+HISTORY_DIR=$(mktemp -d)
+cat > "$HISTORY_DIR/history.jsonl" <<'JSON'
+{"eventId":"p1","userId":"u9","itemId":"film-A","watchedAt":"2026-12-06T10:00:00Z"}
+{"eventId":"p2","userId":"u9","itemId":"film-C","watchedAt":"2026-12-06T10:15:00Z"}
+{"eventId":"p3","userId":"u7","itemId":"film-A","watchedAt":"2026-12-07T10:00:00Z"}
+{"eventId":"p4","userId":"u7","itemId":"film-C","watchedAt":"2026-12-08T10:00:00Z"}
+JSON
+```
+
+## Compare against popularity
+
+The second argument sets the cutoff between training and evaluation. These fixed dates work regardless of today’s date. Docker reads the file from standard input and runs the comparison with networking disabled.
+
+```sh
+docker run --rm -i --network none open-recommender:local node scripts/compare.ts - 2026-12-08T00:00:00Z < "$HISTORY_DIR/history.jsonl"
+```
+
+If you built the engine without Docker, run this from the repository root.
+
+```sh
+pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
+```
+
+<Cutoff>
+  The cutoff is midnight UTC on Dec 8. The last watch is the answer to predict for u7. Only the
+  first three watches train the model.
+</Cutoff>
+
+In the JSON report, `evaluation.eligible` is `1`, `modelAvailable` is `true` and both methods have `hits: 1`. Both find `film-C` because `u7` already watched the only other video, `film-A`. Only `pctm` has `personalized: 1` because it learned the sequence from `u9`. In `paired`, `same` is `1`, `ndcgDelta` is `0` and `difference95` is `null`.
+
+### Read the report
+
+The first watch at or after the cutoff is each viewer’s target, even if the viewer watched that video before. A later watch never replaces it. The top-level `popular` and `pctm` scores cover only eligible viewers. The report checks for no watches in the preceding 28 days (`coldUser`), a target absent from training (`unknownItem`) and a target already watched (`repeat`), in that order. It counts only the first reason that applies. `evaluation.outsideCatalog` counts every target absent from training, including cold viewers’ targets.
+
+`allRequests.users` counts everyone with a target. `allRequests.popular` and `allRequests.pctm` report the same scores and counts for the full group. A cold viewer can get a seven-day popularity list when one is available. Targets missing from the training catalog and targets the viewer already watched count as misses. For example, one hit among two eligible viewers gives a 50% hit rate. If one more viewer has a target outside the catalog, the overall rate is one hit out of three, about 33%.
+
+| Field                 | Interpretation                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `evaluation.eligible` | Number of eligible viewers. Their rates are `null` when this count is zero.                 |
+| `hits`                | Number of viewers whose target appears in the first ten results.                            |
+| `hitAt10`             | Fraction of viewers whose target appears in the first ten results.                          |
+| `ndcgAt10`            | Average rank score. A first-place hit scores 1, lower hits score less and a miss scores 0.  |
+| `coverageAt10`        | Fraction of the training catalog shown at least once. With no training items, it is `null`. |
+| `personalized`        | Number of lists with at least one model recommendation.                                     |
+| `fromPopularity`      | Number of lists with at least one video from seven-day popularity.                          |
+| `empty`               | Number of lists with zero videos.                                                           |
+
+### Compare the same viewers
+
+`history` shows how the scores vary with the amount of viewing history. It includes only groups with eligible viewers. The groups `1-5`, `6-20` and `21+` count training watches, including repeat watches. Each group gives its viewer count (`eligible`) and both average rank scores (`popularNdcgAt10` and `pctmNdcgAt10`).
+
+`paired` compares NDCG@10 for the same eligible viewers. `better`, `same` and `worse` count viewers whose PCTM score is higher, equal or lower than their popularity score. `ndcgDelta` is the average PCTM score minus the average popularity score. It is `null` with zero eligible viewers. `relativeGain` is the PCTM average divided by the popularity average, minus 1. It is `null` if the popularity average is zero or missing.
+
+`difference95` gives the lower and upper bounds of the middle 95% of resampled score differences. It uses 2,000 repeatable draws, keeping each viewer’s two scores together and allowing viewers to be picked more than once. It is `null` with fewer than two eligible viewers or when all paired differences are equal.
+
+`modelAvailable: false` means there were no qualifying training watches. Try several cutoffs before deciding. A score difference can include zero in its 95% interval, so a higher average alone can be misleading.
+
+<details>
+<summary>Why the eligible viewer count matters</summary>
+
+In one KuaiRand sample of 5,000 watches, only 69 of 839 returning viewers watched an eligible video next. PCTM got nine hits. That gives a hit rate of 13.04% among the 69 eligible viewers and 1.07% among all 839 returning viewers. Check `eligible` and the exclusions together when interpreting your own results.
+
+For the full May 6–8 sample, PCTM got 598 hits among 7,947 eligible viewers. Seven-day popularity got 377. A separate comparison used the strongest baseline from the preceding three days, one-day popularity. It got 502 hits. In five of the six smaller samples of 5,000 or 50,000 watches, seven-day popularity got more hits than PCTM.
+
+[See the comparison rules and results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#later-dates-with-a-frozen-baseline). These historical results cannot establish an increase in plays on your service.
+
+</details>
+
+### Choose a baseline on earlier watches
+
+Which simple method gives PCTM the strongest competition? Use `--validate-from` to choose one on earlier watches. Reserve later watches for the final comparison.
+
+<Flow
+  steps={[
+    ['December 6', 'Build three lists'],
+    ['December 7', 'Pick the best method'],
+    ['December 8', 'Compare it with PCTM'],
+  ]}
+>
+  On December 7, check how high each list ranked the video that u7 watched next. Only December 8
+  watches count toward the final result in this example.
+</Flow>
+
+The example adds an earlier watch for `u7` in a separate file so that `u7` can take part in validation. Run either the Docker or pnpm command. Both run locally.
+
+```sh
+cat > "$HISTORY_DIR/validation.jsonl" <<'JSON'
+{"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
+JSON
+cat "$HISTORY_DIR/history.jsonl" >> "$HISTORY_DIR/validation.jsonl"
+
+docker run --rm -i --network none open-recommender:local node scripts/compare.ts - \
+  2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z < "$HISTORY_DIR/validation.jsonl"
+
+pnpm compare "$HISTORY_DIR/validation.jsonl" \
+  2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z
+```
+
+Validation uses each viewer’s first watch from the validation start up to the cutoff, excluding the cutoff itself. It applies the same eligibility rules as the test, using the 28 days strictly before the validation start as training history. All three baselines skip videos the viewer already watched.
+
+- `week` ranks videos by watches in the last seven days of training.
+- `day` ranks videos by watches in the last 24 hours of training.
+- `last` recommends videos most frequently watched immediately after the viewer’s last video, using sequences from the 28-day training window. It fills any remaining spots with `week` recommendations.
+
+The highest validation NDCG@10 wins. Ties favor `week`, then `day`, then `last`. The selected baseline is refit with the 28 days before the cutoff and compared with PCTM on eligible viewers’ first targets at or after the cutoff. In this example, one viewer qualifies for validation and `week` wins the tie.
+
+Read `validation.selected` to see which method won. Under `validation.test`, check its scores and look at `paired` for the difference between PCTM and that method. The top-level `paired` still uses seven-day popularity. If nobody qualifies for validation, `selected` and `test` are `null`. If nobody qualifies for the test, only `test` is `null`.
+
+| `validation.test.passes` | What it means                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `true`                   | PCTM improved NDCG@10 by at least 5% relative to the selected baseline and the lower bound of the paired 95% interval was positive. |
+| `false`                  | At least one condition failed.                                                                                                      |
+| `null`                   | The baseline scored zero or the interval was unavailable. One viewer in this example gives `null`.                                  |
+
+This check leaves the server settings unchanged. Also review hits, catalog coverage and empty lists before enabling personalization.
+
+## Import recent watches
+
+Use your own JSONL file of watches less than 28 days old, with up to 100,000 distinct event IDs. Use your file’s path in the commands below.
+
+Run the Docker command against the running `open-recommender` container. The script uses the container’s server keys and connects on port 8787.
+
+<LocalServer inRepo persistent />
+
+If you already built the Docker image and need to start a server, skip the build command in the setup above. From your terminal, stream the file into the running container.
+
+```sh
+docker exec -i open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"
+```
+
+To train immediately after a successful upload, run this command instead.
+
+```sh
+docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"
+```
+
+If you use pnpm, run this from the repository root. Export the project’s `API_KEY` in your shell and set `BASE_URL` to the server address without a trailing slash. The default is `http://127.0.0.1:8787`. Use HTTPS remotely. To train after importing, export the separate `ADMIN_KEY` for the same project and prefix the command with `TRAIN=1`.
+
+```sh
+pnpm run import "$HOME/private/history.jsonl"
+```
+
+The CLI validates the entire file before contacting the server. It reports `new events` and `duplicates`. Repeated event IDs count as duplicates when the viewer, video and timestamp match. Conflicting records stop the upload. Look for `Training completed.` if you requested training.
+
+### Resume an interrupted upload
+
+Saved events still count toward usage. Replace `42` and `HEX` with the printed line number and SHA-256 digest. For pnpm, add those values after the file path, as in `pnpm run import "$HOME/private/history.jsonl" 42 HEX`. Keep the file byte-for-byte unchanged. Using only the line number skips the checksum check.
+
+```sh
+docker exec -i open-recommender node scripts/import.ts - 42 HEX < "$HOME/private/history.jsonl"
+```
+
+### Verify the result
+
+Use curl with the same server address and its `ADMIN_KEY` in your host shell. For the local Docker setup, leave `BASE_URL` unset to use the default.
+
+```sh
+curl -fsS -w '\n' "${BASE_URL:-http://127.0.0.1:8787}/admin/status" \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+`usage.events` counts new watches received this month in UTC. A non-null `modelVersion` means a model is available. If training alone failed, check the event count and retry [`POST /admin/train`](../api/#admin-operations) with the same admin key and no body. You can leave the uploaded watches in place.

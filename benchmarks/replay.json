@@ -1,0 +1,86 @@
+{
+  "viewers": 8943,
+  "days": {
+    "2022-04-28": {
+      "requests": 3971,
+      "viewers": 3269,
+      "cold": 70,
+      "repeats": 2,
+      "popular": {
+        "hits": 213,
+        "ndcg": 0.0274839706,
+        "listsSha256": "1debd92e8856b544c0e1b16e252067fef9d7e544418b312c9747b2be01c83206"
+      },
+      "fresh": {
+        "training": 387703,
+        "items": 6577,
+        "unknown": 6,
+        "hits": 329,
+        "ndcg": 0.0400242064,
+        "listsSha256": "0a141e0467be136b178a2dbeafae3eb2b836ce6ca387e4e97c20ade2568858c5"
+      },
+      "sixDays": {
+        "training": 353332,
+        "items": 6513,
+        "unknown": 6,
+        "hits": 289,
+        "ndcg": 0.0360642289,
+        "listsSha256": "5bd24c34972917ad82e78910a74cb82a8a606a2b6b1047d7e6a0722fe6680f22"
+      }
+    },
+    "2022-05-01": {
+      "requests": 6477,
+      "viewers": 4539,
+      "cold": 93,
+      "repeats": 5,
+      "popular": {
+        "hits": 404,
+        "ndcg": 0.0299100255,
+        "listsSha256": "807c3e9d1d95f89acc6614ec0006313e0c55e1eca3351e0fd74232d89fbf8977"
+      },
+      "fresh": {
+        "training": 403092,
+        "items": 6604,
+        "unknown": 11,
+        "hits": 627,
+        "ndcg": 0.050156257,
+        "listsSha256": "4d7edf9c7bb2aab3e89bf2ca29eba278c267f637e39dfb014e7e6c24fd20c067"
+      },
+      "sixDays": {
+        "training": 374489,
+        "items": 6553,
+        "unknown": 13,
+        "hits": 571,
+        "ndcg": 0.0460181998,
+        "listsSha256": "7b601d3c9910ab12ce219f4eac1d5c273e0c4fb7b318acbb95c2b3ebc00eed70"
+      }
+    },
+    "2022-05-05": {
+      "requests": 3967,
+      "viewers": 3126,
+      "cold": 49,
+      "repeats": 0,
+      "popular": {
+        "hits": 222,
+        "ndcg": 0.030444754,
+        "listsSha256": "89ab5eb914e80d08456697110b4dcc1d3cae76d5953a9aafb59b7622d02f5926"
+      },
+      "fresh": {
+        "training": 427041,
+        "items": 6629,
+        "unknown": 7,
+        "hits": 318,
+        "ndcg": 0.0421438152,
+        "listsSha256": "dd6ba05199f95e94880dbabd01cce43968533ab6ca086185ce62d1200440e2e7"
+      },
+      "sixDays": {
+        "training": 391674,
+        "items": 6583,
+        "unknown": 10,
+        "hits": 307,
+        "ndcg": 0.0406389999,
+        "listsSha256": "7f12e2678daaeda832227367a63a06218234e5667002f558daceb73021fc624f"
+      }
+    }
+  }
+}

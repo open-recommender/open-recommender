@@ -81,7 +81,9 @@ if (
   !Number.isSafeInteger(start) ||
   process.argv.length > 5
 )
-  throw new Error('Set API_KEY and pass a JSONL path, optional one-based resume line and SHA-256')
+  throw new Error(
+    'Set API_KEY and pass a JSONL path or -, optional one-based resume line and SHA-256',
+  )
 const trainingKey = TRAIN === '1' ? admin : undefined
 if (TRAIN === '1' && (!trainingKey || !token.test(trainingKey) || trainingKey === apiKey))
   throw new Error('Set a separate ADMIN_KEY for training')

@@ -1,24 +1,192 @@
 :root {
+  --sl-content-width: 45rem;
   --sl-font: system-ui, sans-serif;
-  --sl-color-bg: #10131a;
-  --sl-color-accent-high: #d5f8a8;
+  --background: #10131a;
+  --foreground: #f6f8fa;
   --sl-color-text-accent: #d5f8a8;
-  --sl-color-accent: #bafa63;
   --sl-color-accent-low: #2c4224;
 }
 :root[data-theme='light'] {
-  --sl-color-bg: #f6f8fa;
-  --sl-color-white: #10131a;
+  --background: #f6f8fa;
+  --foreground: #10131a;
+  --muted-foreground: #545b65;
   --sl-color-text-accent: #32551d;
-  --sl-color-accent: #32551d;
-  --sl-color-accent-high: #32551d;
   --sl-color-accent-low: #e0edda;
 }
+.main-pane {
+  max-width: var(--sl-content-width);
+}
 .site-title {
-  color: var(--sl-color-white);
+  display: flex;
+  color: var(--foreground);
   letter-spacing: -0.04em;
   font-weight: 690;
 }
 .site-title img {
   border-radius: 0.5rem;
+}
+nav.sidebar .entry-link[aria-current='page'],
+.sl-steps > li::before {
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-text-accent);
+}
+.sl-steps > li > .sl-heading-wrapper {
+  height: auto;
+}
+starlight-tabs [role='tab'] {
+  text-decoration: none;
+}
+starlight-tabs [role='tab'][aria-selected='true'] {
+  color: var(--sl-color-text-accent);
+  background: var(--sl-color-accent-low);
+}
+.sl-steps h3 {
+  font-weight: 600;
+}
+@media (width < 48rem) {
+  .site-title span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .pagination-links {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  site-search::after,
+  site-search > button > span {
+    display: none;
+  }
+  site-search {
+    display: flex;
+  }
+  site-search > button[data-open-modal] {
+    padding: 0.5rem;
+  }
+  site-search > button[data-open-modal] svg {
+    display: block;
+  }
+}
+
+.guide-figure {
+  container-type: inline-size;
+  margin: 1.5rem 0;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--sl-color-bg-nav);
+  color: var(--foreground);
+}
+.guide-figure * {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.guide-figure figcaption {
+  margin-top: 1rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+
+.guide-figure {
+  .choices,
+  .choices label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .choices label {
+    position: relative;
+    flex: 1;
+    justify-content: center;
+    min-height: 2.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .choices input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .choices label span {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .choices label:hover,
+  .choices label:has(:checked) {
+    border-color: var(--sl-color-text-accent);
+  }
+  .choices label:has(:checked) {
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-text-accent);
+  }
+  .choices label:has(:focus-visible) {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+
+  figcaption strong {
+    display: block;
+    color: var(--foreground);
+    margin-bottom: 0.25rem;
+  }
+  @container (width < 28rem) {
+    .choices,
+    .choices label {
+      gap: 0.25rem;
+    }
+  }
+  @supports selector(:has(*)) {
+    &:not(:has([value='0']:checked)) [data-step='0'],
+    &:not(:has([value='1']:checked)) [data-step='1'],
+    &:not(:has([value='2']:checked)) [data-step='2'] {
+      display: none;
+    }
+  }
+  @supports not selector(:has(*)) {
+    .choices,
+    .scene {
+      display: none !important;
+    }
+  }
+  @media print {
+    .choices,
+    .scene {
+      display: none !important;
+    }
+    figcaption [data-step] {
+      display: block !important;
+    }
+  }
+}
+
+/* Keep the localized page links in the footer. The theme's duplicate arrows use English labels. */
+.page-title .page-title-header .docs-nav {
+  display: none;
+}
+html[lang='ko'] body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (width < 30rem) {
+  header.header {
+    --sl-nav-gap: 0.5rem;
+    --sl-nav-pad-x: 1rem;
+  }
+  header .social-icons,
+  black-menu-button .label {
+    display: none;
+  }
+  header .right-group {
+    gap: 0.5rem;
+  }
+  starlight-lang-select select {
+    font-size: 0.875rem;
+    width: 7.75em;
+  }
 }

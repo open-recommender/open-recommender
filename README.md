@@ -12,7 +12,7 @@ const ids = await reco.recommend('viewer-42', { limit: 10 })
 
 **Development preview.** Build from source. The server and SDK run locally. There is no published package or hosted API yet.
 
-[Quickstart](https://open-recommender.github.io/open-recommender/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
+[Quickstart](https://open-recommender.github.io/open-recommender/) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](benchmarks/README.md) · [Verification](engine/README.md)
 
 ## Run with Docker
 
@@ -32,6 +32,23 @@ docker run --rm -d --name open-recommender \
 
 Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. The TypeScript SDK is optional. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
 
+### Compare or import watch history
+
+The [data guide](site/src/content/docs/docs/data.mdx) includes a JSONL example. Compare a historical cutoff offline with no API key. Use a separate file with watches from the last 28 days to import into the running server.
+
+```sh
+docker run --rm -i --network none open-recommender:local node scripts/compare.ts - 2026-12-08T00:00:00Z < history.jsonl
+docker exec -i open-recommender node scripts/import.ts - < recent.jsonl
+```
+
+### Choose a database
+
+SQLite is the default. To use PostgreSQL, MySQL or MariaDB, export a `DATABASE_URL` for a dedicated database and add `-e DATABASE_URL` to `docker run`. Use `postgresql://`, `mysql://` or `mariadb://`. A supplied URL takes precedence over `DB_PATH`. The server creates its own `reco_` tables. Changing the URL does not move existing data.
+
+To move a self-hosted SQLite project, stop all writers and take a fresh standalone backup with `scripts/snapshot.ts backup` while `DATABASE_URL` is unset. Then set `DATABASE_URL` for the empty destination and run `node scripts/migrate.ts SNAPSHOT` before its first server start. See the [SQLite transfer guide](site/src/content/docs/docs/operations.mdx#move-a-sqlite-project) for Docker commands and checks before switching traffic.
+
+See [database configuration](site/src/content/docs/docs/operations.mdx) for TLS, backups and Docker networking. You can also keep your application's data store separate and call the HTTP API from your backend.
+
 ## Develop locally
 
 Use Node 26.15, pnpm 12.29, stable Rust with rustup, and OpenSSL.
@@ -46,20 +63,27 @@ export ADMIN_KEY=$(openssl rand -hex 32)
 pnpm start
 ```
 
-The development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
+The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. The [type patch](patches/drizzle-orm@1.0.0-rc.6.patch) restores missing builder declarations for strict TypeScript checks. It leaves runtime code and the SQLite file format unchanged.
 
-Each successful watch affects the next request. Ranking uses up to 20 recent watches and excludes all watched items from the retained 28 days. New projects use a starter list and seven-day popularity. The hourly maintenance pass refreshes popularity.
+By default the development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 
-- `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares next-watch predictions before you opt in. It uses a temporary local database.
+Each successful watch affects the next request. After opt-in, returning viewers get full-catalogue [PCTM](https://arxiv.org/abs/2608.19833) rankings using the published MovieLens 1M settings. The latest 200 watches contribute to scores. Every watch in the retained 28 days excludes that video. Viewers without history and projects without an active model use seven-day popularity and the starter list. Maintenance refreshes popularity hourly.
+
+Back up existing databases before upgrading. Opening a v1 file migrates it to v2, preserves watches, usage and opt-in, and retires the old truncated model. Run `POST /admin/train` or let maintenance rebuild an opted-in project. A viewer who has watched the entire training catalogue can get an empty list.
+
+- `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares PCTM with seven-day popularity in memory. Check `allRequests` for cold starts and empty lists, then `paired` for how many viewers each method served better. The [data guide](site/src/content/docs/docs/data.mdx) includes a sample file.
+- Add `--validate-from 2026-12-05T00:00:00Z` to choose a baseline on the previous three days. Check `validation.test` to see how PCTM compares with the chosen baseline on later watches.
 - `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.
 - `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing watches.
-- `pnpm --filter @open-recommender/site dev` serves the demo and docs. The default demo uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
-- `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, OpenAPI file and static assets are published after checks on main.
+- `pnpm --filter @open-recommender/site dev` serves the demo and docs at `/demo/` and `/docs/`. Korean pages start at `/ko/demo/` and `/ko/docs/`. The default build uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
+- `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, their search index, the OpenAPI file and static assets are published after checks on main.
 - `pnpm build:sdk` builds the server-side TypeScript SDK in `sdk/dist`.
 
 ## Backup and restore
 
-With the Docker instance above, take an online snapshot and restore it to a separate file for verification.
+For PostgreSQL, MySQL or MariaDB, use the engine’s backup tools or your provider’s snapshots. Restore to an isolated instance of the same engine. Follow the [recovery guide](site/src/content/docs/docs/operations.mdx) to reapply viewer deletions, item blocks and later watches before switching traffic.
+
+For SQLite, take an online snapshot from the Docker instance above and restore it to a separate file for verification.
 
 ```sh
 docker exec open-recommender node scripts/snapshot.ts backup /data/backup.sqlite
@@ -74,7 +98,7 @@ node scripts/snapshot.ts backup /safe/path/backup.sqlite
 DB_PATH=/new/path/restored.sqlite node scripts/snapshot.ts restore /safe/path/backup.sqlite
 ```
 
-Use a fresh path for each operation. The snapshot contains private data and project secrets. Protect it, apply deletion requests made after the backup, and verify the restored database in isolation before switching `DB_PATH`. Rotating the environment keys requires a restart.
+Use a fresh path on a filesystem that supports hard links for each output. Restore the single snapshot file directly from read-only storage if needed. The snapshot contains private data and project secrets. Protect it, apply deletion requests made after the backup, and verify the restored database in isolation before switching `DB_PATH`. Rotating the environment keys requires a restart.
 
 ## Check changes
 
@@ -86,9 +110,34 @@ pnpm test
 pnpm lint
 docker build -t open-recommender:local .
 pnpm test:docker
+pnpm test:databases
 ```
 
+`pnpm test:databases` uses disposable loopback containers for PostgreSQL 18, MySQL 8.4 and MariaDB 11.8. It compares ordered PCTM results and fallback lists with SQLite and checks concurrent retries, quotas, tenant isolation, model changes and deletion. It also forces a write failure in the last table of a SQLite transfer, verifies rollback, and checks that a successful retry preserves recommendation order, deletion markers and usage. Run `pnpm test:databases postgres` for a single engine.
+
+Each run backs up the database, replaces the application container, then restores the backup into a fresh database container. The same SDK checks run on the original and restored databases. They cover watch and recommendation retries, deletion and block requests, replay of later events, retraining and usage counts.
+
+To add an engine, implement the [project store](api/store.ts). The [Drizzle connections](api/network-db.ts) share [transaction rules](api/network.ts) and parameterized SQL across the network drivers. The synchronous SQLite store keeps its prepared statements. Both paths use the same [watch rules](api/policy.ts), [PCTM scoring and model validation](api/ranking.ts). Add the engine to the [database tests](scripts/test-databases.sh) and run the same [contract](scripts/test-databases.ts) before documenting support.
+
+Run `z3 -T:10 proofs/storage.smt2` for the storage model. Expect four `sat`, `unsat` pairs. They cover charging under serialized retries, stale publication after a change, retention of late and future watches, and the popularity order when moving SQLite ranks to a descending sort. The model assumes atomic transactions, project locks and collision-free hashes. The integration tests exercise the drivers and database engines separately.
+
+The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python is only used for offline comparisons. If you trained a model with an earlier development build, run `POST /admin/train` once after upgrading to regenerate its transition scores.
+
 Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable instance on loopback and checks ingestion, training, watch exclusion, restart and restoration. See [formal verification](engine/README.md) for the exact bounds on the ranking proof.
+
+## Prepare a local release
+
+Run `pnpm release:prepare` from a clean checkout with Docker configured to build and run both Linux arm64 and amd64. It builds from the committed source, loads each image archive and tests it with the same packed SDK in an isolated app. The test sends 100 concurrent retries per endpoint and checks usage before and after restart and restore.
+
+Each reloaded server image also runs against the three disposable database engines. The script compares the Wasm module and JS bindings in both reloaded images. It uses that engine for the test suite and bilingual demo. It builds `site.tar.gz` for a web root with fictional data and `docs.tar.gz` for the documentation at `/open-recommender/`. The research snapshot stays local.
+
+`dist/releases/<commit>/` contains both sites, the source, SDK, Docker archives, API specification, license, revision and checksums. Run `shasum -a 256 -c SHA256SUMS` in that directory to check the files. The command uses the SDK version and creates no Git tags or public uploads. Keep the checkout clean for verification.
+
+## Verify an official release
+
+Run `pnpm release:check` in the same checkout with jq and an authenticated GitHub CLI. It compares the full checksum list and source archive, then checks the latest lint and formal workflow attempts for that commit on the upstream `main` branch. A missing step, skipped check or unavailable Anneal receipt stops verification.
+
+GitHub retains the receipt for 30 days. Keep the verified receipt, workflow links and package checksums from `dist/verification/<commit>/` with your release records. The command only reads from GitHub. It does not publish or sign the files.
 
 ## License
 

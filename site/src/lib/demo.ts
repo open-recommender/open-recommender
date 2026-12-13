@@ -10,19 +10,20 @@ export interface Video {
 export interface DemoData {
   catalog: Map<string, Video>
   links: Map<string, { target: string; score: number; viewers?: number }[]>
+  pctm?: { profile: 'ml1m'; catalog: [string, number][] }
   weights: number[][]
   starters: string[]
 }
 
-export async function loadDemo(snapshot: boolean, engineUrl: string) {
+export async function loadDemo(snapshot: boolean, engineUrl: string, ko: boolean) {
   const [wasm, data] = await Promise.all([
     resource(engineUrl).then((response) => response.arrayBuffer()),
     snapshot
-      ? resource('/demo.json').then(async (response) => readSnapshot(await response.json()))
+      ? resource('/demo.json').then(async (response) => readSnapshot(await response.json(), ko))
       : undefined,
   ])
   const engine = loadEngine(wasm)
-  return { engine, data: data ?? example(engine) }
+  return { engine, data: data ?? example(engine, ko) }
 }
 
 async function resource(path: string) {
@@ -32,24 +33,24 @@ async function resource(path: string) {
 }
 
 // Small fictional catalog for builds that omit the separately licensed aggregate.
-export function example(engine: Engine): DemoData {
-  const videos: [string, number][] = [
-    ['Night market', 50],
-    ['First snow', 12],
-    ['City garden', 24],
-    ['Rock climbing', 32],
-    ['Fresh pasta', 18],
-    ['Alpine train', 42],
-    ['Seedlings', 25],
-    ['Mountain run', 22],
-    ['Bread making', 15],
-    ['Harbor walk', 35],
-    ['Sunflowers', 16],
-    ['Trail guide', 44],
-    ['Coffee break', 46],
-    ['Coast road', 33],
-    ['Wild bees', 13],
-    ['Ice skating', 27],
+export function example(engine: Engine, ko = false): DemoData {
+  const videos: [string, string, number][] = [
+    ['Night market', '야시장', 50],
+    ['First snow', '첫눈', 12],
+    ['City garden', '도시 정원', 24],
+    ['Rock climbing', '암벽 등반', 32],
+    ['Fresh pasta', '생면 파스타', 18],
+    ['Alpine train', '알프스 기차', 42],
+    ['Seedlings', '새싹 키우기', 25],
+    ['Mountain run', '산길 달리기', 22],
+    ['Bread making', '빵 만들기', 15],
+    ['Harbor walk', '항구 산책', 35],
+    ['Sunflowers', '해바라기', 16],
+    ['Trail guide', '등산로 안내', 44],
+    ['Coffee break', '커피 한 잔', 46],
+    ['Coast road', '해안 도로', 33],
+    ['Wild bees', '야생 벌', 13],
+    ['Ice skating', '스케이트', 27],
   ]
   const paths = [
     [1, 5, 9, 13],
@@ -66,20 +67,26 @@ export function example(engine: Engine): DemoData {
   const count = (id: string) => views.filter((v) => v === id).length
   const catalog = new Map(
     videos
-      .map(([title, seconds], i): [string, Video] => {
+      .map(([title, korean, seconds], i): [string, Video] => {
         const id = String(i + 1)
-        return [id, { id, title, seconds }]
+        return [id, { id, title: ko ? korean : title, seconds }]
       })
       .toSorted(([a], [b]) => count(b) - count(a)),
   )
-  const { rows } = engine.train({ histories, minSupport: 1, width: 100 })
+  const { rows } = engine.train({ histories, minSupport: 1, width: 0, profile: 'ml1m' })
   const links: DemoData['links'] = new Map()
   for (const [from, list] of rows)
     links.set(
       from,
       list.map(([target, score]) => ({ target, score })),
     )
-  return { catalog, links, weights: [], starters: ['1', '2', '3', '4', '5', '6', '7', '8'] }
+  return {
+    catalog,
+    links,
+    weights: [],
+    pctm: { profile: 'ml1m', catalog: [...catalog.keys()].map((id) => [id, count(id)]) },
+    starters: ['1', '2', '3', '4', '5', '6', '7', '8'],
+  }
 }
 
 export function video(data: DemoData, id: string) {
@@ -93,7 +100,7 @@ export function picks(data: DemoData, watched: string[], page: number) {
   const candidates = [...new Set([...data.starters, ...data.links.keys()])].filter(
     (id) => !seen.has(id),
   )
-  if (!candidates.length) return []
+  if (!candidates.length) return { items: [], more: false }
   const start = (page * 4) % candidates.length
   const ordered = [...candidates.slice(start), ...candidates.slice(0, start)]
   const topics = new Set<string>()
@@ -105,7 +112,7 @@ export function picks(data: DemoData, watched: string[], page: number) {
     options.push(item)
     if (options.length === 4) break
   }
-  return options
+  return { items: options, more: candidates.length > options.length }
 }
 
 interface Reason {
@@ -129,7 +136,8 @@ function reasons(data: DemoData, history: string[]) {
 }
 
 export function recommend(engine: Engine, data: DemoData, watched: string[]) {
-  const history = watched.slice(-20)
+  const pctm = watched.length ? data.pctm : undefined
+  const history = pctm ? watched : watched.slice(-20)
   const seen = new Set(watched)
   const popular = [...data.catalog.keys()].filter((id) => !seen.has(id))
   const rows: Row[] = [...new Set(history)].map((id) => [
@@ -140,7 +148,8 @@ export function recommend(engine: Engine, data: DemoData, watched: string[]) {
     history,
     rows,
     excluded: watched,
-    popular: popular.slice(0, 10),
+    ...(pctm ? { pctm } : {}),
+    popular: pctm ? [] : popular.slice(0, 10),
     seed: [],
     limit: 10,
   })

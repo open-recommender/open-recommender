@@ -10,3 +10,8 @@ overrides:
   '@astrojs/starlight>@astrojs/mdx': 8.1.6
   # SVGO 4 and css-select 6 still resolve vulnerable css-what 7.x.
   'css-what@<8.1.0': 8.1.0
+
+# Restore the three internal DatabaseBuilders declarations omitted from rc.6.
+# Remove when upstream publishes the types. No runtime code changes.
+patchedDependencies:
+  drizzle-orm@1.0.0-rc.6: patches/drizzle-orm@1.0.0-rc.6.patch

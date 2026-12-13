@@ -16,23 +16,32 @@
     "build:engine": "sh scripts/build-engine.sh",
     "build:sdk": "pnpm --filter @open-recommender/sdk build",
     "build:docs": "bash scripts/build-docs.sh && node scripts/check-docs.ts",
-    "build:site": "pnpm --filter @open-recommender/site build",
+    "build:kuairand": "bash scripts/build-kuairand.sh",
+    "build:site": "pnpm --filter @open-recommender/site build && node scripts/check-site.ts",
     "build": "pnpm build:engine && pnpm build:sdk && pnpm build:site",
     "test": "node --test \"api/**/*.test.ts\" \"tests/**/*.test.ts\" \"site/src/**/*.test.ts\"",
     "check": "tsc --noEmit && tsc --noEmit -p sdk && tsc --noEmit -p site",
     "start": "node server.ts",
     "benchmark": "uv run --no-project --script benchmarks/evaluate.py",
     "import": "node scripts/import.ts",
+    "release:check": "bash scripts/check-release.sh",
+    "release:prepare": "bash scripts/prepare-release.sh",
     "test:docker": "bash scripts/docker-test.sh",
+    "test:databases": "bash scripts/test-databases.sh",
     "compare": "node scripts/compare.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
-    "hono": "5.0.2"
+    "drizzle-orm": "1.0.0-rc.6",
+    "hono": "5.0.2",
+    "mysql2": "3.26.6",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@google/design.md": "0.5.0",
+    "@open-recommender/sdk": "workspace:*",
     "@types/node": "^26.6.12",
+    "@types/pg": "8.23.1",
     "knip": "6.55.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
@@ -55,6 +64,8 @@
       ".": {
         "entry": [
           "benchmarks/compare.ts",
+          "benchmarks/pctm.ts",
+          "benchmarks/replay.ts",
           "scripts/*.ts",
           "tests/*.test.ts",
           "api/*.test.ts"
