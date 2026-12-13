@@ -86,6 +86,17 @@ A 바로 다음에 본 영상에는 **1점**, 한 편을 건너뛰고 본 영상
 
 서버는 [PCTM 논문](https://arxiv.org/html/2608.19833v1)과 [공식 구현](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py)의 [MovieLens 1M 설정](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json)을 사용합니다. 학습 데이터는 운영 중인 서비스의 시청 기록입니다.
 
+<details>
+<summary>공식 구현과 같은 순서로 추천하는지 어떻게 확인했나요?</summary>
+
+같은 시청 기록으로 Spotify Research의 원본 코드와 OpenRecommender의 Rust·Wasm 엔진을 각각 학습했습니다. 예를 들어 원본이 C, B, D 순으로 추천하면 세 영상이 모두 들어 있어도 C, D, B는 실패로 셉니다.
+
+KuaiRand 영상 기록과 논문에 쓰인 Amazon 상품 기록에서 **181,357개 목록 모두 상위 10개의 순서까지 일치**했습니다. 같은 사용자가 여러 설정에 포함될 수 있습니다. 점수 1,813,570개 가운데 25개는 컴퓨터가 소수를 반올림하는 과정에서 0.00000024 미만의 차이가 있었습니다. 서버 기본 설정으로 비교한 274,100개 점수는 전부 일치했습니다.
+
+이 검사는 같은 계산을 하는지 확인합니다. 내 서비스에서 다음 영상을 얼마나 잘 맞힐지는 따로 측정해야 합니다. [비교 방법과 재현 명령](https://github.com/open-recommender/open-recommender/tree/main/benchmarks#what-matched)을 확인하세요.
+
+</details>
+
 ## 학습을 시작할 시점
 
 처음에는 기본 추천 목록으로 시작하세요. 여러 편을 본 시청자가 생기면 실제로 다음에 본 영상을 가려 두고, 그 영상이 추천 상위 10개 안에 얼마나 자주 드는지 확인하세요. 기준일을 바꿔 가며 [인기순 추천과 비교](../data/)해 보세요. 개인화 추천의 효과를 확인한 뒤 [`POST /admin/train`](../api/#관리-작업)으로 켤 수 있습니다.

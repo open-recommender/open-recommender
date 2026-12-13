@@ -112,7 +112,11 @@ pub(super) fn rank(request: &Request) -> Result<Recommendation, String> {
             return Err("PCTM cannot blend starter or popularity lists".to_owned());
         }
         let model = Pctm::from_rows(catalog, &request.rows)?;
-        let items = model.recommend(&request.history, &request.excluded, request.limit)?;
+        let items: Vec<_> = model
+            .recommend(&request.history, &request.excluded, request.limit)?
+            .into_iter()
+            .map(|(id, _)| id.to_owned())
+            .collect();
         let strategy = if items.is_empty() {
             Strategy::Empty
         } else {

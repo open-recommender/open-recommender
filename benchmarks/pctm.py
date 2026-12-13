@@ -2,7 +2,7 @@
 # requires-python = ">=3.10,<3.11"
 # dependencies = ["numpy==1.26.4","pandas==2.3.3","scipy==1.12.0","rectools==0.13.0"]
 # ///
-"""Compare ordered lists directly against Spotify Research on KuaiRand and the original paper splits."""
+"""Compare PCTM ranks and scores against Spotify Research on KuaiRand and the original paper splits."""
 
 import argparse
 import hashlib
@@ -55,8 +55,21 @@ def compare(profile, histories, queries):
         [which("node") or "/usr/bin/node", "benchmarks/pctm.ts"], text=True, input=data
     )
     if native != wasm:
-        raise RuntimeError(f"Native and Wasm rankings differ for {profile}")
+        raise RuntimeError(f"Native and Wasm results differ for {profile}")
     return [json.loads(line) for line in native.splitlines()]
+
+
+def check_scores(name, observed, expected):
+    scores = np.array([score for row in observed for _, score in row], dtype=np.float32)
+    if scores.shape != expected.shape or not np.isfinite([scores, expected]).all():
+        raise ValueError(f"Missing or invalid scores for {name}")
+    ulps = np.testing.assert_array_max_ulp(scores, expected, maxulp=2)
+    difference = np.abs(scores - expected)
+    print(
+        f"{name} scores={scores.size} exact={np.count_nonzero(scores == expected)} "
+        f"max_abs={difference.max():.9g} max_ulp={ulps.max():.0f}",
+        flush=True,
+    )
 
 
 def rankings(train, first, configs):
@@ -83,7 +96,8 @@ def check_rankings(train, test, configs):
     ids = list(map(str, store.catalog))
     histories = [[ids[i] for i in store.group_items(g)] for g in range(len(store.group_users))]
     queries = "".join(
-        json.dumps({"history": histories[g], "limit": 10}) + "\n" for g in evaluation.groups
+        json.dumps({"history": histories[g], "limit": 10, "withScores": True}) + "\n"
+        for g in evaluation.groups
     )
     models = {}
     with TemporaryDirectory() as cache, ThreadPoolExecutor(max_workers=1) as pool:
@@ -98,11 +112,12 @@ def check_rankings(train, test, configs):
             if len(observed) != n:
                 raise ValueError("Incomplete recommendation lists")
             matches = sum(
-                actual_ids == list(map(str, expected_ids))
+                [item for item, _ in actual_ids] == list(map(str, expected_ids))
                 for actual_ids, expected_ids in zip(observed, expected, strict=True)
             )
             if matches != n:
                 raise ValueError(f"{name} differs on {n - matches} of {n} rankings")
+            check_scores(name, observed, rows[Columns.Score].to_numpy())
             metrics = official_metrics(rows, train, test)
             if not np.isclose(stats.ndcg10, metrics["ndcg@10"]) or not np.isclose(
                 stats.recall10, metrics["recall@10"]
@@ -118,6 +133,37 @@ def check_rankings(train, test, configs):
             }
             print(name, models[name], flush=True)
     return n, models
+
+
+def synthetic(repo):
+    """Exercise all kernel lengths, repeats, unseen edges and both history cutoffs."""
+    check_source(repo)
+    settings = json.loads((repo / "configs/table1.json").read_text())["datasets"]
+    fixture = json.loads((HERE / "pctm-fixture.json").read_text())
+    configs = {name: settings[name] for name in ("ml1m", "ml20m", "beauty", "sports", "toys")}
+    columns = ["user_id", "time_ms", "video_id"]
+    events = [
+        (user, position, int(item))
+        for user, history in enumerate(fixture["histories"])
+        for position, item in enumerate(history)
+    ]
+    rankings(
+        pd.DataFrame(events, columns=columns),
+        pd.DataFrame([(0, len(events), 5)], columns=columns),
+        configs,
+    )
+
+    # The oldest seen item falls outside the scoring window for long histories.
+    # More than 100 distinct successors make row pruning observable.
+    lengths = range(1, 202)
+    watches = [(n, t, 500 if t == 0 else 1 + t % 3) for n in lengths for t in range(n)]
+    for item in range(10, 161):
+        watches.extend([(item + 1000, 0, 3), (item + 1000, 1, item)])
+    for user in range(2000, 2020):
+        watches.extend([(user, 0, 3), (user, 1, 500)])
+    train = pd.DataFrame(watches, columns=columns)
+    test = pd.DataFrame([(n, n, 10) for n in lengths], columns=columns)
+    rankings(train, test, configs)
 
 
 def small_samples(train, first, config):
@@ -215,12 +261,16 @@ def check_kuairand(repo, archive):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path, help="Pinned Spotify Research checkout")
-    parser.add_argument("input", type=Path, help="KuaiRand archive or processed paper data root")
+    parser.add_argument("input", type=Path, nargs="?", help="KuaiRand archive or paper data root")
     parser.add_argument(
         "--table1", nargs="+", choices=["beauty", "sports", "toys", "ml1m", "ml20m"]
     )
     args = parser.parse_args()
-    if args.table1:
+    if args.table1 and not args.input:
+        parser.error("--table1 requires processed paper data")
+    if not args.input:
+        synthetic(args.repo.resolve())
+    elif args.table1:
         paper(args.repo.resolve(), args.input, args.table1)
     else:
         check_kuairand(args.repo.resolve(), args.input)

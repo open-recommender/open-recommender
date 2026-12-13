@@ -4,6 +4,14 @@
 
 OpenRecommender implements the Probabilistic Collaborative Transition Model from Aleksandr V. Petrov et al., [Do Sequential Recommendation Benchmarks Really Require Higher-Order Sequence Modelling?](https://arxiv.org/abs/2608.19833), RecSys 2026. The Rust implementation is independent. [The comparison](pctm.py) runs the authors’ [Python code](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py) and checks every ordered top ten from both native Rust and WebAssembly.
 
+### What matched
+
+On Apple Silicon with NumPy 1.26.4, the authors' code, native Rust and Linux-built Wasm returned the same **181,357 ordered top tens** across the Amazon and KuaiRand runs below. This counts predictions, including repeated viewers across runs.
+
+The comparison also reads the score of each selected item. Native Rust and Wasm emitted identical results. Of 1,813,570 scores, 1,813,545 matched the Python float32 value exactly. The other 25 differed by at most two representable float32 steps (maximum absolute difference 0.000000238419). All 274,100 KuaiRand scores with the service's ML1M settings matched exactly. The 25 differences were in Beauty, Sports or Toys settings. A separate diagnostic isolated them to rounding in `log1p`. The figures here use the unmodified upstream code.
+
+The check rejects any changed ID or rank, a non-finite score, or a score more than two float32 steps from the reference. Math libraries can round differently across platforms. The comparison covers the returned items on these inputs and does not prove equality on all inputs.
+
 ### Original paper splits
 
 We reproduced the three Amazon PCTM rows of [Table 1](https://arxiv.org/html/2608.19833v1). For each dataset, we used its own frozen settings and compared the ten ordered recommendations for each eligible user. All **77,215 lists** agreed with the authors’ Python code. RecTools 0.13.0 returned the published NDCG@10 values to four decimals. Each holdout contains the last eligible interaction per user, as determined by the original split builder. These are product interactions. The video evaluation below uses a different protocol.
@@ -68,9 +76,12 @@ cargo build --release --locked
 pnpm build:engine
 git clone https://github.com/spotify-research/sequential-capacity-probes.git .tools/probes
 git -C .tools/probes checkout --detach 705710f78abd613cd8ee139f7435d813eef2f8ab
+uv run --no-project --script benchmarks/pctm.py .tools/probes
 uv run --no-project --script benchmarks/pctm.py .tools/probes .tools/KuaiRand-Pure.tar.gz
 pnpm benchmark .tools/KuaiRand-Pure.tar.gz
 ```
+
+Run `pctm.py` with just the pinned checkout to skip dataset downloads. It checks the synthetic API example and histories of 1–201 watches with repeated items, more than 100 successors and a previously watched item outside the scoring window. These 1,010 extra lists do not count toward the dataset totals.
 
 The final command evaluates the earlier approximation and baselines. It verifies the input SHA-256 and [reference metrics](expected.json), then writes `benchmarks/dist/results.json`. To rebuild the optional local demo, also download the first 1,120,001 bytes of the [category file](https://zenodo.org/records/18159199). Its hash is checked separately.
 

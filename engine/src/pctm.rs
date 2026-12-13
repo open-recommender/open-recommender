@@ -40,6 +40,8 @@ struct Query {
     #[serde(default)]
     excluded: Vec<String>,
     limit: usize,
+    #[serde(default, rename = "withScores")]
+    with_scores: bool,
 }
 
 impl Pctm {
@@ -104,7 +106,7 @@ impl Pctm {
         history: &[String],
         excluded: &[String],
         limit: usize,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<(&str, f32)>, String> {
         if !(1..=50).contains(&limit) {
             return Err("limit must be 1 to 50".to_owned());
         }
@@ -151,7 +153,7 @@ impl Pctm {
         let mut output = [0; 50];
         Ok(select(ids, &mut output[..limit], |i| blocked[i])
             .iter()
-            .map(|&id| self.catalog[id].clone())
+            .map(|&id| (self.catalog[id].as_str(), scores[id]))
             .collect())
     }
 }
@@ -190,12 +192,19 @@ impl Pctm {
     }
 
     /// Rank the full catalogue against a JSON history and optional exclusions.
+    /// Set `withScores` to inspect the selected (ID, score) pairs offline.
     ///
     /// # Errors
     /// Rejects invalid IDs, limits and non-finite scores.
     pub fn rank(&self, json: &str) -> Result<String, String> {
         let query: Query = serde_json::from_str(json).map_err(|_| "invalid PCTM query")?;
         let items = self.recommend(&query.history, &query.excluded, query.limit)?;
-        serde_json::to_string(&items).map_err(|error| error.to_string())
+        if query.with_scores {
+            serde_json::to_string(&items)
+        } else {
+            let ids: Vec<_> = items.into_iter().map(|(id, _)| id).collect();
+            serde_json::to_string(&ids)
+        }
+        .map_err(|error| error.to_string())
     }
 }

@@ -23,6 +23,8 @@ JSON
 
 The result is `["C","B"]`. Both items have the same score, so ascending SHA-256 of the UTF-8 ID breaks the tie. The optional `excluded` array blocks additional IDs. The engine returns up to `limit` items (1–50) and can return an empty array.
 
+For offline comparisons, add `"withScores": true` to a query to get ordered `[itemId, score]` pairs. Use the scores to order items within the query. They can exceed one. This flag applies to the native `pctm` command and `Pctm.rank` in Wasm. The HTTP API returns IDs only.
+
 The Wasm API takes the same JSON strings. Call `Pctm.fit(training)` once, reuse `model.rank(query)` and call `model.free()` when finished. The five [published profiles](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) are `ml1m`, `ml20m`, `beauty`, `sports` and `toys`. See the [direct comparison with the authors' implementation](../benchmarks/README.md).
 
 The HTTP API and the fictional browser demo use `ml1m`. Training counts forward transitions up to 20 positions apart, weighted by inverse distance. For each candidate, combine smoothed log evidence from the latest 200 watches and subtract 0.4 times its smoothed log frequency. All training items compete, including those with no direct transition. Exclude the entire supplied watch history.

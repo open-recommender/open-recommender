@@ -19,7 +19,9 @@ if [[ -n ${2:-} ]]; then
 else
   pnpm --filter @open-recommender/sdk pack --out "$consumer/sdk.tgz"
 fi
-cp scripts/smoke.ts "$consumer/"
+mkdir "$consumer/scripts" "$consumer/benchmarks"
+cp scripts/smoke.ts "$consumer/scripts/"
+cp benchmarks/pctm-fixture.json "$consumer/benchmarks/"
 (
   cd "$consumer"
   printf '%s\n' '{"private":true,"type":"module"}' >package.json
@@ -41,14 +43,17 @@ start() {
   docker logs "$id"
   return 1
 }
-start recommender.sqlite
-node "$consumer/smoke.ts" write
-docker exec "$id" node scripts/snapshot.ts backup /data/snapshot.sqlite
-docker rm -f "$id" >/dev/null
-start recommender.sqlite
-node "$consumer/smoke.ts" verify
-docker rm -f "$id" >/dev/null
-docker run --pull never --rm -v "$id:/data" -e DB_PATH=/data/restored.sqlite \
-  "$image" node scripts/snapshot.ts restore /data/snapshot.sqlite
-start restored.sqlite
-node "$consumer/smoke.ts" verify
+for scenario in retries pctm; do
+  start "$scenario.sqlite"
+  node "$consumer/scripts/smoke.ts" write "$scenario"
+  docker exec "$id" node scripts/snapshot.ts backup "/data/$scenario-backup.sqlite"
+  docker rm -f "$id" >/dev/null
+  start "$scenario.sqlite"
+  node "$consumer/scripts/smoke.ts" restart "$scenario"
+  docker rm -f "$id" >/dev/null
+  docker run --pull never --rm -v "$id:/data" -e DB_PATH="/data/$scenario-restored.sqlite" \
+    "$image" node scripts/snapshot.ts restore "/data/$scenario-backup.sqlite"
+  start "$scenario-restored.sqlite"
+  node "$consumer/scripts/smoke.ts" restore "$scenario"
+  docker rm -f "$id" >/dev/null
+done

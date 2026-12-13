@@ -15,6 +15,23 @@ fn official_rankings_and_seen_filters() -> Result<(), String> {
             expected.to_string(),
             "{profile}"
         );
+        query["withScores"] = json!(true);
+        let ranked: Vec<(String, f32)> =
+            serde_json::from_str(&model.rank(&query.to_string())?).map_err(|e| e.to_string())?;
+        let scores: Vec<f32> = serde_json::from_value(fixture["scores"][profile].clone())
+            .map_err(|e| e.to_string())?;
+        assert_eq!(ranked.len(), 10);
+        assert_eq!(ranked.len(), scores.len());
+        for (i, (id, score)) in ranked.iter().enumerate() {
+            assert_eq!(id, &expected[i]);
+            assert_eq!(
+                score.to_bits(),
+                scores[i].to_bits(),
+                "{profile} rank {}",
+                i + 1
+            );
+        }
+        query["withScores"] = json!(false);
         query["excluded"] = json!([expected[0]]);
         query["limit"] = json!(1);
         assert_eq!(

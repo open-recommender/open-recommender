@@ -86,6 +86,17 @@ The server excludes **everything watched in the last 28 days**, even beyond the 
 
 The server follows the [PCTM paper](https://arxiv.org/html/2608.19833v1) and the [MovieLens 1M settings](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) in the [reference implementation](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py). It trains on watches from your own service.
 
+<details>
+<summary>How did we check the rankings against the reference?</summary>
+
+We trained the authors’ code and the Rust and Wasm engines on identical interaction histories. If the reference ranks three items C, B, D, a result of C, D, B fails even though it includes all three.
+
+Across KuaiRand video histories and the Amazon product histories from the paper, **all 181,357 top tens matched in order**. Some viewers appear in multiple runs. Of 1,813,570 scores, 25 differed by less than 0.00000024 due to rounding. All 274,100 scores checked with the server’s default settings matched exactly.
+
+This checks the calculation. Measure how well it predicts the next watch on your own service separately. [See the comparison and reproduction steps](https://github.com/open-recommender/open-recommender/tree/main/benchmarks#what-matched).
+
+</details>
+
 ## When to train
 
 Start with a list you choose. Once viewers have watched multiple videos, hide their next watch and check how often the model puts it in the top ten. [Compare with popularity](../data/) on several time periods. Enable personalization with [`POST /admin/train`](../api/#admin-operations) if the results justify it.

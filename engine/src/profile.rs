@@ -22,8 +22,8 @@ impl Profile {
             .map(|i| match self {
                 Self::Ml1m => 1.0 / f32::from(i + 1),
                 Self::Beauty | Self::Sports => 1.0 / libm::sqrtf(f32::from(i + 1)),
-                Self::Ml20m => libm::powf(0.5, f32::from(i)),
-                Self::Toys => libm::powf(0.7, f32::from(i)),
+                Self::Ml20m => power(0.5, f64::from(i)),
+                Self::Toys => power(0.7, f64::from(i)),
             })
             .collect()
     }
@@ -61,7 +61,7 @@ impl Profile {
             Self::Sports => (n.min(10), 0.7),
             _ => (n.min(7), 0.6),
         };
-        let mut weights: Vec<_> = (0..head).map(|i| libm::powf(decay, i as f32)).collect();
+        let mut weights: Vec<_> = (0..head).map(|i| power(decay, i as f64)).collect();
         if !matches!(self, Self::Beauty) {
             let sum = weight_sum(&weights);
             for w in &mut weights {
@@ -76,6 +76,16 @@ impl Profile {
         normalize(&mut weights);
         weights
     }
+}
+
+// Round the power once to float32. Computing it entirely in float32
+// changed the Beauty kernel for 32 of the 50 published history lengths.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "reference kernels use float32"
+)]
+fn power(base: f32, exponent: f64) -> f32 {
+    libm::pow(f64::from(base), exponent) as f32
 }
 
 // NumPy reduces short vectors in eight lanes. Matching the summation order

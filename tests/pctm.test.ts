@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createApp } from '../api/app.ts'
 import { openSqlite } from '../api/sqlite.ts'
+import { Pctm } from '../engine/dist/engine.js'
 import { loadEngine } from '../runtime/engine.ts'
 import fixture from '../benchmarks/pctm-fixture.json' with { type: 'json' }
 
@@ -15,6 +16,12 @@ void test('all published PCTM profiles reproduce the reference through the servi
   const counts = new Map<string, number>()
   for (const item of histories.flat()) counts.set(item, (counts.get(item) ?? 0) + 1)
   for (const profile of ['beauty', 'sports', 'toys', 'ml1m', 'ml20m'] as const) {
+    using model = Pctm.fit(JSON.stringify({ histories, profile }))
+    const scored = model.rank(JSON.stringify({ history, limit: 10, withScores: true }))
+    assert.deepEqual(
+      JSON.parse(scored),
+      expected[profile].map((id, i) => [id, fixture.scores[profile][i]]),
+    )
     const { rows } = engine.train({ histories, minSupport: 1, width: 0, profile })
     const query: Parameters<typeof engine.rank>[0] = {
       history,
