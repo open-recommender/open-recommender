@@ -17,6 +17,19 @@ PCTM predicted the next video in its top ten for **247 more viewers** than seven
 
 A hit means the next video was anywhere in the ten suggestions. NDCG gives more credit for placing it near the top. These offline scores cannot tell us how many people would click.
 
+## When popularity won
+
+On MovieLens 100K we used the order of ratings and ignored their values. We trained on 79,999 earlier ratings and predicted each user’s first movie rated after the cutoff. Of 301 users, 192 had no previous history and three rated a movie outside the training catalog.
+
+| Ranking                    | Hits among 106 users | Hit@10 | Distinct films recommended |
+| -------------------------- | -------------------: | -----: | -------------------------: |
+| Training-period popularity |                    9 |  8.49% |                         76 |
+| PCTM                       |                    7 |  6.60% |                        532 |
+
+PCTM suggested a wider range of films but missed two more targets. The sample is small and rating order may differ from viewing order. Python, Rust and Node agreed on all 106 ordered lists and 1,060 scores. Spotify’s original implementation matched every rank and score on Linux x86-64. On macOS ARM64 it returned the same rankings, but 16 scores differed at the float32 bit level.
+
+[Recorded results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/movielens.json) · [MovieLens 100K source and terms](https://grouplens.org/datasets/movielens/100k/)
+
 ## How fast is ranking?
 
 With **10,000 videos**, at least 950 of 1,000 calls returned ten recommendations in **3.37 ms or less**. This is the 95th percentile (p95). Shorter bars are faster.

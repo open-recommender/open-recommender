@@ -1,0 +1,8 @@
+{
+  "commit": "705710f78abd613cd8ee139f7435d813eef2f8ab",
+  "platform": "Linux x86_64",
+  "python": "3.10.12",
+  "lists": 106,
+  "float32Scores": 1060,
+  "rankingsSha256": "038a5d68911cb8add58a36d36f4da2f830f7c1c2cdfeb555ded19a07f95bb6ae"
+}
