@@ -90,6 +90,12 @@ pnpm test:docker
 
 Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable instance on loopback and checks ingestion, training, watch exclusion, restart and restoration. See [formal verification](engine/README.md) for the exact bounds on the ranking proof.
 
+## Prepare a local release
+
+Run `pnpm release:prepare` from a clean checkout with Docker configured to build and run both Linux arm64 and amd64. It builds from the committed source, loads each image archive and tests it with the same packed SDK in an isolated app. The test sends 100 concurrent retries per endpoint and checks usage before and after restart and restore.
+
+`dist/releases/<commit>/` contains the source, SDK, both Docker archives, API specification, license, revision and checksums. Run `shasum -a 256 -c SHA256SUMS` in that directory to check the files. The command uses the SDK version and creates no Git tags or public uploads. Before publishing, verify lint and formal checks for that exact commit.
+
 ## License
 
 Apache 2.0 for the software. KuaiRand data and derived experiment results have [separate terms](benchmarks/README.md).

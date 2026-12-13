@@ -23,6 +23,7 @@
     "start": "node server.ts",
     "benchmark": "uv run --no-project --script benchmarks/evaluate.py",
     "import": "node scripts/import.ts",
+    "release:prepare": "bash scripts/prepare-release.sh",
     "test:docker": "bash scripts/docker-test.sh",
     "compare": "node scripts/compare.ts"
   },
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@google/design.md": "0.5.0",
+    "@open-recommender/sdk": "workspace:*",
     "@types/node": "^26.6.12",
     "knip": "6.55.0",
     "oxfmt": "0.82.0",
