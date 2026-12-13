@@ -53,7 +53,7 @@ Each successful watch affects the next request. Ranking uses up to 20 recent wat
 - `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares next-watch predictions before you opt in. It uses a temporary local database.
 - `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.
 - `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing watches.
-- `pnpm --filter @open-recommender/site dev` serves the demo and docs. The default demo uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
+- `pnpm --filter @open-recommender/site dev` serves the demo and docs at `/demo/` and `/docs/`. Korean pages start at `/ko/demo/` and `/ko/docs/`. The default build uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
 - `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, their search index, the OpenAPI file and static assets are published after checks on main.
 - `pnpm build:sdk` builds the server-side TypeScript SDK in `sdk/dist`.
 

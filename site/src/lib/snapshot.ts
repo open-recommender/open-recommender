@@ -96,20 +96,26 @@ function finite(value: unknown) {
   return value
 }
 
-function parseVideo(value: unknown): Video {
-  const [id, topic, seconds] = list(value)
-  if (typeof topic !== 'string') throw new Error('Missing video category')
-  return { id: String(finite(id)), title: labels[topic] ?? 'Other', seconds: finite(seconds) }
+function parseVideo(value: unknown, ko: boolean): Video {
+  const [id, topic, seconds, count] = list(value)
+  if (finite(count) < 5) throw new Error('Insufficient watches for a demo video')
+  if (typeof topic !== 'string' || !Object.hasOwn(labels, topic))
+    throw new Error('Unknown video category')
+  return {
+    id: String(finite(id)),
+    title: ko ? topic : (labels[topic] ?? 'Other'),
+    seconds: finite(seconds),
+  }
 }
 
-export function readSnapshot(value: unknown): DemoData {
+export function readSnapshot(value: unknown, ko = false): DemoData {
   const snapshot = record(value)
   const metadata = record(snapshot['meta'])
   const rows = record(snapshot['rows'])
   const catalog = new Map<string, Video>()
   const index = new Map<number, string>()
   for (const number of list(snapshot['order']).map(finite)) {
-    const item = parseVideo(metadata[number])
+    const item = parseVideo(metadata[number], ko)
     catalog.set(item.id, item)
     index.set(number, item.id)
   }

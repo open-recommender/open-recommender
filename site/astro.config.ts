@@ -17,6 +17,7 @@ export default defineConfig({
     base: '/open-recommender',
     trailingSlash: 'always',
   }),
+  publicDir: './static',
   devToolbar: { enabled: false },
   integrations: [
     react(),
@@ -26,7 +27,7 @@ export default defineConfig({
         root: { label: 'English', lang: 'en' },
         ko: { label: '한국어', lang: 'ko' },
       },
-      logo: { src: './public/logo.svg' },
+      logo: { src: './static/logo.svg' },
       favicon: '/logo.svg',
       customCss: ['./src/styles/docs.css'],
       plugins: [starlightThemeBlack({ docs: { showMarkdownActions: false } })],
@@ -68,10 +69,10 @@ export default defineConfig({
         ...(pages
           ? []
           : [
-              { label: 'Try the demo', translations: { ko: '데모 체험 (영어)' }, link: '/demo/' },
+              { label: 'Try the demo', translations: { ko: '데모 체험' }, link: '/demo/' },
               {
                 label: 'Benchmarks',
-                translations: { ko: '벤치마크 (영어)' },
+                translations: { ko: '벤치마크' },
                 link: '/benchmarks/',
               },
             ]),

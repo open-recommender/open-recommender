@@ -1,0 +1,147 @@
+---
+export { getStaticPaths } from '../../lib/pages.ts'
+import benchmark from '../../../../benchmarks/expected.json'
+import Layout from '../../components/Layout.astro'
+import Results from '../../components/Results.tsx'
+import Credit from '../../components/Credit.astro'
+
+const ko = Astro.currentLocale === 'ko'
+const t = (english: string, korean: string) => ko ? korean : english
+const count = (value: number) => value.toLocaleString(ko ? 'ko-KR' : 'en-US')
+const { pop, pctm, demo } = benchmark.models
+const { excluded } = benchmark
+const viewers = count(benchmark.evaluated)
+const extraHits = count(pctm.hits - pop.hits)
+const filterHits = count(demo.hits - pctm.hits)
+const points = ((demo.hit - pop.hit) * 100).toFixed(2)
+const gain = (demo.ndcg - pop.ndcg).toFixed(5)
+const interval = demo.diff_vs_pop.map(value => value.toFixed(5)).join('–')
+---
+<Layout
+  title={t('Offline benchmark', '오프라인 벤치마크')}
+  description={t(
+    'Compare five ways to predict the next video on KuaiRand-Pure. Reproduce the test and see when popularity wins.',
+    'KuaiRand-Pure 시청 기록으로 다음 영상을 예측하는 다섯 가지 방식을 비교합니다. 실험 재현 방법과 인기순 추천이 앞선 사례도 확인하세요.'
+  )}
+>
+  <div class="intro">
+    <h1>{t('Was the next video in the top ten?', '다음에 본 영상이 추천 목록에 있었나요?')}</h1>
+    <p>{t(
+      `We used past watches from KuaiRand-Pure to suggest ten videos each for ${viewers} returning viewers. Personalized lists included the next video for ${count(pctm.hits)} viewers, ${extraHits} more than seven-day popularity.`,
+      `KuaiRand-Pure의 과거 시청 기록으로 재방문 시청자 ${viewers}명에게 영상 10개씩을 추천해 봤습니다. 개인화 추천은 ${count(pctm.hits)}명의 다음 영상을 맞혔습니다. 7일 인기순보다 ${extraHits}명 더 맞힌 셈입니다.`
+    )}</p>
+  </div>
+
+  <Results ko={ko} />
+
+  <article class="prose">
+    <p>{t(
+      'A hit means the next video appeared anywhere in the ten suggestions. Hit@10 is the share of viewers with a hit. NDCG@10 gives more credit for a hit near the top. First place earns 1 point, a miss earns 0, and the table shows the average.',
+      '추천 목록에 실제로 다음에 본 영상이 있으면 적중으로 셉니다. 적중률(Hit@10)은 전체 시청자 중 다음 영상을 맞힌 비율입니다. NDCG@10은 정답이 위에 있을수록 높은 점수를 줍니다. 1위면 1점, 목록에 없으면 0점이고 표에는 평균을 표시했습니다.'
+    )}</p>
+    <p>{t(
+      `“Unique videos” shows how many of the ${count(benchmark.catalog)} training videos appeared at least once across all lists. Seven-day popularity showed just ${count(pop.unique)} different videos. Personalization showed ${count(pctm.unique)}.`,
+      `‘고유 영상 수’는 학습에 쓴 영상 ${count(benchmark.catalog)}개 중 한 번이라도 추천한 영상 수입니다. 같은 영상을 여러 명에게 추천해도 한 번만 셉니다. 7일 인기순은 ${count(pop.unique)}개, 개인화 추천은 ${count(pctm.unique)}개였습니다.`
+    )}</p>
+
+    <h2>{t('How did each method choose videos?', '어떤 기준으로 추천했나요?')}</h2>
+    <p>{t(
+      'Popularity uses watch counts over the past seven days or 24 hours. The last-video method asks what people watched immediately after the viewer’s most recent video.',
+      '인기순은 최근 7일 또는 24시간 동안 시청 횟수가 많은 영상부터 추천합니다. 마지막 영상만 기준으로 삼는 방식은 다른 사람들이 그 영상 바로 다음에 무엇을 봤는지 살펴봅니다.'
+    )}</p>
+    <p>{t(
+      'The personalized method approximates PCTM. It learns which videos people watch in sequence. If many people watch A and then C, watching A can move C up your list. It combines clues from your last 20 watches.',
+      '개인화 추천은 PCTM이라는 모델을 간소화한 방식입니다. 사람들이 영상을 보는 순서를 학습합니다. 예를 들어 A를 본 뒤 C를 본 사람이 많으면 내가 A를 봤을 때 C의 순위가 올라갈 수 있습니다. 이런 단서를 최근 시청 기록 최대 20개에서 모읍니다.'
+    )}</p>
+    <p><a href={ko ? '/ko/demo/' : '/demo/'}>{t('Try changing a watch history in the demo', '데모에서 시청 기록을 바꿔 보기')}</a></p>
+
+    <h2>{t('What changed with the demo filter?', '데모 필터를 적용하면 어떻게 달라지나요?')}</h2>
+    <p>{t(
+      `We kept a pair like A → C only if at least five different people watched it in that order. That added ${filterHits} hits, but the number of distinct videos fell from ${count(pctm.unique)} to ${count(demo.unique)}. The API uses the unfiltered model when you enable personalization.`,
+      `A 다음에 C를 본 사람이 5명 이상일 때만 A와 C의 연결을 남겼습니다. 적중 수는 ${filterHits}건 늘었지만 추천한 영상은 중복을 빼면 ${count(pctm.unique)}개에서 ${count(demo.unique)}개로 줄었습니다. API에서 개인화를 켜면 이 필터를 적용하지 않은 모델을 사용합니다.`
+    )}</p>
+    <details>
+      <summary>{t('How large was the gain over seven-day popularity?', '7일 인기순과의 차이는 얼마나 컸나요?')}</summary>
+      <p>{t(
+        `With the filter, Hit@10 was ${points} percentage points higher and NDCG@10 was ${gain} higher. We resampled viewers 2,000 times, keeping both scores for each person together. The 95% paired bootstrap interval for the NDCG@10 difference was ${interval}.`,
+        `필터를 적용한 개인화 추천은 7일 인기순보다 적중률이 ${points}%포인트, NDCG@10이 ${gain} 높았습니다. 차이가 얼마나 달라질 수 있는지 알아보려고 각 시청자의 두 점수를 한 쌍으로 묶어 시청자 표본을 2,000번 다시 뽑았습니다. NDCG@10 차이의 95% 부트스트랩 구간은 ${interval}이었습니다.`
+      )}</p>
+    </details>
+
+    <h2>{t('What if you have fewer watches?', '시청 기록이 적어도 개인화가 유리할까요?')}</h2>
+    <p>{t(
+      'With 5,000 training watches, the winner varied across three samples. In one sample of 167 returning viewers, 24-hour popularity scored 0.19700 on NDCG@10 and personalization scored 0.14065. With 50,000 watches, personalization beat the best simple method in all three samples.',
+      '시청 기록 5천 건으로 학습했을 때는 세 표본에서 결과가 엇갈렸습니다. 재방문 시청자 167명을 평가한 표본에서는 24시간 인기순의 NDCG@10이 0.19700으로 개인화 추천의 0.14065보다 높았습니다. 5만 건으로 학습한 세 표본에서는 모두 개인화 추천이 인기순과 마지막 영상 기준 추천을 앞섰습니다.'
+    )}</p>
+    <p>{t(
+      'Each sample includes different viewers and videos, so compare methods within the same sample. For a small service, start with popularity and test on your own data before switching.',
+      '표본마다 시청자와 영상 구성이 다르므로 같은 표본 안에서 점수를 비교하세요. 작은 서비스라면 인기순으로 시작하고 실제 시청 기록으로 비교한 뒤 개인화로 전환하세요.'
+    )}</p>
+    <p><a href={ko ? '/ko/docs/data/' : '/docs/data/'}>{t('Compare methods on your own watch history', '내 시청 기록으로 두 방식 비교하기')}</a></p>
+
+    <h2>{t('Which watches counted?', '어떤 기록으로 평가했나요?')}</h2>
+    <ol>
+      <li>{t(
+        'We used the regular KuaiRand-Pure feed. We kept videos with positive duration marked as long views and removed random insertions, duplicate records and watches whose order was ambiguous.',
+        'KuaiRand-Pure 일반 피드에서 영상 길이가 0보다 크고 장시간 시청으로 표시된 기록을 골랐습니다. 무작위로 끼워 넣은 영상, 중복 기록, 시청 시각이 같아 순서를 알 수 없는 기록은 뺐습니다.'
+      )}</li>
+      <li>{t(
+        `We trained on ${count(benchmark.train)} watches from ${count(benchmark.trainUsers)} viewers on April 8–21, 2022. We froze the model at midnight on April 22 (UTC+8).`,
+        `2022년 4월 8일부터 21일까지 ${count(benchmark.trainUsers)}명이 시청한 기록 ${count(benchmark.train)}건으로 학습했습니다. 4월 22일 0시(UTC+8)에 모델을 고정했습니다.`
+      )}</li>
+      <li>{t(
+        `For each of ${count(benchmark.testUsers)} viewers active from April 22 through May 5, we took the first qualifying watch. We excluded ${count(excluded.coldUser)} viewers with no prior history, ${count(excluded.unknownVideo)} whose next video was missing from training and ${excluded.repeat} who rewatched a video. We never substituted a later watch.`,
+        `4월 22일부터 5월 5일까지 시청한 ${count(benchmark.testUsers)}명에게서 조건에 맞는 첫 기록만 골랐습니다. 이전 기록이 없는 ${count(excluded.coldUser)}명, 학습 목록에 없는 영상을 본 ${count(excluded.unknownVideo)}명, 이미 본 영상을 다시 본 ${excluded.repeat}명은 제외했습니다. 이후에 본 영상으로 정답을 바꾸지 않았습니다.`
+      )}</li>
+      <li>{t(
+        'Every method used the same cutoff and suggested ten unseen videos per remaining viewer. Video categories and durations played no part in ranking.',
+        '모든 방식이 같은 시점을 기준으로 남은 시청자에게 아직 보지 않은 영상 10개씩을 추천했습니다. 영상 분류와 길이는 순위에 반영하지 않았습니다.'
+      )}</li>
+    </ol>
+    <p>{t(
+      'The original feed influenced which short videos people saw. This offline test cannot tell us whether the same method will increase clicks, plays or watch time on your service.',
+      '기존 피드가 어떤 짧은 영상을 보여줬는지에 따라 시청 기록도 달라집니다. 이 오프라인 실험만으로는 다른 서비스에서 클릭 수, 재생 수, 시청 시간이 늘어날지 알 수 없습니다.'
+    )}</p>
+    <details>
+      <summary>{t('How we calculated the personalized score', '개인화 점수 계산 방법')}</summary>
+      <p><a href="https://github.com/spotify-research/sequential-capacity-probes">{t('PCTM reference implementation', 'PCTM 참고 구현')}</a></p>
+      <p>{t(
+        `For each video, look at the next 20 watches by the same viewer. A video d positions later adds 1/d to that pair’s count. Keep the 100 strongest links per source and score each as log(1 + count × ${benchmark.catalog} / 150). Apply the optional demo filter after this cutoff.`,
+        `각 영상에서 같은 시청자가 이어서 본 영상 최대 20개를 살펴봅니다. d번째 뒤에 나온 영상과의 연결에 1/d를 더합니다. 영상마다 합계가 큰 순으로 100개까지 남기고 log(1 + 합계 × ${benchmark.catalog} / 150)로 점수를 계산합니다. 데모 필터는 이 단계가 끝난 뒤 적용합니다.`
+      )}</p>
+      <p>{t(
+        'The latest seven watches receive 80% of the weight. Each step back multiplies the weight by 0.6. Up to 13 older watches split the rest evenly. With seven or fewer watches, those watches share all the weight. We break ties by the SHA-256 hash of the video ID, exclude watched videos and fill gaps with popular videos.',
+        '가장 최근 7건에 가중치의 80%를 배분합니다. 한 단계 전으로 갈 때마다 가중치에 0.6을 곱합니다. 그보다 오래된 기록 최대 13건은 나머지를 똑같이 나눠 갖습니다. 기록이 7건 이하면 그 안에서 가중치 전체를 배분합니다. 동점이면 영상 ID의 SHA-256 해시로 순서를 정합니다. 이미 본 영상은 빼고 빈자리는 인기순으로 채웁니다.'
+      )}</p>
+    </details>
+
+    <details>
+      <summary>{t('Reproduce the experiment', '실험 재현하기')}</summary>
+      <p>{t(
+        'Install Git, curl, Node.js, pnpm, rustup and uv. These commands download the KuaiRand-Pure archive and build both engines. The Python reference runs locally through uv.',
+        'Git, curl, Node.js, pnpm, rustup과 uv를 준비하세요. 아래 명령은 KuaiRand-Pure 원본 파일을 내려받고 두 엔진을 빌드합니다. 비교 기준인 Python 코드는 uv로 로컬에서 실행합니다.'
+      )}</p>
+      <p>{t('We reproduced the results at commit ', '재현에 사용한 코드와 환경은 ')}<a href="https://github.com/open-recommender/open-recommender/commit/c29962deaace0305155809757210dd00a21d22f6"><code>c29962d</code></a>{t(' on ', ' 커밋, ')}macOS 27.2.1 (arm64), Node.js 26.15.0, pnpm 12.29.0, Rust 1.100.1, wasm-bindgen 0.2.130, uv 0.13.10{ko ? '입니다.' : '.'}</p>
+      <pre><code>git clone https://github.com/open-recommender/open-recommender.git
+cd open-recommender
+git checkout --detach c29962deaace0305155809757210dd00a21d22f6
+rustup toolchain install 1.100.1 --profile minimal
+export RUSTUP_TOOLCHAIN=1.100.1
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+pnpm install --frozen-lockfile --ignore-scripts
+mkdir -p .tools
+curl -fL https://zenodo.org/records/10439422/files/KuaiRand-Pure.tar.gz -o .tools/KuaiRand-Pure.tar.gz
+cargo build --release --locked
+pnpm build:engine
+pnpm benchmark .tools/KuaiRand-Pure.tar.gz</code></pre>
+      <p><a href="https://zenodo.org/records/10439422">KuaiRand-Pure.tar.gz</a> · SHA-256 <code>c814bf6f3624c0cfae83c57de3df26b2ed206e5c57bab4c4dcbfabbabe20cbf0</code></p>
+      <p>{t(
+        `The script verifies the archive and reference metrics, then writes benchmarks/dist/results.json. With and without the filter, native Rust and WebAssembly matched the reference order for all ${viewers} viewers.`,
+        `스크립트는 원본 파일과 기준 지표를 검증한 뒤 benchmarks/dist/results.json에 결과를 저장합니다. 필터를 켜거나 꺼도 네이티브 Rust와 WebAssembly의 추천 순서가 ${viewers}명 모두에서 기준 구현과 일치했습니다.`
+      )}</p>
+    </details>
+    <h2>{t('Data and attribution', '데이터 출처')}</h2>
+    <Credit />
+  </article>
+</Layout>

@@ -29,11 +29,11 @@ The script verifies the input SHA-256 and [reference metrics](expected.json), th
 ```sh
 curl -fL --range 0-1120000 --max-filesize 1120001 https://zenodo.org/records/18159199/files/kuairand_video_categories.csv -o .tools/categories.part
 pnpm benchmark .tools/KuaiRand-Pure.tar.gz .tools/categories.part
-cp benchmarks/dist/demo.json site/public/demo.json
-pnpm build:site
+pnpm build:kuairand
+pnpm --filter @open-recommender/site exec astro preview --host 127.0.0.1 --outDir .tools/kuairand
 ```
 
-The site copies the optional aggregate into its static build when present. Remove the local demo file before building a fictional-only site. Review the data license and privacy risk before distributing an aggregate.
+The local research build writes to `site/.tools/kuairand/`. The default `pnpm build:site` always uses fictional histories, even if an earlier experiment left a snapshot in `site/public`. Keep the research build private until the distribution conditions are resolved.
 
 ## Frozen protocol
 

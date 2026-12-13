@@ -1,0 +1,59 @@
+---
+export { getStaticPaths } from '../../lib/pages.ts'
+import report from '../../../../benchmarks/expected.json'
+import { ArrowRight } from 'lucide-react'
+import Layout from '../../components/Layout.astro'
+import Example from '../../components/Example.astro'
+import {cn} from '../../lib/utils.ts'
+import {buttonVariants} from '../../components/ui/button.tsx'
+import { Separator } from '../../components/ui/separator.tsx'
+const ko = Astro.currentLocale === 'ko'
+const prefix = ko ? '/ko' : ''
+const viewers = report.evaluated.toLocaleString(ko ? 'ko-KR' : 'en-US')
+const rate = (hit: number) => (hit * 100).toFixed(2) + '%'
+const title = ko ? '시청 기록으로 다음 영상을 추천하세요' : 'Recommend what to watch next.'
+const description = ko ? 'OpenRecommender는 시청 기록만으로 다음 영상의 ID를 추천하는 오픈소스 엔진입니다. 방금 본 영상은 다음 추천에서 바로 빠집니다.' : 'An open-source recommendation engine for video apps. Send watch history and get a ranked list of video IDs. Each new watch shapes the next request.'
+---
+<Layout title={title} description={description}>
+  <section class="hero">
+    <div class="flex flex-col items-start gap-6">
+      <h1>{title}</h1>
+      <p class="text-lg text-muted-foreground">{description}</p>
+      <div class="mt-1 flex flex-wrap items-center gap-5 sm:gap-7">
+        <a href={prefix+'/demo/'} class={cn(buttonVariants({size:'lg'}))}>{ko ? '데모 체험' : 'Try the demo'} <ArrowRight data-icon="inline-end" aria-hidden="true"/></a>
+        <a href={prefix+'/docs/'} class="font-medium">{ko ? '직접 설치하기' : 'Self-host guide'}</a>
+      </div>
+    </div>
+    <Example/>
+  </section>
+  <Separator/>
+  <section class="comparison">
+    <div class="flex flex-col items-start gap-3">
+      <h2>{ko ? '실제로 다음에 본 영상을 맞혔을까요?' : 'Did the next video make the list?'}</h2>
+      <p class="text-muted-foreground">{ko ? `KuaiRand에서 기존 시청자 ${viewers}명이 다음에 본 영상이 추천 상위 10개 안에 든 비율입니다.` : `We measured how often the next watch appeared in the top 10 predictions for ${viewers} returning viewers in the KuaiRand short-video dataset.`}</p>
+      <a class="flex items-center gap-1.5 font-medium" href={prefix+'/benchmarks/'}>{ko ? '실험 결과 보기' : 'See the offline results'} <ArrowRight aria-hidden="true" size={17}/></a>
+    </div>
+    <dl class="flex gap-8 sm:gap-12">
+      <div><dt>{ko ? '7일 인기순' : '7-day popularity'}</dt><dd>{rate(report.models.pop.hit)}</dd></div>
+      <div><dt>{ko ? '개인화 추천' : 'Personalized'}</dt><dd>{rate(report.models.pctm.hit)}</dd></div>
+    </dl>
+  </section>
+</Layout>
+<style>
+.hero,.comparison{display:grid;align-items:center;grid-template-columns:1fr 1fr;gap:clamp(2rem,5vw,4rem)}
+.hero{padding-block:clamp(4rem,6.4vw,6rem)}
+h1{font-size:clamp(2.3rem,4.31vw,3.7rem);line-height:1.07;font-weight:700;letter-spacing:-.039em}
+h1:lang(ko){line-height:1.22;text-wrap:balance}
+.hero p{max-width:44ch;line-height:1.6}
+.comparison{padding-top:clamp(2.5rem,5vw,4rem);padding-bottom:1rem}
+.comparison p{max-width:52ch}
+dl{justify-content:space-evenly;text-align:right}
+dt{font-size:.92rem;color:var(--muted-foreground)}
+dd{font-size:clamp(2.2rem,4vw,3.6rem);font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+@media (max-width:52rem){
+  .hero,.comparison{grid-template-columns:auto}
+  .hero{padding-block:2.5rem}
+  h1{max-width:16ch;font-size:clamp(2.45rem,9.2vw,4.2rem)}
+  dl{justify-content:space-between;max-width:26rem}
+}
+</style>

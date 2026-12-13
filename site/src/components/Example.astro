@@ -1,5 +1,8 @@
+---
+const ko = Astro.currentLocale === 'ko'
+---
 <figure>
-  <svg viewBox="0 0 500 236" role="img" aria-label="Illustration of a watched video connected to three ranked video IDs">
+  <svg viewBox="0 0 500 236" role="img" aria-label={ko ? 'film-42를 시청하면 영상 ID 세 개를 순서대로 추천합니다.' : 'One watch leads to three ranked video IDs.'}>
     <defs>
       <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
         <circle cx="8" cy="8" r="1" fill="#303642"/>
@@ -28,7 +31,7 @@
     {[53,118,183].map(y=><circle cx="371" cy={y} r="3" fill="#f6f8fa"/>)}
   </svg>
   <figcaption>
-    <span>TypeScript</span><span>Example</span>
+    <span>TypeScript</span><span>{ko ? '사용 예시' : 'Example'}</span>
   </figcaption>
   <pre><code><span>await</span> reco.track(<b>'u7'</b>, <b>'film-42'</b>)
 <span>const</span> ids = <span>await</span> reco.recommend(<b>'u7'</b>)</code></pre>

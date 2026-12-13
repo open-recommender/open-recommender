@@ -6,9 +6,9 @@ root="$PWD"
 mkdir -p site/.tools
 stage=$(mktemp -d site/.tools/docs.XXXXXXXX)
 trap 'rm -r "$stage"' EXIT
-mkdir -p "$stage"/{public,src/content/docs/ko,src/styles}
+mkdir -p "$stage"/{static,src/content/docs/ko,src/styles}
 cp site/astro.config.ts "$stage/"
-cp site/public/logo.svg "$stage/public/"
+cp site/static/logo.svg "$stage/static/"
 cp site/src/content.config.ts "$stage/src/"
 cp site/src/styles/docs.css "$stage/src/styles/"
 for locale in '' 'ko/'; do
@@ -17,7 +17,7 @@ for locale in '' 'ko/'; do
     "$stage/src/content/docs/$locale"
 done
 cp site/src/content/docs/docs/_{RankChanges,Flow,Cutoff,LocalServer}.astro "$stage/src/content/docs/"
-cp openapi.yaml "$stage/public/"
+cp openapi.yaml "$stage/static/"
 (
   cd "$stage"
   DOCS_ONLY=1 "$root/site/node_modules/.bin/astro" build --outDir "$root/dist/docs"
