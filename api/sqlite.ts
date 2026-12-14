@@ -10,7 +10,15 @@ import {
 import { sql } from 'drizzle-orm'
 import { connect, immediate, type Options, type Project } from './database.ts'
 import { current, rank, refreshPopularity, train } from './model.ts'
-import { ApiError, DAY, RETENTION, type Query, type Store, type InteractionEvent } from './store.ts'
+import {
+  ApiError,
+  DAY,
+  RETENTION,
+  type Query,
+  type Recommendation,
+  type Store,
+  type InteractionEvent,
+} from './store.ts'
 
 function charge({ queries, limits }: Project, kind: 'events' | 'recommendations', now: number) {
   const row = queries.charge.get({
@@ -143,7 +151,10 @@ function status(project: Project, now: number) {
 // One connection per project. A successful response always follows COMMIT.
 // The caller schedules maintain() hourly, outside the recommendation path.
 export function openSqlite(options: Options) {
-  const project = connect(options)
+  return createStore(connect(options))
+}
+
+function createStore(project: Project) {
   const { db, id } = project
   const store = {
     track: (event, now) => db.transaction(() => track(project, event, now), immediate),
@@ -188,6 +199,62 @@ export function openSqlite(options: Options) {
         db.transaction(() => {
           refreshPopularity(project, now)
         }, immediate)
+    },
+  }
+}
+
+// Share one durable commit across requests already arriving in the same event loop turn.
+export function openHttpSqlite(options: Options) {
+  const project = connect(options)
+  const store = createStore(project)
+  const { db } = project
+  const pending: { query: Query; now: number; reply: PromiseWithResolvers<Recommendation> }[] = []
+  let scheduled: NodeJS.Immediate | undefined
+
+  function flush() {
+    clearImmediate(scheduled)
+    scheduled = undefined
+    const batch = pending.splice(0)
+    if (!batch.length) return
+    try {
+      const replies = db.transaction(
+        () =>
+          batch.map(({ query, now, reply }) => {
+            if (batch.length > 1) db.$client.exec('SAVEPOINT recommendation')
+            try {
+              const result = recommend(project, query, now)
+              if (batch.length > 1) db.$client.exec('RELEASE recommendation')
+              return () => {
+                reply.resolve(result)
+              }
+            } catch (error) {
+              if (batch.length === 1 || !(error instanceof ApiError)) throw error
+              db.$client.exec('ROLLBACK TO recommendation; RELEASE recommendation')
+              return () => {
+                reply.reject(error)
+              }
+            }
+          }),
+        immediate,
+      )
+      for (const send of replies) send()
+    } catch (error) {
+      for (const { reply } of batch) reply.reject(error)
+    }
+  }
+
+  return {
+    ...store,
+    recommend(query: Query, now: number) {
+      const reply = Promise.withResolvers<Recommendation>()
+      pending.push({ query, now, reply })
+      if (pending.length === 16) flush()
+      else scheduled ??= setImmediate(flush)
+      return reply.promise
+    },
+    close: () => {
+      flush()
+      store.close()
     },
   }
 }

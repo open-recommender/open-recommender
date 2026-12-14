@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { listen } from './api/listen.ts'
 import { createApp } from './api/app.ts'
-import { openSqlite } from './api/sqlite.ts'
+import { openHttpSqlite } from './api/sqlite.ts'
 import { loadEngine } from './runtime/engine.ts'
 import { training } from './api/training.ts'
 
@@ -19,7 +19,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invali
 process.umask(0o077)
 const engine = loadEngine(readFileSync(new URL('./engine/dist/engine_bg.wasm', import.meta.url)))
 async function openStore() {
-  if (url === undefined) return openSqlite({ path, engine })
+  if (url === undefined) return openHttpSqlite({ path, engine })
   const { openNetwork } = await import('./api/network.ts')
   try {
     return await openNetwork({ url, engine })
