@@ -1,3 +1,5 @@
+#![cfg(feature = "adapters")]
+
 use recommender_engine::{Pctm, Profile};
 use serde_json::{Value, json};
 

@@ -1,3 +1,5 @@
+#![cfg(feature = "adapters")]
+
 use recommender_engine::{rank, train};
 use serde_json::{Value, json};
 
@@ -153,4 +155,25 @@ fn bad_inputs_cannot_leak_into_fallback() {
     assert!(rank(&input.to_string().replace("999", "1e999")).is_err());
     assert!(train(r#"{"histories":[[""]],"minSupport":1,"width":100}"#).is_err());
     assert!(train(r#"{"histories":[],"minSupport":0,"width":100}"#).is_err());
+}
+
+#[test]
+fn frequencies_follow_rows_and_count_every_occurrence() -> Check {
+    for profile in ["ml1m", "ml20m", "beauty", "sports", "toys"] {
+        let input = json!({
+            "profile":profile, "width":0, "minSupport":1,
+            "histories":[["한", "β", "한"], [], ["β", "한"], ["solo"]]
+        });
+        let model = parsed(train(&input.to_string()))?;
+        let rows = model["rows"].as_array().ok_or("missing rows")?;
+        let counts = model["frequencies"].as_array().ok_or("missing counts")?;
+        assert_eq!(rows.len(), counts.len());
+        let mut expected = json!({"한":3,"β":2,"solo":1});
+        for (row, n) in rows.iter().zip(counts) {
+            let key = row[0].as_str().ok_or("missing id")?;
+            assert_eq!(expected[key].take(), *n);
+        }
+        assert_eq!(expected, json!({"한":null,"β":null,"solo":null}));
+    }
+    Ok(())
 }

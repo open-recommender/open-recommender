@@ -1,10 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
-use serde::Deserialize;
-
 use crate::{Model, PctmError, Row, WINDOW, profile::Profile, tie_key, validate_id};
 
-#[derive(Deserialize)]
+#[cfg(feature = "adapters")]
+#[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Request {
     pub(super) histories: Vec<Vec<String>>,
@@ -107,6 +106,7 @@ fn accumulate(
         .collect()
 }
 
+#[cfg(feature = "adapters")]
 pub(super) fn train(request: &Request) -> Result<Model<&str>, String> {
     if request.min_support == 0 {
         return Err("minSupport must be positive".to_owned());
@@ -143,7 +143,11 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a>(
     // Reuse one scratch row rather than allocating a catalog-sized square matrix.
     let mut evidence = vec![Evidence::default(); catalog.len()];
     let mut rows: Vec<Row<_>> = Vec::with_capacity(catalog.len());
+    let mut frequencies = Vec::with_capacity(catalog.len());
     for (&source, occurrences) in catalog.iter().zip(positions) {
+        // The position index contains one entry per event, including repeats.
+        frequencies
+            .push(u32::try_from(occurrences.len()).map_err(|_| PctmError::FrequencyOverflow)?);
         let mut scores = accumulate(
             &histories,
             &occurrences,
@@ -185,5 +189,5 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a>(
             .collect();
         rows.push((source, neighbors));
     }
-    Ok(Model { rows })
+    Ok(Model { rows, frequencies })
 }

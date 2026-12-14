@@ -29,7 +29,7 @@ pnpm build:core
 mkdir "$WORK_DIR/app"
 npm pack ./core --ignore-scripts --pack-destination "$WORK_DIR/app"
 cd "$WORK_DIR/app"
-npm install ./open-recommender-core-0.4.0.tgz
+npm install ./open-recommender-core-0.5.0.tgz
 ```
 
 ### 모델 학습 및 추천
@@ -62,7 +62,7 @@ try {
 
 아래 예제를 `restore.mjs`로 저장하고 `node restore.mjs`를 실행하세요. `model.bin`에 모델을 저장했다가 다시 불러와 같은 추천 결과를 출력합니다.
 
-모델은 Node.js와 Rust에서 함께 쓸 수 있는 버전이 지정된 바이너리로 저장할 수 있습니다. 크기 제한은 64 MiB이며 SHA-256 체크섬으로 무결성을 확인합니다. 체크섬은 출처를 인증하지 않으므로 신뢰할 수 있는 파일만 역직렬화하세요. 바이너리에는 시청자별 시청 기록이 포함되지 않습니다. 추천과 재학습에 필요한 기록은 별도로 보관하세요.
+모델은 Node.js, Python, Rust에서 함께 쓸 수 있는 버전이 지정된 바이너리로 저장할 수 있습니다. 크기 제한은 64 MiB이며 SHA-256 체크섬으로 무결성을 확인합니다. 체크섬은 출처를 인증하지 않으므로 신뢰할 수 있는 파일만 역직렬화하세요. 바이너리에는 시청자별 시청 기록이 포함되지 않습니다. 추천과 재학습에 필요한 기록은 별도로 보관하세요.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'
@@ -99,12 +99,14 @@ Apple M4 Pro와 Node 26.15에서 가상 영상을 10편씩 묶어 학습했습�
 
 ## Rust
 
+Rust와 [Python](../python/)은 같은 코어를 직접 실행하고 Node.js는 WebAssembly로 실행합니다. 아래 명령의 `--no-default-features`는 Rust 앱에서 JSON 어댑터와 CLI를 제외합니다. 학습, 추천, 모델 저장과 복원은 그대로 사용할 수 있습니다.
+
 Git과 Rust 1.100.1 이상이 필요합니다. crates.io에 아직 패키지가 게시되지 않았으므로 Git 의존성을 추가합니다. 새 실습 폴더를 만든 뒤 명령을 실행하세요.
 
 ```sh
 cargo new recommender-demo
 cd recommender-demo
-cargo add recommender-engine --git https://github.com/open-recommender/open-recommender.git --branch main
+cargo add recommender-engine --no-default-features --git https://github.com/open-recommender/open-recommender.git --branch main
 ```
 
 `src/main.rs`의 내용을 아래 코드로 바꾸고 `cargo run`을 실행하세요. 프로젝트에 `Cargo.lock`을 커밋하면 이번에 받은 버전을 다시 사용할 수 있습니다.

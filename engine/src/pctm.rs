@@ -1,6 +1,6 @@
 //! Full-catalogue Probabilistic Collaborative Transition Model (PCTM).
 
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(all(feature = "adapters", any(test, target_arch = "wasm32")))]
 pub(crate) mod serving;
 mod snapshot;
 
@@ -9,11 +9,9 @@ use std::{
     fmt,
 };
 
-use serde::Deserialize;
+use crate::{Row, profile::Profile, selection::select, training, validate_id};
 
-use crate::{Row, profile::Profile, selection::select, tie_key, training, validate_id};
-
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "adapters", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// An item and its score within the current query, ordered by descending score.
@@ -58,7 +56,8 @@ impl fmt::Display for PctmError {
 
 impl std::error::Error for PctmError {}
 
-#[derive(Deserialize)]
+#[cfg(feature = "adapters")]
+#[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Catalog {
     pub(super) profile: Profile,
@@ -66,7 +65,7 @@ pub(super) struct Catalog {
 }
 
 /// An immutable model owned by its caller. No user histories or global state.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(feature = "adapters", target_arch = "wasm32"), wasm_bindgen)]
 pub struct Pctm {
     profile: Profile,
     catalog: Vec<String>,
@@ -76,14 +75,16 @@ pub struct Pctm {
     prior_order: Vec<usize>,
 }
 
-#[derive(Deserialize)]
+#[cfg(feature = "adapters")]
+#[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fit {
     profile: Profile,
     histories: Vec<Vec<String>>,
 }
 
-#[derive(Deserialize)]
+#[cfg(feature = "adapters")]
+#[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Query {
     history: Vec<String>,
@@ -104,16 +105,12 @@ impl Pctm {
         histories: &[impl AsRef<[S]>],
     ) -> Result<Self, PctmError> {
         let model = training::train_histories(histories, 1, 0, Some(profile))?;
-        let mut counts = HashMap::new();
-        for id in histories.iter().flat_map(AsRef::as_ref).map(AsRef::as_ref) {
-            let n = counts.entry(id).or_insert(0_u32);
-            *n = n.checked_add(1).ok_or(PctmError::FrequencyOverflow)?;
-        }
-        let catalog = counts
-            .into_iter()
-            .map(|(id, n)| (id.to_owned(), n))
-            .collect();
-        let mut fitted = Self::from_rows(&Catalog { profile, catalog }, &model.rows)?;
+        let entries = model
+            .rows
+            .iter()
+            .zip(model.frequencies)
+            .map(|(&(id, _), n)| (id, n));
+        let mut fitted = Self::from_sorted(profile, entries, &model.rows)?;
         fitted.rebuild_order();
         Ok(fitted)
     }
@@ -217,26 +214,39 @@ impl Pctm {
 
     // The serving path reads just the rows for the recent history. The
     // catalogue and popularity prior must still cover every training item.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the reference stores float32 evidence and log frequencies"
-    )]
+    #[cfg(feature = "adapters")]
     pub(super) fn from_rows<I: AsRef<str>>(
         data: &Catalog,
         rows: &[Row<I>],
     ) -> Result<Self, PctmError> {
         let mut entries: Vec<_> = data.catalog.iter().collect();
-        entries.sort_by_cached_key(|(id, _)| (tie_key(id), id));
+        entries.sort_by_cached_key(|(id, _)| (crate::tie_key(id), id));
+        Self::from_sorted(
+            data.profile,
+            entries.into_iter().map(|(id, n)| (id.as_str(), *n)),
+            rows,
+        )
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the reference stores float32 evidence and log frequencies"
+    )]
+    fn from_sorted<'a, I: AsRef<str>>(
+        profile: Profile,
+        entries: impl ExactSizeIterator<Item = (&'a str, u32)>,
+        rows: &[Row<I>],
+    ) -> Result<Self, PctmError> {
         let mut index = HashMap::with_capacity(entries.len());
         let mut catalog = Vec::with_capacity(entries.len());
         let mut counts = Vec::with_capacity(entries.len());
         for (id, count) in entries {
             validate_id(id).map_err(|_| PctmError::InvalidItemId)?;
-            if *count == 0 || index.insert(id.clone(), catalog.len()).is_some() {
+            if count == 0 || index.insert(id.to_owned(), catalog.len()).is_some() {
                 return Err(PctmError::InvalidModel("invalid training frequencies"));
             }
-            catalog.push(id.clone());
-            counts.push(f64::from(*count) + 1.0);
+            catalog.push(id.to_owned());
+            counts.push(f64::from(count) + 1.0);
         }
         let sum: f64 = counts.iter().sum();
         let log_popularity = counts
@@ -244,7 +254,7 @@ impl Pctm {
             .map(|v| libm::log(v / sum) as f32)
             .collect();
         let mut model = Self {
-            profile: data.profile,
+            profile,
             rows: vec![None; catalog.len()],
             catalog,
             index,
@@ -362,6 +372,7 @@ impl Pctm {
     }
 }
 
+#[cfg(feature = "adapters")]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 impl Pctm {
     /// Fit once for offline evaluation from chronologically ordered histories.

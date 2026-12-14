@@ -5,10 +5,10 @@ Train once and recommend locally in Node.js with a bundled Rust/Wasm engine. No 
 Use Node.js 26.15 or later. Install from npm after the package is published.
 
 ```sh
-npm install @open-recommender/core@0.4.0
+npm install @open-recommender/core@0.5.0
 ```
 
-To install from a local release archive, run `npm install --offline ./open-recommender-core-0.4.0.tgz`. Run the example as an ES module.
+To install from a local release archive, run `npm install --offline ./open-recommender-core-0.5.0.tgz`. Run the example as an ES module.
 
 ```js
 import { Recommender } from '@open-recommender/core'

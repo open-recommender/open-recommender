@@ -5,6 +5,10 @@ description: OpenRecommender의 버전 안내, 라이선스와 기여 방법을 
 
 OpenRecommender는 사용자의 다음 선택을 예측하는 오픈 소스 소프트웨어입니다. Spotify Research가 발표한 PCTM이라는 방식으로 구매·열람·시청 순서에서 추천에 쓸 단서를 찾습니다. 직접 운영하는 서버와 내 앱 안에서 실행하는 추천 엔진을 제공합니다. [추천 원리](../ranking/)
 
+## v0.11.0
+
+서버와 내장 엔진이 같은 Rust 코드로 반복 이벤트까지 집계합니다. Python은 이 코어를 직접 사용합니다. Rust 앱에서는 JSON과 WebAssembly 의존성을 뺄 수 있습니다. [내장 엔진 사용법](../embedded/)
+
 ## v0.10.0
 
 서버 종료 시 미완료 HTTP 연결을 정리합니다. SQLite 보조 파일만 남은 경로에 새 DB를 만들지 않습니다. [장애 복구 방법](../operations/#서버가-멈췄다면)

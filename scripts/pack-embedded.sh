@@ -66,7 +66,7 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-recommender-engine = { path = "../recommender-engine-$version" }
+recommender-engine = { path = "../recommender-engine-$version", default-features = false }
 TOML
   cargo run --offline --manifest-path consumer/Cargo.toml --target-dir target -- "$stage"
   node embedded.mjs verify

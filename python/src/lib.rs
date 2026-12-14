@@ -9,14 +9,7 @@ impl Recommender {
     #[staticmethod]
     #[pyo3(signature = (histories, *, profile="ml1m"))]
     fn fit(py: Python<'_>, histories: Vec<Vec<String>>, profile: &str) -> PyResult<Self> {
-        let settings = match profile {
-            "ml1m" => Profile::Ml1m,
-            "ml20m" => Profile::Ml20m,
-            "beauty" => Profile::Beauty,
-            "sports" => Profile::Sports,
-            "toys" => Profile::Toys,
-            _ => return Err(PyValueError::new_err("unknown PCTM profile")),
-        };
+        let settings = profile.parse::<Profile>().map_err(PyValueError::new_err)?;
         py.detach(move || Pctm::fit_histories(settings, &histories))
             .map(Self)
             .map_err(|error| PyValueError::new_err(error.to_string()))

@@ -14,7 +14,7 @@ Select **City garden** in the demo. The watched video disappears and **Seedlings
 | Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
 | A recommendation list to improve        | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
-Build the v0.10.0 server and TypeScript SDK and the v0.6.0 Python package from source. The embedded Node.js and Rust packages are at v0.4.0. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
+Build the v0.11.0 server and TypeScript SDK and the v0.7.0 Python package from source. The embedded Node.js and Rust packages are at v0.5.0. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
 
 [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
@@ -52,7 +52,7 @@ pnpm build:core
 npm pack ./core --ignore-scripts
 ```
 
-Install the resulting `open-recommender-core-0.4.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.4.0.tgz`.
+Install the resulting `open-recommender-core-0.5.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.5.0.tgz`.
 
 Save this as `recommend.mjs` in your app and run `node recommend.mjs`. Expect C followed by B.
 
@@ -76,7 +76,7 @@ See the [embedded engine guide](https://open-recommender.github.io/open-recommen
 
 ### Use Python
 
-Python v0.6.0 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
+Python v0.7.0 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
 
 ```sh
 python -m pip install ./python

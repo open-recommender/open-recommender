@@ -36,7 +36,8 @@ export function modelState(
 
 export function fit(engine: Engine, events: Iterable<{ userId: string; item: string }>) {
   const histories: string[][] = []
-  const catalog = new Map<string, number>()
+  const sources = new Set<string>()
+  let eventsSeen = 0
   let history: string[] = []
   let user: string | undefined
   for (const { userId, item } of events) {
@@ -45,23 +46,31 @@ export function fit(engine: Engine, events: Iterable<{ userId: string; item: str
       history = []
       histories.push(history)
     }
+    sources.add(item)
+    eventsSeen++
     history.push(item)
-    catalog.set(item, (catalog.get(item) ?? 0) + 1)
   }
-  const rows = catalog.size
-    ? engine.train({ histories, minSupport: 1, width: 0, profile: 'ml1m' }).rows
-    : []
-  const records = []
-  const frequencies = new Map<string, number>()
-  for (const [source, edges] of rows) {
-    const count = catalog.get(source)
-    if (!count || frequencies.has(source)) throw new ApiError('unavailable')
-    frequencies.set(source, count)
+  if (!histories.length) return { records: [], payload: '[]' }
+  const { rows, frequencies } = engine.train({
+    histories,
+    minSupport: 1,
+    width: 0,
+    profile: 'ml1m',
+  })
+  const catalog = new Map<string, number>()
+  let total = 0
+  for (const [i, [source]] of rows.entries()) {
+    const count = frequencies[i]
+    if (!count || !sources.delete(source)) throw new ApiError('unavailable')
+    catalog.set(source, count)
+    total += count
+  }
+  if (sources.size || total !== eventsSeen) throw new ApiError('unavailable')
+  const records = rows.map(([source, edges]) => {
     validateEdges(edges, catalog)
-    records.push({ source, payload: JSON.stringify(edges) })
-  }
-  if (frequencies.size !== catalog.size) throw new ApiError('unavailable')
-  return { records, payload: JSON.stringify([...frequencies]) }
+    return { source, payload: JSON.stringify(edges) }
+  })
+  return { records, payload: JSON.stringify([...catalog]) }
 }
 
 function validateEdges(edges: [string, number][], catalog: Map<string, number>) {

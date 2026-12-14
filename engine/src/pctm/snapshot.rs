@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use super::Pctm;
 use crate::{Profile, tie_key};
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "adapters", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::wasm_bindgen;
 
 const MAGIC: &[u8; 4] = b"PCTM";
@@ -26,7 +26,7 @@ const EDGE_SIZE: usize = 8;
 const MAX_SIZE: usize = 64 * 1024 * 1024;
 const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds 64 MiB";
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(feature = "adapters", target_arch = "wasm32"), wasm_bindgen)]
 impl Pctm {
     /// Serialize the model as a portable, versioned binary snapshot.
     ///

@@ -31,6 +31,7 @@ jobs:
           z3 -T:10 proofs/pctm.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
           z3 -T:10 proofs/embedded.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
           z3 -T:10 proofs/catalog.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
+          z3 -T:10 proofs/frequencies.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
       - name: Verify transactional storage contracts
         shell: bash
         run: |
