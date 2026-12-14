@@ -11,7 +11,7 @@ import { Agent, IncomingMessage, request } from 'node:http'
 import { json } from 'node:stream/consumers'
 import { listen } from '../api/listen.ts'
 import { createApp } from '../api/app.ts'
-import { openSqlite } from '../api/sqlite.ts'
+import { openSqlite, openHttpSqlite } from '../api/sqlite.ts'
 import { loadEngine } from '../runtime/engine.ts'
 
 const script = fileURLToPath(import.meta.url)
@@ -146,7 +146,7 @@ async function measure(port: string) {
 }
 
 async function run(path: string) {
-  const store = openSqlite({ path, engine })
+  const store = openHttpSqlite({ path, engine })
   const app = createApp({ apiKey, store })
   const memory: number[] = []
   const timer = setInterval(() => {

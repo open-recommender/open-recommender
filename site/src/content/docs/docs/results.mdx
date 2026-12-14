@@ -57,9 +57,9 @@ The embedded engine trained a synthetic 100,000-item model in 0.16 seconds and a
 
 On the same local Mac, 1,000 requests with 10 and 100 concurrent clients all succeeded. Their p95 response times were 13.39 ms and 402.25 ms. When 1,000 clients connected at once, 635 succeeded and 365 connections were reset. The p95 of successful responses was 581.15 ms. These are single runs using synthetic data and do not establish server capacity. The client and server ran on the same machine.
 
-We repeated the HTTP/1.1 test three times with 1,000 requests per run after indexing blocked items in SQLite. Linux Docker completed all 6,000 requests. The median p95 fell from 1,705 to 1,209 ms for fresh connections and from 1,400 to 885 ms for reused connections.
+The SQLite server now saves usage for up to 16 requests in one commit. We ran three bursts of 1,000 requests per connection mode on Linux Docker. All 6,000 requests succeeded and the recommendations matched the previous version. The median p95 fell from 1,280 to 641 ms with fresh connections and from 920 to 480 ms with reused connections. These times include waiting behind other requests on the same machine.
 
-On native macOS, **228 of 3,000 fresh connections reset**. All 3,000 requests succeeded when reusing 1,000 connections. Opening up to 100 fresh connections at a time also succeeded in all three runs. The cause of the resets remains unconfirmed.
+In the earlier native macOS test, **228 of 3,000 fresh connections reset**. All 3,000 requests succeeded when reusing 1,000 connections. Opening up to 100 fresh connections at a time also succeeded in all three runs. The cause of the resets remains unconfirmed.
 
 A separate one-million-request run at concurrency 10 completed without errors in about 13 minutes 35 seconds. Server RSS peaked at 198.7 MiB. This run cannot establish that a service operating for days is free of memory leaks. [Method and raw results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#concurrent-requests-and-short-soak).
 

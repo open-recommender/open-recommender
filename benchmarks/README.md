@@ -51,6 +51,12 @@ We repeated the test three times per configuration using the same seeded SQLite 
 
 On native macOS with the index, fresh bursts completed 918, 905 and 949 requests. Reusing 1,000 connections completed all three runs. Limiting fresh connections to 100 at a time also completed all 3,000 requests. These are local HTTP measurements on synthetic data, including queue time.
 
+### Shared SQLite commits
+
+The SQLite HTTP server groups up to 16 pending recommendations at the end of an event loop turn. Each request has its own savepoint when sharing a transaction. A rejected request rolls back its own changes. A database failure that aborts the transaction fails the entire group. The server only acknowledges success after commit. Direct synchronous SQLite calls and network databases are unchanged.
+
+Run the two connection commands above on `db46327` and the current revision. In [three paired runs](commits.json) per mode on Linux Docker arm64, all 12,000 responses had the same ordered recommendation digest per run. Median p95 dropped from 1,280 to 641 ms with fresh connections and from 920 to 480 ms with reuse. These measurements include queueing for 1,000 simultaneous requests on loopback.
+
 ## Embedded recommendation latency
 
 The [embedded benchmark](embedded.ts) compares a resident `Recommender` with the existing JSON-based `engine.rank` on identical synthetic ML1M workloads. Each catalog has one 20-item cyclic history per item. Every item appears 20 times. Both paths train once with full rows, then rank the same histories with a limit of ten. The benchmark checks that all 3,300 ordered lists match, contain ten distinct IDs, and exclude watched IDs.

@@ -90,3 +90,31 @@
             (distinct (= rankA rankB) (= (imported rankA) (imported rankB)))))
 (check-sat)
 (pop)
+
+; A shared commit publishes only successful savepoints. For any prefix of
+; up to 15 requests, compare one more step with serial quota accounting.
+; Assumes atomic rollback and that the retry lookup sees prior savepoints.
+(declare-const prefix Int)
+(declare-const charged Int)
+(declare-const committed Bool)
+(declare-const retry Bool)
+(declare-const valid Bool)
+(assert (and (<= 0 prefix) (< prefix 16) (<= 0 charged) (<= charged prefix)
+             (<= (+ used charged) limit)))
+(define-fun prior () Int (+ used charged))
+(define-fun tentative () Int (+ prior (ite retry 0 1)))
+(define-fun accepted () Bool (and valid (<= tentative limit)))
+(define-fun visible () Int (ite committed (ite accepted tentative prior) used))
+(define-fun acknowledged () Bool (and committed accepted))
+(push)
+(assert (and (> charged 0) (not committed) accepted (not retry)))
+(check-sat)
+(pop)
+(push)
+(assert (or (> visible limit) (< visible used)
+            (and (not committed) (or acknowledged (distinct visible used)))
+            (and committed
+                 (distinct visible (+ prior (ite (charge prior retry valid) 1 0))))
+            (and acknowledged (not retry) (distinct visible (+ prior 1)))))
+(check-sat)
+(pop)

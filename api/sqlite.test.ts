@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { DatabaseSync, backup } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { loadEngine, type Engine } from '../runtime/engine.ts'
-import { openSqlite } from './sqlite.ts'
+import { openHttpSqlite, openSqlite } from './sqlite.ts'
 import { DAY } from './store.ts'
 import { CatalogCache } from './ranking.ts'
 import { signWith } from './policy.ts'
@@ -457,4 +457,67 @@ await test('oversized catalogues take the stateless path and release a previous 
   } finally {
     cache.clear()
   }
+})
+
+await test('shared commits isolate retries, conflicts and quota failures across batches', async (t) => {
+  const { path } = database(t)
+  const store = openHttpSqlite({ path, engine, limits: { recommendations: 2 } })
+  t.after(store.close)
+  const one = { ...query, key: 'one' }
+  const two = { ...query, key: 'two' }
+  const requests = [one, { ...one, limit: 1 }, two, query, ...Array.from({ length: 30 }, () => one)]
+  const pending = requests.map((request) => store.recommend(request, NOW))
+  await Promise.all(
+    pending.map(async (reply, index) => {
+      if (index === 1) await assert.rejects(reply, { code: 'idempotency_conflict' })
+      else if (index === 3) await assert.rejects(reply, { code: 'quota_exceeded' })
+      else assert.deepEqual((await reply).items, [])
+    }),
+  )
+  assert.equal(store.status(NOW).usage.recommendations, 2)
+})
+
+await test('failed ranking rolls back its own receipt before the next request', async (t) => {
+  const { path } = database(t)
+  let fail = true
+  const store = openHttpSqlite({
+    path,
+    engine: {
+      ...engine,
+      rank(input) {
+        if (!fail) return engine.rank(input)
+        fail = false
+        return { items: ['unknown'], strategy: 'seed' }
+      },
+    },
+  })
+  t.after(store.close)
+  const first = store.recommend({ ...query, key: 'same' }, NOW)
+  const second = store.recommend({ ...query, key: 'same', limit: 1 }, NOW)
+  await assert.rejects(first, { code: 'unavailable' })
+  assert.deepEqual((await second).items, [])
+  assert.equal(store.status(NOW).usage.recommendations, 1)
+})
+
+await test('a failed outer commit rejects every reply and leaves no usage or receipt', async (t) => {
+  const { path } = database(t)
+  const store = openHttpSqlite({ path, engine })
+  t.after(store.close)
+  using db = new DatabaseSync(path)
+  db.exec(`CREATE TABLE invalid(project TEXT REFERENCES projects(id) DEFERRABLE INITIALLY DEFERRED);
+    CREATE TRIGGER fail_commit AFTER INSERT ON receipts BEGIN
+      INSERT INTO invalid VALUES('missing');
+    END`)
+  const results = await Promise.allSettled([
+    store.recommend(query, NOW),
+    store.recommend({ ...query, key: 'retry' }, NOW),
+  ])
+  assert.deepEqual(
+    results.map((result) => result.status),
+    ['rejected', 'rejected'],
+  )
+  assert.equal(store.status(NOW).usage.recommendations, 0)
+  db.exec('DROP TRIGGER fail_commit')
+  await store.recommend({ ...query, key: 'retry', limit: 1 }, NOW)
+  assert.equal(store.status(NOW).usage.recommendations, 1)
 })
