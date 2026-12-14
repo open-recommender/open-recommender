@@ -6,6 +6,28 @@ Run `pnpm build:engine` and `node benchmarks/http.ts` from the repository root. 
 
 Each run seeds a temporary SQLite file in a separate process. User i chooses 20 consecutive IDs beginning at 10i, wrapping at 10,000. This creates 20,000 interactions for 1,000 users with overlapping histories. A separate client sends 100 sequential warmups and then 1,000 requests across four concurrent lanes on loopback. Timing includes HTTP, authentication, database transactions, ranking and JSON decoding. Peak server RSS includes startup and warmup, excluding the client and training. The synthetic sequences have few distinct transitions per item. Remote databases, dense histories and cold starts can change the result.
 
+## Large embedded models
+
+The [large-model measurements](large.json) use the current core and the `--worker` path in `scale.ts`. Each ten-item history is duplicated for one quarter of groups. This creates a sparse model and does not represent the HTTP server or dense real-world histories. Each history length has 20 warmups and 100 timed requests. Fit timing includes the in-process model build. RSS includes the Node process and model.
+
+```sh
+node benchmarks/scale.ts --worker core 100000
+node benchmarks/scale.ts --worker core 1000000
+```
+
+## Concurrent requests and short soak
+
+The HTTP benchmark accepts `BENCH_CONCURRENCY` and `BENCH_REQUESTS`. Each lane sends its next request only after the previous one completes. The server records its resident set size every second. Run each test from the repository root after building the engine.
+
+```sh
+BENCH_CONCURRENCY=10 node benchmarks/http.ts
+BENCH_CONCURRENCY=100 node benchmarks/http.ts
+BENCH_CONCURRENCY=1000 node benchmarks/http.ts
+BENCH_CONCURRENCY=10 BENCH_REQUESTS=100000 node benchmarks/http.ts
+```
+
+The [recorded results](concurrency.json) used synthetic data on one Mac. The client and server ran in separate local processes. The 1,000-connection burst includes failed connections, and latency percentiles cover successful responses only. It is not a long-term leak test or a capacity guarantee. The benchmark runs the HTTP app and SQLite store directly, without the server's background worker.
+
 ## Embedded recommendation latency
 
 The [embedded benchmark](embedded.ts) compares a resident `Recommender` with the existing JSON-based `engine.rank` on identical synthetic ML1M workloads. Each catalog has one 20-item cyclic history per item. Every item appears 20 times. Both paths train once with full rows, then rank the same histories with a limit of ten. The benchmark checks that all 3,300 ordered lists match, contain ten distinct IDs, and exclude watched IDs.

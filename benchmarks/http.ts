@@ -17,9 +17,13 @@ const wasm = readFileSync('engine/dist/engine_bg.wasm')
 const engine = loadEngine(wasm)
 const apiKey = 'loopback-benchmark'
 const users = 1000
-const concurrency = 4
+const concurrency = Number(process.env['BENCH_CONCURRENCY'] ?? 4)
 const warmup = 100
-const count = 1000
+const count = Number(process.env['BENCH_REQUESTS'] ?? 1000)
+if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 1000)
+  throw new Error('Invalid BENCH_CONCURRENCY')
+if (!Number.isSafeInteger(count) || count < concurrency || count > 1000000)
+  throw new Error('Invalid BENCH_REQUESTS')
 
 function seed(path: string) {
   const store = openSqlite({ path, engine })
@@ -47,6 +51,7 @@ function seed(path: string) {
 async function measure(port: string) {
   const results: string[] = []
   const samples: number[] = []
+  const errors: Record<string, number> = {}
   async function send(index: number) {
     const start = performance.now()
     const response = await fetch(`http://127.0.0.1:${port}/v1/recommendations`, {
@@ -72,11 +77,20 @@ async function measure(port: string) {
   // oxlint-disable-next-line no-await-in-loop -- Keep warmup requests sequential.
   for (let i = 0; i < warmup; i++) await send(i)
   samples.length = 0
+  results.length = 0
   const start = performance.now()
   await Promise.all(
     Array.from({ length: concurrency }, async (_, lane) => {
-      // oxlint-disable-next-line no-await-in-loop -- Each lane has exactly one outstanding request.
-      for (let i = lane; i < count; i += concurrency) await send(i)
+      for (let i = lane; i < count; i += concurrency) {
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- Each lane has one outstanding request.
+          await send(i)
+        } catch (error) {
+          if (!(error instanceof TypeError) || !(error.cause instanceof Error)) throw error
+          const key = error.cause.message.replace(/127\.0\.0\.1:\d+/u, '127.0.0.1')
+          errors[key] = (errors[key] ?? 0) + 1
+        }
+      }
     }),
   )
   const elapsed = performance.now() - start
@@ -84,11 +98,15 @@ async function measure(port: string) {
   process.stdout.write(
     JSON.stringify({
       samples: samples.length,
-      p50Ms: samples[499],
-      p95Ms: samples[949],
-      p99Ms: samples[989],
-      requestsPerSecond: (count * 1000) / elapsed,
-      orderedResultsSha256: createHash('sha256').update(JSON.stringify(results)).digest('hex'),
+      errors,
+      p50Ms: samples[Math.ceil(samples.length * 0.5) - 1],
+      p95Ms: samples[Math.ceil(samples.length * 0.95) - 1],
+      p99Ms: samples[Math.ceil(samples.length * 0.99) - 1],
+      requestsPerSecond: (samples.length * 1000) / elapsed,
+      orderedResultsSha256:
+        samples.length === count
+          ? createHash('sha256').update(JSON.stringify(results)).digest('hex')
+          : null,
     }),
   )
 }
@@ -96,6 +114,10 @@ async function measure(port: string) {
 async function run(path: string) {
   const store = openSqlite({ path, engine })
   const app = createApp({ apiKey, store })
+  const memory: number[] = []
+  const timer = setInterval(() => {
+    memory.push(process.memoryUsage.rss())
+  }, 1000)
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 })
   try {
     await once(server, 'listening')
@@ -118,14 +140,17 @@ async function run(path: string) {
           users,
           concurrency,
           warmup,
+          requests: count,
           serverPeakRssKiB: process.resourceUsage().maxRSS,
           result,
+          memory,
         },
         null,
         2,
       ),
     )
   } finally {
+    clearInterval(timer)
     server.close()
     store.close()
   }
