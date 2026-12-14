@@ -104,7 +104,7 @@
   "comparison": {
     "baseline": "3f76b10",
     "change": "SQLite partial index for blocked items",
-    "method": "Same pre-seeded SQLite fixture, new server and client processes per run. Linux Docker order AB, BA, AB. Mac runs use the index. mac-100 uses 100 concurrent fresh connections. Three rounds per condition.",
+    "method": "Same pre-seeded SQLite fixture, new server and client processes per run. Linux Docker ran the baseline first in rounds one and three and the indexed version first in round two. Mac runs use the index. mac-100 uses 100 concurrent fresh connections. Three rounds per condition.",
     "before-fresh": [
       {
         "connections": "fresh",
