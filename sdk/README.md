@@ -9,10 +9,10 @@ Upgrade the HTTP server to v0.6.0 before using this client.
 Use Node.js 26.15 or later. Install from npm after the package is published.
 
 ```sh
-npm install @open-recommender/sdk@0.7.0
+npm install @open-recommender/sdk@0.8.0
 ```
 
-To install from a local release archive, run `npm install --offline ./open-recommender-sdk-0.7.0.tgz`. If you downloaded the server release's `sdk.tgz`, verify it using the release's `SHA256SUMS` and install with `npm install --offline ./sdk.tgz`.
+To install from a local release archive, run `npm install --offline ./open-recommender-sdk-0.8.0.tgz`. If you downloaded the server release's `sdk.tgz`, verify it using the release's `SHA256SUMS` and install with `npm install --offline ./sdk.tgz`.
 
 To build a tarball from source, run these commands from the repository root.
 
