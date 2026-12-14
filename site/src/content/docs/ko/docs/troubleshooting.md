@@ -26,43 +26,6 @@ HTTP 200 응답에 `"items":[]`와 `"strategy":"empty"`가 표시되면 추천 �
 1. 먼저 `GET /admin/status`에서 `modelVersion`을 확인하세요. 모델이 있고 시청자에게 최근 28일 이력이 있다면 학습에 등장한 영상만 후보입니다. 이미 본 영상과 차단된 영상을 빼고 남는 영상이 있어야 합니다. 새 영상을 추가하려면 시청 기록을 수집하고 모델을 다시 학습하세요.
 2. 모델이나 시청 기록이 없다면 인기 영상과 기본 추천 목록을 확인하세요. 새 `userId`로 테스트하면 이 방식을 확인할 수 있습니다. 인기 순위는 매시간 갱신됩니다.
 
-:::caution[별도 테스트 데이터베이스를 사용하세요]
-`PUT /admin/seed`는 기본 추천 목록 전체를 교체합니다. 아래 두 예제는 테스트 데이터를 저장하고 학습을 켭니다. 운영 프로젝트에서는 실행하지 마세요.
-:::
-
-아래 코드는 Docker로 별도 테스트 서버를 8791 포트에 시작합니다. 이미지가 없다면 [로컬 서버 설정](../api/)에서 이미지 준비 부분만 따라 하세요. 새 테스트 키는 `TEST_API_KEY`와 `TEST_ADMIN_KEY`에 저장합니다. 기존 키는 그대로 쓸 수 있습니다. 이후 실습도 같은 터미널에서 진행하세요.
-
-```sh
-generate_test_key() {
-  docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
-}
-TEST_API_KEY=$(generate_test_key)
-TEST_ADMIN_KEY=$(generate_test_key)
-API_KEY="$TEST_API_KEY" ADMIN_KEY="$TEST_ADMIN_KEY" \
-  docker run --rm -d --name recommender-test -p 127.0.0.1:8791:8787 \
-    -e API_KEY -e ADMIN_KEY open-recommender:local
-
-TEST_URL=http://127.0.0.1:8791
-curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
-  -H "Authorization: Bearer $TEST_ADMIN_KEY" "$TEST_URL/admin/status"
-```
-
-상태 응답에서 `usage.items`가 0인 새 테스트 서버인지 확인하세요. 확인되면 같은 셸에서 기본 추천 목록을 설정하고 영상 두 편을 요청하세요.
-
-```sh
-curl -sS -w '\nHTTP %{http_code}\n' -X PUT "$TEST_URL/admin/seed" \
-  -H "Authorization: Bearer $TEST_ADMIN_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"items":["film-B","film-C"]}'
-
-curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
-  -H "Authorization: Bearer $TEST_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"userId":"viewer","limit":2}'
-```
-
-두 요청 모두 HTTP 200이 반환되어야 합니다. 두 번째 응답에서 `"items":["film-B","film-C"]`와 `"strategy":"seed"`를 확인하세요.
-
 ## 개인화 추천이 나오지 않을 때
 
 `GET /admin/status` 응답과 추천 응답을 비교하세요. `strategy`는 첫 번째 영상을 어떤 방식으로 골랐는지 알려 줍니다.
@@ -73,34 +36,7 @@ curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
 | `personalized: true`이고 `modelVersion: null`                      | 최근 28일간 차단되지 않은 영상을 본 기록이 있는지 확인하고 다시 학습하세요. 모델은 만료되거나 시청자 삭제로 초기화될 수 있습니다.              |
 | 상태 조회에는 모델 버전이 있지만 추천 결과는 `popular` 또는 `seed` | 시청자 ID가 맞는지, 최근 28일 동안 저장된 시청 기록이 있는지 확인하세요.                                                                       |
 
-[추천 결과가 비어 있을 때](#추천-결과가-비어-있을-때)에서 준비한 테스트 서버에 `viewer`가 `film-A`를 본 기록을 저장하세요. 이어서 `peer`가 `film-A` → `film-C` → `film-B` 순서로 본 기록을 저장하세요. 시청 시각이 같으면 이벤트 ID로 순서를 정합니다. 한 번 학습한 뒤 같은 조건으로 추천을 다시 요청합니다.
-
-```sh
-OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-record_watch() {
-  curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/events" \
-    -H "Authorization: Bearer $TEST_API_KEY" \
-    -H "Content-Type: application/json" --data @- <<JSON
-{"eventId":"$1","userId":"$2","itemId":"$3","occurredAt":"$OCCURRED_AT"}
-JSON
-}
-record_watch play-1 viewer film-A
-record_watch play-2 peer film-A
-record_watch play-3 peer film-C
-record_watch play-4 peer film-B
-
-curl -sS -w '\nHTTP %{http_code}\n' -X POST "$TEST_URL/admin/train" \
-  -H "Authorization: Bearer $TEST_ADMIN_KEY"
-
-curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
-  -H "Authorization: Bearer $TEST_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"userId":"viewer","limit":2}'
-```
-
-시청 기록을 처음 저장하면 각각 HTTP 201이 반환됩니다. 학습 응답에서 `"modelVersion":"v1"`을 확인하세요. HTTP 200이어도 `modelVersion: null`이면 학습은 끝났지만 사용할 수 있는 모델이 없다는 뜻입니다. 다시 학습하기 전에 시청 기록 저장 응답을 확인하세요.
-
-`viewer`의 추천 응답에서 `"items":["film-C","film-B"]`와 `"strategy":"personalized"`를 확인하세요. `film-C`와 `film-B`가 한 번씩 등장했고 `film-C`가 `film-A`에 더 가까웠습니다. 임시 컨테이너를 시작했다면 모든 테스트를 마친 후 `docker stop recommender-test`로 정리하세요.
+[새 테스트 서버에서 학습 전후 결과 비교하기](../training/)
 
 ## 요청이 거부될 때
 
@@ -116,7 +52,7 @@ curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
 
 HTTP 409 응답에 `idempotency_conflict`가 표시되면 같은 ID로 서로 다른 입력값을 보냈다는 뜻입니다. 새 작업에만 새 ID를 사용하세요.
 
-- **시청 기록** — 처음 보낸 `eventId`, `userId`, `itemId`, `occurredAt`을 그대로 보내세요. 위 테스트에서는 `OCCURRED_AT`을 바꾸지 않고 `record_watch play-1 viewer film-A`만 다시 실행하세요. 서버가 처음 수신한 시점부터 28일 이내에 같은 요청을 보내면 HTTP 200과 `duplicate: true`가 반환됩니다.
+- **시청 기록** — 처음 보낸 `eventId`, `userId`, `itemId`, `occurredAt`을 그대로 보내세요. 서버가 처음 수신한 시점부터 28일 이내에 같은 요청을 보내면 HTTP 200과 `duplicate: true`가 반환됩니다.
 - **추천** — `Idempotency-Key`, `userId`, `limit`을 그대로 유지하세요. 24시간 이내에 같은 요청을 다시 보내면 HTTP 200이 반환되고 사용량은 늘지 않습니다. 새 시청 기록이나 차단 내역에 따라 추천 결과는 달라질 수 있습니다.
 
 ## Docker 컨테이너가 시작되지 않을 때

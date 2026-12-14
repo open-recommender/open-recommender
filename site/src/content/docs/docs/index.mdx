@@ -5,8 +5,6 @@ description: OpenRecommender uses the order of purchases, reads or plays to rank
 
 import PlayDemo from './_Play.tsx'
 import { LinkButton } from 'starlight-theme-black/components'
-import LocalServer from './_LocalServer.astro'
-import { Steps } from '@astrojs/starlight/components'
 
 [Find your use case](#where-can-i-use-it) · [Train a model](./training/) · [Start with AI](#start-with-an-ai-coding-assistant)
 
@@ -47,7 +45,7 @@ Open your project and paste this prompt. If you have no app yet, replace the fir
 
 ```text
 Add an Up next row to my app for a local demo.
-Read the local walkthrough and API guide at https://open-recommender.github.io/open-recommender/ and inspect my project first.
+Read https://open-recommender.github.io/open-recommender/training/ and the API guide and inspect my project first.
 
 1. Check Git and Docker, then build OpenRecommender from source. Use a fresh test environment and leave existing servers and databases untouched.
 2. Use API_KEY only on the backend and ADMIN_KEY only for local administration. Never print or commit keys.
@@ -58,128 +56,12 @@ Read the local walkthrough and API guide at https://open-recommender.github.io/o
 
 **Check the result.** The same viewer should see **B → C** change to **C → B**. A should stay hidden. [Connect the row to your own catalog](./integration/) when the demo works.
 
-## Embed the engine
-
-Give the engine one list per viewer, oldest item first. If two people watched `[A, B]` and `[A, C]`, fit the model on those two lists. Your app stores the histories and decides when to retrain. If you choose this route, skip the Docker walkthrough.
-
 ## Run locally
 
-Start Docker and use Git and curl in one Bash or Zsh terminal (WSL on Windows). Use a fresh environment if port `8787` or the Docker volume `recommender` is already in use. The walkthrough changes the starter list and trains a model.
+Use Git, Docker and curl to load four interactions. After training, the same user’s recommendations change from B → C to C → B.
 
-First set a **starter list**, then check that a **watched video disappears**. Finally see how **another viewer’s history changes the order**. If a command fails, [troubleshoot it](./troubleshooting/) before continuing.
-
-<Steps>
-
-1. ### Get the Docker image
-
-   <LocalServer imageOnly />
-
-2. ### Start your server
-
-   Generate separate keys for your backend and admin tools. Keep both out of client code and version control.
-
-   ```sh
-   generate_recommender_key() {
-     docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
-   }
-   export API_KEY=$(generate_recommender_key)
-   export ADMIN_KEY=$(generate_recommender_key)
-   docker run --rm -d --name open-recommender \
-     -p 127.0.0.1:8787:8787 -v recommender:/data \
-     -e API_KEY -e ADMIN_KEY open-recommender:local
-
-   curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
-     -H "Authorization: Bearer $ADMIN_KEY" http://127.0.0.1:8787/admin/status
-   ```
-
-   curl may retry while the server starts. Check the last response. On a fresh database, look for `"personalized":false` and `"modelVersion":null`. This example binds to localhost. Use HTTPS for remote connections.
-
-3. ### Seed a starter list
-
-   This replaces the starter list. New viewers can get recommendations before anyone has watched a video.
-
-   ```sh
-   curl -fsS -w '\n' -X PUT http://127.0.0.1:8787/admin/seed \
-     -H "Authorization: Bearer $ADMIN_KEY" \
-     -H "Content-Type: application/json" \
-     -d '{"items":["film-A","film-B","film-C"]}'
-   ```
-
-4. ### Record a watch and ask for recommendations
-
-   Record `film-A` for viewer `u7`, then request two videos.
-
-   ```sh
-   OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-   curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
-     -H "Authorization: Bearer $API_KEY" \
-     -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"play-1","userId":"u7","itemId":"film-A","occurredAt":"$OCCURRED_AT"}
-   JSON
-
-   curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
-     -H "Authorization: Bearer $API_KEY" \
-     -H "Content-Type: application/json" \
-     -d '{"userId":"u7","limit":2}'
-   ```
-
-   The first write returns `"duplicate":false`. Expect `"items":["film-B","film-C"]` and `"strategy":"seed"` on the next request. The watch immediately removes `film-A` for `u7`.
-
-   For a retry, reuse both the event ID and the original timestamp. [Changing the timestamp returns HTTP 409](./troubleshooting/#conflicting-retries).
-
-5. ### Verify personalization
-
-   Record `u9` watching `film-A` → `film-C` → `film-B`. All three watches have the same timestamp, so the event IDs end in 1, 2 and 3 to preserve their order. Train once and repeat the request for `u7`.
-
-   ```sh
-   step=0
-   for item in film-A film-C film-B; do
-     step=$((step + 1))
-     curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
-       -H "Authorization: Bearer $API_KEY" \
-       -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"demo-$step","userId":"u9","itemId":"$item","occurredAt":"$OCCURRED_AT"}
-   JSON
-   done
-
-   curl -fsS -w '\n' -X POST http://127.0.0.1:8787/admin/train \
-     -H "Authorization: Bearer $ADMIN_KEY"
-
-   curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
-     -H "Authorization: Bearer $API_KEY" \
-     -H "Content-Type: application/json" \
-     -d '{"userId":"u7","limit":2}'
-   ```
-
-   Expect `"items":["film-C","film-B"]`, `"strategy":"personalized"` and `"modelVersion":"v1"`. The model chose both videos. Each appeared once in training, but `film-C` followed `film-A` immediately, so it ranks ahead of `film-B`. [See how ranking works](./ranking/). To turn off personalization and keep the watches, use [`DELETE /admin/model`](./api/#admin-operations).
-
-</Steps>
-
-## Next steps
-
-Personalization beat popularity on one dataset and trailed it on another. [Review the results and timing measurements](./results/) before testing on your own data.
-
-<LinkButton href="./integration/" icon="right-arrow">
-  Build an Up next row
+<LinkButton href="./training/" icon="right-arrow">
+  Train your first model
 </LinkButton>
 
-- <a id="optional-typescript-sdk" href="./sdk/">
-    Connect your backend with the TypeScript SDK
-  </a>
-- <a id="optional-comparison-on-your-own-data" href="./data/">
-    Compare personalization with popularity
-  </a>
-- <a id="import-recent-watches" href="./data/#import-recent-watches">
-    Import recent watches
-  </a>
-- <a id="if-you-get-an-empty-list" href="./troubleshooting/#empty-results">
-    Diagnose empty results
-  </a>
-
-## Stop and restart
-
-```sh
-docker stop open-recommender
-```
-
-Docker removes the container and keeps SQLite data in the named volume. Repeat the `docker run --rm -d` command under [Start your server](#start-your-server) with the same volume (`recommender` for the example). If you generate new keys, update your backend and admin tools. You can request recommendations again without replaying the watches.
+Already running a server? [Send daily updates](./training/#train-on-a-daily-stream-of-data) · [Connect your app](./integration/) · [Troubleshoot](./troubleshooting/)

@@ -118,25 +118,4 @@ The 28-day exclusion also covers watches beyond your latest 200. The server remo
 
 PCTM supplies the ranking calculation. The server manages watch retention, decides when to train and uses popularity or the starter list when personalization is unavailable. You can see the original method and its settings in the [PCTM paper](https://arxiv.org/html/2608.19833v1), the [MovieLens 1M configuration](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) and the [reference implementation](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py).
 
-<details>
-<summary>How did we check the rankings against the reference?</summary>
-
-We trained the authors’ code and the Rust and Wasm engines on identical interaction histories. If the reference ranks three items C, B, D, a result of C, D, B fails even though it includes all three.
-
-We ran the authors’ Python implementation on Linux x86-64. Across KuaiRand video histories and the Amazon product histories from the paper, **all 181,357 top tens matched in order**. Some viewers appear in multiple runs. All 1,813,570 returned scores matched bit for bit in 32-bit floating point. Running the reference on another platform can change the order of nearly tied items.
-
-We also [replayed watches in order](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#final-day-before-a-weekly-refresh), recording each watch only after predicting it. All 28,406 personalized top tens and 284,060 scores matched the reference. We counted the 424 popularity responses for viewers without history separately.
-
-These matches show that the implementations produce the same recommendations and scores for the tested inputs. The [results page](../results/) shows how often those recommendations included the next video. [See the comparison and reproduction steps](https://github.com/open-recommender/open-recommender/tree/main/benchmarks#what-matched).
-
-</details>
-
-## When to train
-
-Start with a list you choose. Once viewers have watched multiple videos, hide their next watch and check how often the model puts it in the top ten. [Compare with popularity](../data/) on several time periods. Enable personalization with [`POST /admin/train`](../api/#admin-operations) if the results justify it.
-
-Training is separate from recording a watch. The hourly check refreshes a changed model after seven days, or earlier if no model is available. A model expires after 28 days. [Check model status](../operations/#check-the-running-project) to see which version is available.
-
-Say you trained on Monday and added video D on Tuesday. Watching D changes the viewer’s history immediately. It takes the newest position, moving every previous watch back one place. The model learns D’s connections at the next training run. Until then D stays out of personalized recommendations.
-
-The model cannot infer titles, languages, regional rights or subscription access from watch IDs. Check those constraints in your catalog before showing results.
+[See the reference comparison](../results/) · [When should I retrain?](../training/#train-on-a-daily-stream-of-data)

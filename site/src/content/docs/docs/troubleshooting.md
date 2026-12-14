@@ -26,43 +26,6 @@ HTTP 200 with `"items":[]` and `"strategy":"empty"` means no candidate qualified
 1. Check `modelVersion` in `GET /admin/status`. With an active model and viewer history in the last 28 days, only videos seen in training qualify. Remove watched and blocked items from that catalog. If none remain, collect watches of new videos and retrain.
 2. Without a model or history, check the popularity and starter lists. Use a new test `userId` to try this path. Popularity refreshes hourly.
 
-:::caution[Use a separate test database]
-`PUT /admin/seed` replaces the entire starter list. The next two examples write test data and enable training. Keep them off your live project.
-:::
-
-The next block starts a separate Docker test server on port 8791. If you need the image, follow the image setup in the [API walkthrough](../api/). Keep this terminal open for the test. The new test keys are stored in `TEST_API_KEY` and `TEST_ADMIN_KEY`, so your existing shell keys stay available.
-
-```sh
-generate_test_key() {
-  docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
-}
-TEST_API_KEY=$(generate_test_key)
-TEST_ADMIN_KEY=$(generate_test_key)
-API_KEY="$TEST_API_KEY" ADMIN_KEY="$TEST_ADMIN_KEY" \
-  docker run --rm -d --name recommender-test -p 127.0.0.1:8791:8787 \
-    -e API_KEY -e ADMIN_KEY open-recommender:local
-
-TEST_URL=http://127.0.0.1:8791
-curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
-  -H "Authorization: Bearer $TEST_ADMIN_KEY" "$TEST_URL/admin/status"
-```
-
-Check that the new test server reports `usage.items` as zero. In the same shell, set a starter list and request two videos.
-
-```sh
-curl -sS -w '\nHTTP %{http_code}\n' -X PUT "$TEST_URL/admin/seed" \
-  -H "Authorization: Bearer $TEST_ADMIN_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"items":["film-B","film-C"]}'
-
-curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
-  -H "Authorization: Bearer $TEST_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"userId":"viewer","limit":2}'
-```
-
-Both requests should return HTTP 200. Look for `"items":["film-B","film-C"]` and `"strategy":"seed"` in the second response.
-
 ## No personalized results
 
 Compare `GET /admin/status` with the recommendation response. `strategy` describes how the first video was selected.
@@ -73,34 +36,7 @@ Compare `GET /admin/status` with the recommendation response. `strategy` describ
 | `personalized: true` and `modelVersion: null`                          | Check for watches of unblocked videos in the last 28 days and train again. The model can expire or be cleared by a viewer deletion. |
 | Status shows a model version but the response says `popular` or `seed` | Check the viewer ID and confirm a watch was recorded for that viewer in the last 28 days.                                           |
 
-On the fresh test server from [Empty results](#empty-results), record `film-A` for `viewer`. Have `peer` watch `film-A` → `film-C` → `film-B`. The event IDs order the watches with equal timestamps. Train once and repeat the recommendation.
-
-```sh
-OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-record_watch() {
-  curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/events" \
-    -H "Authorization: Bearer $TEST_API_KEY" \
-    -H "Content-Type: application/json" --data @- <<JSON
-{"eventId":"$1","userId":"$2","itemId":"$3","occurredAt":"$OCCURRED_AT"}
-JSON
-}
-record_watch play-1 viewer film-A
-record_watch play-2 peer film-A
-record_watch play-3 peer film-C
-record_watch play-4 peer film-B
-
-curl -sS -w '\nHTTP %{http_code}\n' -X POST "$TEST_URL/admin/train" \
-  -H "Authorization: Bearer $TEST_ADMIN_KEY"
-
-curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
-  -H "Authorization: Bearer $TEST_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"userId":"viewer","limit":2}'
-```
-
-Each new watch returns HTTP 201. Training should return `"modelVersion":"v1"`. HTTP 200 with `modelVersion: null` means training finished without a usable model. Check the watch responses before retrying.
-
-For `viewer`, expect `"items":["film-C","film-B"]` and `"strategy":"personalized"`. Both candidates appeared once in training. `film-C` followed `film-A` more closely. If you started the disposable container, remove it when finished with `docker stop recommender-test`.
+[Compare results before and after training on a fresh test server](../training/)
 
 ## Rejected requests
 
@@ -116,7 +52,7 @@ A new watch returns HTTP 201 with `duplicate: false`. Recommendations and admin 
 
 HTTP 409 with `idempotency_conflict` means you reused an ID with different inputs. Reserve new IDs for new operations.
 
-- **Watch** — Resend the original `eventId`, `userId`, `itemId` and `occurredAt`. In the test above, rerun `record_watch play-1 viewer film-A` without resetting `OCCURRED_AT`. An identical retry within 28 days of receipt returns HTTP 200 with `duplicate: true`.
+- **Watch** — Resend the original `eventId`, `userId`, `itemId` and `occurredAt`. An identical retry within 28 days of receipt returns HTTP 200 with `duplicate: true`.
 - **Recommendation** — Keep `Idempotency-Key`, `userId` and `limit` unchanged. Within 24 hours, an identical retry returns HTTP 200 without counting another request. New watches or blocks can change the results.
 
 ## Docker will not start
