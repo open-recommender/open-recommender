@@ -9,6 +9,8 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
+  existsSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -520,4 +522,24 @@ await test('a failed outer commit rejects every reply and leaves no usage or rec
   db.exec('DROP TRIGGER fail_commit')
   await store.recommend({ ...query, key: 'retry', limit: 1 }, NOW)
   assert.equal(store.status(NOW).usage.recommendations, 1)
+})
+
+await test('snapshot refuses an orphaned SQLite sidecar without modifying it', (t) => {
+  const { path, open } = database(t)
+  open('P')
+  const file = path + '.snapshot'
+  snapshot('backup', path, file)
+  for (const suffix of ['-wal', '-shm', '-journal']) {
+    const target = path + '.new' + suffix.slice(1)
+    writeFileSync(target + suffix, 'old')
+    assert.throws(() => openSqlite({ path: target, engine }), /sidecar exists/u)
+    assert.throws(() => {
+      snapshot('restore', target, file)
+    }, /sidecar exists/u)
+    assert.throws(() => {
+      snapshot('backup', path, target)
+    }, /sidecar exists/u)
+    assert.equal(existsSync(target), false)
+    assert.equal(readFileSync(target + suffix, 'utf8'), 'old')
+  }
 })

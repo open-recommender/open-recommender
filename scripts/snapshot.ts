@@ -1,3 +1,4 @@
+import { checkSqlitePath } from '../api/sqlite-files.ts'
 import {
   chmodSync,
   copyFileSync,
@@ -48,6 +49,7 @@ try {
   chmodSync(copy, 0o600)
   checkCopy(copy)
   // Publish the checked file in one step. An existing destination always wins.
+  checkSqlitePath(destination)
   linkSync(copy, destination)
 } finally {
   rmSync(stage, { recursive: true, force: true })

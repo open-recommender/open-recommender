@@ -402,3 +402,11 @@ The older fit scored lower on all three dates. It also saw fewer watches, includ
 ## Attribution
 
 Chongming Gao et al., [KuaiRand](https://kuairand.com/), CIKM 2022, [DOI](https://doi.org/10.1145/3511808.3557624), [archive](https://zenodo.org/records/10439422) and [additional labels](https://zenodo.org/records/18159199). We filtered watches, translated categories and aggregated relationships. We apply the archive's [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) to these derived results and demo data. The record metadata and bundled license differ. Verify terms before redistribution. No raw watches or videos are included.
+
+## Sustained SQLite load during retraining
+
+From a checkout with the engine built, run `bash scripts/soak.sh > soak.jsonl` with Bash, Node, curl, OpenSSL and ps on Linux or macOS. Use a writable temporary directory. Avoid crossing a UTC month boundary because the usage counter resets. The default is 30 minutes plus the last round. Set `SOAK_SECONDS=60` for a short check.
+
+The script creates a private temporary SQLite file, fits 20,000 synthetic interactions and starts the actual server on a loopback port. Each round uses a fresh client process with ten persistent connections, ten warmups and 10,000 timed recommendations. Every tenth round starts a background fit. The script checks the result digest, usage count and model version after every round. Each JSON line reports round latency and server RSS sampled between rounds. RSS samples can miss peaks. Round percentiles do not measure the percentile over the full run.
+
+Run `node --test tests/recovery.test.ts` separately to interrupt a server during mixed writes, replay requests and check the recovered SQLite database. This simulates process termination on an intact disk. It cannot establish durability after storage loss.

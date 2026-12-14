@@ -118,3 +118,24 @@
             (and acknowledged (not retry) (distinct visible (+ prior 1)))))
 (check-sat)
 (pop)
+
+; A first request may lose its response before or after the atomic commit.
+; Replay the identical key in the same billing period, before receipt expiry.
+(push)
+(assert (and (not retry) valid (< prior limit)))
+(declare-const delivered Bool)
+(assert (=> delivered acknowledged))
+(define-fun receipt () Bool (and committed accepted))
+; A failed group also lost its prefix. Replay that prefix before this request.
+(define-fun restored-prefix () Int (+ visible (ite committed 0 charged)))
+(define-fun recovered () Int
+  (+ restored-prefix (ite (charge restored-prefix receipt true) 1 0)))
+(push)
+(assert (and committed (not delivered) (= recovered (+ prior 1))))
+(check-sat)
+(pop)
+(push)
+(assert (or (and delivered (not receipt)) (distinct recovered (+ prior 1))))
+(check-sat)
+(pop)
+(pop)

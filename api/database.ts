@@ -1,3 +1,4 @@
+import { checkSqlitePath } from './sqlite-files.ts'
 import { CatalogCache } from './ranking.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { sql } from 'drizzle-orm'
@@ -100,6 +101,7 @@ const pctm = `
 
 export function connect({ path, engine, projectId: id = 'default', limits = {} }: Options) {
   validateOptions(id, limits)
+  checkSqlitePath(path)
   const client = new DatabaseSync(path, { timeout: 5000, enableForeignKeyConstraints: true })
   try {
     client.exec('PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON')

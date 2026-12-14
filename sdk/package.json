@@ -1,6 +1,6 @@
 {
   "name": "@open-recommender/sdk",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Record interaction events and request recommendations from an OpenRecommender server.",
   "keywords": [
     "pctm",

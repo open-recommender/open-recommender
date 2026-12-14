@@ -5,6 +5,10 @@ description: OpenRecommender의 버전 안내, 라이선스와 기여 방법을 
 
 OpenRecommender는 사용자의 다음 선택을 예측하는 오픈 소스 소프트웨어입니다. Spotify Research가 발표한 PCTM이라는 방식으로 구매·열람·시청 순서에서 추천에 쓸 단서를 찾습니다. 직접 운영하는 서버와 내 앱 안에서 실행하는 추천 엔진을 제공합니다. [추천 원리](../ranking/)
 
+## v0.10.0
+
+서버 종료 시 미완료 HTTP 연결을 정리합니다. SQLite 보조 파일만 남은 경로에 새 DB를 만들지 않습니다. [장애 복구 방법](../operations/#서버가-멈췄다면)
+
 ## v0.9.0
 
 [Docker 한 줄 실습](../#로컬에서-실행하기)으로 추천 순서가 바뀌는지 확인하세요. [쇼핑몰 예제](../integration/)와 AI 도입용 [SKILL.md](https://open-recommender.github.io/open-recommender/SKILL.md)를 추가했습니다. 서버와 TypeScript SDK는 소스에서 설치합니다.

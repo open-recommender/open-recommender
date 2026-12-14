@@ -68,6 +68,14 @@ curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
 
 On a new server `modelVersion` and `trainedAt` are `null` and all `usage` counts are zero. For an existing project, record `personalized`, `modelVersion`, `trainedAt` and `usage` to compare after recovery. If they look unexpectedly empty, stop writes and check the active database settings and, for SQLite, the volume.
 
+## Recover from an interrupted server
+
+1. Pause traffic and check the database location. Keep the SQLite file with its `-wal`, `-shm` and `-journal` companions. If only companion files remain, startup and restore refuse to create a database at that path. Preserve the files and restore a backup to a fresh location.
+2. If the original storage is intact, restart with the same storage. Compare model version and usage using the status request above. Usage resets each UTC month.
+3. Replay unanswered events with the same `eventId` and original payload. For recommendations originally sent with an `Idempotency-Key`, retry within 24 hours using the same key, user ID and `limit`. Usage is counted once. Rankings can reflect newer history. If you restored an older backup, follow the cutover steps below before resuming traffic.
+
+For planned stops, send `SIGTERM`. The server stops accepting connections and closes remaining HTTP connections after eight seconds. Allow extra shutdown time for training and storage cleanup. When testing locally, set `PORT=0` to let the OS choose a port and read it from the startup log.
+
 ## Back up and rehearse a restore
 
 :::caution[Protect your backups]

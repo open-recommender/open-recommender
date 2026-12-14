@@ -15,7 +15,8 @@ const {
 } = process.env
 if (!apiKey) throw new Error('Set API_KEY before starting the server')
 const port = Number(PORT)
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT')
+if (!Number.isInteger(port) || port < 0 || !PORT.trim() || port > 65535)
+  throw new Error('Invalid PORT')
 process.umask(0o077)
 const engine = loadEngine(readFileSync(new URL('./engine/dist/engine_bg.wasm', import.meta.url)))
 async function openStore() {
@@ -60,19 +61,36 @@ timer.unref()
 
 const server = listen(app, hostname, port)
 server.once('listening', () => {
-  process.stdout.write(`OpenRecommender listening on ${hostname}:${port}\n`)
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Missing TCP address')
+  process.stdout.write(`OpenRecommender listening on ${hostname}:${address.port}\n`)
 })
+async function closeStorage() {
+  try {
+    await refresh
+    if (jobs !== store) await jobs.close()
+  } finally {
+    await store.close()
+  }
+}
+
+let stopping = false
 function stop() {
+  if (stopping) return
+  stopping = true
   clearInterval(timer)
+  // An incomplete HTTP request must not keep the process open indefinitely.
+  const deadline = setTimeout(() => {
+    if ('closeAllConnections' in server) server.closeAllConnections()
+  }, 8000)
+  deadline.unref()
   server.close(() => {
-    void Promise.resolve(refresh)
-      .then(() => (jobs === store ? undefined : jobs.close()))
-      .then(() => store.close())
-      .catch(() => {
-        process.stderr.write('Could not close the database.\n')
-        process.exitCode = 1
-      })
+    clearTimeout(deadline)
+    void closeStorage().catch(() => {
+      process.stderr.write('Could not finish server shutdown.\n')
+      process.exitCode = 1
+    })
   })
 }
-process.once('SIGTERM', stop)
-process.once('SIGINT', stop)
+process.on('SIGTERM', stop)
+process.on('SIGINT', stop)
