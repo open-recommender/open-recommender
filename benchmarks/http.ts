@@ -7,7 +7,9 @@ import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { serve } from '@hono/node-server'
+import { Agent, IncomingMessage, request } from 'node:http'
+import { json } from 'node:stream/consumers'
+import { listen } from '../api/listen.ts'
 import { createApp } from '../api/app.ts'
 import { openSqlite } from '../api/sqlite.ts'
 import { loadEngine } from '../runtime/engine.ts'
@@ -18,7 +20,9 @@ const engine = loadEngine(wasm)
 const apiKey = 'loopback-benchmark'
 const users = 1000
 const concurrency = Number(process.env['BENCH_CONCURRENCY'] ?? 4)
-const warmup = 100
+const connections = process.env['BENCH_CONNECTIONS'] ?? 'auto'
+if (!['auto', 'fresh', 'reuse'].includes(connections)) throw new Error('Invalid BENCH_CONNECTIONS')
+const warmup = connections === 'reuse' ? concurrency : 100
 const count = Number(process.env['BENCH_REQUESTS'] ?? 1000)
 if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 1000)
   throw new Error('Invalid BENCH_CONCURRENCY')
@@ -49,19 +53,40 @@ function seed(path: string) {
 }
 
 async function measure(port: string) {
+  const url = `http://127.0.0.1:${port}/v1/recommendations`
+  const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
+  const agents = Array.from(
+    { length: connections === 'reuse' ? concurrency : 0 },
+    () => new Agent({ keepAlive: true, maxSockets: 1 }),
+  )
+  let reused = 0
+  async function post(index: number, warming: boolean) {
+    const body = JSON.stringify({ userId: String((index * 37) % users), limit: 10 })
+    if (connections === 'auto') {
+      const response = await fetch(url, { method: 'POST', headers, body })
+      assert.equal(response.status, 200)
+      return response.json() as Promise<unknown>
+    }
+    const req = request(url, {
+      method: 'POST',
+      headers,
+      agent: agents[index % concurrency] ?? false,
+      signal: AbortSignal.timeout(30000),
+    })
+    req.end(body)
+    const response: unknown = (await once(req, 'response'))[0]
+    assert(response instanceof IncomingMessage)
+    if (!warming && req.reusedSocket) reused++
+    assert.equal(response.statusCode, 200)
+    return json(response)
+  }
   const results: string[] = []
   const samples: number[] = []
   const errors: Record<string, number> = {}
-  async function send(index: number) {
+  async function send(index: number, warming = false) {
     const start = performance.now()
-    const response = await fetch(`http://127.0.0.1:${port}/v1/recommendations`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: String((index * 37) % users), limit: 10 }),
-    })
-    const data: unknown = await response.json()
+    const data: unknown = await post(index, warming)
     const elapsed = performance.now() - start
-    assert.equal(response.status, 200)
     assert(
       data && typeof data === 'object' && 'strategy' in data && data.strategy === 'personalized',
     )
@@ -75,7 +100,7 @@ async function measure(port: string) {
     samples.push(elapsed)
   }
   // oxlint-disable-next-line no-await-in-loop -- Keep warmup requests sequential.
-  for (let i = 0; i < warmup; i++) await send(i)
+  for (let i = 0; i < warmup; i++) await send(i, true)
   samples.length = 0
   results.length = 0
   const start = performance.now()
@@ -86,17 +111,26 @@ async function measure(port: string) {
           // oxlint-disable-next-line no-await-in-loop -- Each lane has one outstanding request.
           await send(i)
         } catch (error) {
-          if (!(error instanceof TypeError) || !(error.cause instanceof Error)) throw error
-          const key = error.cause.message.replace(/127\.0\.0\.1:\d+/u, '127.0.0.1')
+          const cause = error instanceof TypeError ? error.cause : error
+          if (
+            !(cause instanceof Error) ||
+            !('code' in cause) ||
+            cause instanceof assert.AssertionError
+          )
+            throw error
+          const key = cause.message.replace(/127\.0\.0\.1:\d+/u, '127.0.0.1')
           errors[key] = (errors[key] ?? 0) + 1
         }
       }
     }),
   )
   const elapsed = performance.now() - start
+  for (const agent of agents) agent.destroy()
   samples.sort((a, b) => a - b)
   process.stdout.write(
     JSON.stringify({
+      connections,
+      reused: connections === 'auto' ? undefined : reused,
       samples: samples.length,
       errors,
       p50Ms: samples[Math.ceil(samples.length * 0.5) - 1],
@@ -118,7 +152,7 @@ async function run(path: string) {
   const timer = setInterval(() => {
     memory.push(process.memoryUsage.rss())
   }, 1000)
-  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 })
+  const server = listen(app, '127.0.0.1', 0)
   try {
     await once(server, 'listening')
     const address = server.address()
@@ -129,6 +163,11 @@ async function run(path: string) {
       String(address.port),
     ])
     const result: unknown = JSON.parse(stdout)
+    if (connections !== 'auto') {
+      assert(result && typeof result === 'object' && 'samples' in result && 'reused' in result)
+      if (result.samples !== count || result.reused !== (connections === 'reuse' ? count : 0))
+        process.exitCode = 1
+    }
     process.stdout.write(
       JSON.stringify(
         {

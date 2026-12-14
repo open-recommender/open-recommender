@@ -248,7 +248,7 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
         db
           .select({ id: items.id })
           .from(items)
-          .where(and(eq(items.project, id), eq(items.blocked, 1))),
+          .where(and(eq(items.project, id), sql`${items.blocked}=1`)),
       )
       .prepare(),
     relations: db
