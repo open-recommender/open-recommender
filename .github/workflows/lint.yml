@@ -66,6 +66,8 @@ jobs:
         run: |
           BENCH_CONNECTIONS=fresh node benchmarks/http.ts
           BENCH_CONNECTIONS=reuse node benchmarks/http.ts
+      - name: Check the SQLite soak runner
+        run: SOAK_SECONDS=1 bash scripts/soak.sh
       - run: bash scripts/pack-embedded.sh
       - run: bash scripts/pack-python.sh
       - name: Retain checked Python distributions
