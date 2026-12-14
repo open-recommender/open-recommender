@@ -8,13 +8,13 @@ import RankChanges from './_RankChanges.astro'
 import ScoreChanges from './_ScoreChanges.astro'
 import Flow from './_Flow.astro'
 
-**If I watch a video about the Moon, why might a video about Mars appear next?** OpenRecommender looks at what people watched next. It can do this with video IDs alone.
+**Why might you see a Mars mission after watching a Moon landing?** If other viewers often watched the Mars video shortly after the Moon video, that sequence gives OpenRecommender a reason to suggest it. The server learns from video IDs and watch order.
 
 Imagine a new service with three videos in its starter list. A is a Moon landing, B is a fried rice recipe and C is a Mars mission. Your screen has room for two. Select **Watch A**, then **Train**, and follow the two slots.
 
 <RankChanges />
 
-Did the server know that the Moon and Mars are both in space? All it saw was the sequence **A → C**. C and B got one watch each, so C’s closer position wins. If the other viewer had watched A → B → C, the recipe would have come first.
+In the example, B and C each have one watch. The deciding clue is that another viewer watched **A → C → B**. C came immediately after A and B came two plays later. Change that sequence to A → B → C and the recipe comes first.
 
 ## From a watch to a recommendation
 
@@ -25,7 +25,8 @@ Did the server know that the Moon and Mars are both in space? All it saw was the
     ['Infer', 'After A, recommend C then B'],
   ]}
 >
-  A watch updates your history immediately. A separate training run learns patterns across viewers.
+  Your latest watch can affect your next request. Training, which learns patterns across viewers,
+  runs separately.
 </Flow>
 
 1. **Record** — Your backend sends viewer ID, video ID, timestamp and event ID to `POST /v1/events`. The server groups watches by viewer and sorts by time, breaking ties by event ID.
@@ -36,7 +37,7 @@ Did the server know that the Moon and Mars are both in space? All it saw was the
 
 ## What training learns
 
-The **Probabilistic Collaborative Transition Model (PCTM)** learns connections between videos from the order people watch them. It uses the last 28 days of watches. For each video it counts what the same viewer watched in the next 20 plays. We’ll call the points a video earns for following A its **transition score**.
+**PCTM** stands for **Probabilistic Collaborative Transition Model**, a method published by Spotify Research. It learns what tends to come after an item by looking across many people’s histories. The OpenRecommender server uses the paper’s MovieLens 1M settings and supplies the latest 28 days of your service’s watch history. With those settings, each watch can give points to the next 20 videos that the same person watched. The total for a pair such as A → C is its **transition score**.
 
 A video earns **1 point** for coming immediately after A, **half a point** for coming two places later and a third of a point for coming three places later. You’ve watched only A. Select **2 viewers**, then **4 viewers** to see how other people’s watches change the transition scores.
 
@@ -59,7 +60,7 @@ Your one watch of A and the four other viewers’ nine watches give us ten watch
 - C earns `log(1 + 2 × 3 / 150) − 0.4 × log(3 / 13) ≈ 0.626`.
 - B earns `log(1 + 2.5 × 3 / 150) − 0.4 × log(4 / 13) ≈ 0.520`.
 
-The first term uses the transition score scaled by the catalog size and divided by 150. The fraction in the second term is the video’s share of watches after adding one watch to each video. The final score lets us compare the two candidates.
+The first term uses the transition score scaled by the catalog size and divided by 150. The fraction in the second term is the video’s share of watches after adding one watch to each video. The final score orders the two candidates. It has no percentage interpretation.
 
 </details>
 
@@ -96,13 +97,20 @@ The first term uses the transition score scaled by the catalog size and divided 
 </TabItem>
 </Tabs>
 
-**With an active model and watch history**, the server scores every video in the training catalog. It combines evidence from up to 200 of your latest watches. The most recent seven get 80% of the weight. Each step back within those seven reduces the weight by a factor of 0.6. Up to 193 older watches share the remaining 20% equally. If you have seven or fewer watches, they share all the weight.
+**If you have watched something and a model is ready**, the server looks for videos that tended to follow your recent watches. A video can get a boost from several of your watches, with the newest ones getting the most say. The server leaves out videos you watched in the last 28 days and any videos blocked for this request. If only one eligible video remains, you get one even if you ask for two.
 
-The server excludes **everything watched in the last 28 days**, even beyond the most recent 200. It also removes blocked videos and duplicates. Ties use the ascending SHA-256 hash of the video ID. Personalized lists (`personalized`) only contain model results, so asking for two can return just one.
+**If your history is empty or a model is unavailable**, the server fills the list with videos that have been popular over the past seven days. It fills any remaining slots from the starter list chosen by the service.
 
-**Without a model or history**, the server uses seven-day popularity (`popular`), filling gaps from the starter list (`seed`). The response field `strategy` identifies the source of the first item. In either case, if nothing qualifies, you get `items: []` and `strategy: "empty"`. [Troubleshoot empty results](../troubleshooting/#empty-results).
+<details>
+<summary>Exact rules for scores and responses</summary>
 
-The server follows the [PCTM paper](https://arxiv.org/html/2608.19833v1) and the [MovieLens 1M settings](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) in the [reference implementation](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py). It trains on watches from your own service.
+The server scores every video in the training catalog. It combines evidence from up to 200 of your latest watches. The most recent seven get 80% of the weight. Each step back within those seven reduces the weight by a factor of 0.6. Up to 193 older watches share the remaining 20% equally. If you have seven or fewer watches, they share all the weight.
+
+The 28-day exclusion also covers watches beyond your latest 200. The server removes blocked videos and duplicates. Ties use the ascending SHA-256 hash of the video ID. Lists with strategy `personalized` contain only model results. In the fallback list, `strategy` identifies where the first item came from, either seven-day popularity (`popular`) or the starter list (`seed`). If nothing qualifies, the response reports `items: []` and `strategy: "empty"`. [Troubleshoot empty results](../troubleshooting/#empty-results).
+
+</details>
+
+PCTM supplies the ranking calculation. The server manages watch retention, decides when to train and uses popularity or the starter list when personalization is unavailable. You can see the original method and its settings in the [PCTM paper](https://arxiv.org/html/2608.19833v1), the [MovieLens 1M configuration](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/configs/table1.json) and the [reference implementation](https://github.com/spotify-research/sequential-capacity-probes/blob/705710f78abd613cd8ee139f7435d813eef2f8ab/src/capacity_probes/models/pctm.py).
 
 <details>
 <summary>How did we check the rankings against the reference?</summary>
@@ -113,7 +121,7 @@ We ran the authors’ Python implementation on Linux x86-64. Across KuaiRand vid
 
 We also [replayed watches in order](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#final-day-before-a-weekly-refresh), recording each watch only after predicting it. All 28,406 personalized top tens and 284,060 scores matched the reference. We counted the 424 popularity responses for viewers without history separately.
 
-This checks the calculation. Measure how well it predicts the next watch on your own service separately. [See the comparison and reproduction steps](https://github.com/open-recommender/open-recommender/tree/main/benchmarks#what-matched).
+These matches show that the implementations produce the same recommendations and scores for the tested inputs. The [results page](../results/) shows how often those recommendations included the next video. [See the comparison and reproduction steps](https://github.com/open-recommender/open-recommender/tree/main/benchmarks#what-matched).
 
 </details>
 

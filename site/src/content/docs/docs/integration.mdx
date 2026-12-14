@@ -9,21 +9,15 @@ Use OpenRecommender to rank the **Up next** row in a video service. Your backend
 
 ## Set up a test catalog
 
-Start a fresh OpenRecommender test server and use the starter list `film-A`, `film-B`, `film-C`. The [API guide](../api/) has the setup and seed commands. Follow the [SDK installation guide](../sdk/) to install the client in a Node.js 26 backend project.
+Prepare a Node.js 26.15 practice app using the [SDK install commands](../sdk/). Expand the setup below to start a fresh test server and seed its starter list. After server setup, run `cd "$APP_DIR"` to return to the app directory created by the SDK install.
 
 <LocalServer />
 
-Use stable catalog IDs for watches, starter lists, and lookups. This example maps those IDs to three videos. The third video is hidden in the service catalog to demonstrate what happens when a recommendation is no longer playable.
-
-| Catalog ID | Title          | Visibility |
-| ---------- | -------------- | ---------- |
-| `film-A`   | Forest Walk    | Public     |
-| `film-B`   | River Crossing | Public     |
-| `film-C`   | Night Sky      | Hidden     |
+The example defines a small service catalog in code. Viewers can play `film-A` and `film-B`. The service hides `film-C`. Use the same stable video IDs in your catalog, starter list, and watch records.
 
 ## Record a playback and build Up next
 
-Save this as `next.mts` in the backend project. Export the server’s `API_KEY` and run `node next.mts`. Set `RECOMMENDER_URL` to your test server’s address if it differs from the local default.
+Save this as `next.mts` in the app directory and run `node next.mts` in the terminal where you started the server. For an existing test server, export its application key as `API_KEY` and its address as `RECOMMENDER_URL`.
 
 ```ts title="next.mts"
 import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
@@ -78,6 +72,8 @@ console.log(await upNext(watch.userId, request))
 ```
 
 Expect `[{ id: 'film-B', title: 'River Crossing' }]`. OpenRecommender excludes the recently watched `film-A`. The backend drops the hidden `film-C` and preserves the order of the remaining videos. In your app, also check publication status and viewer access when resolving each ID. Render a shorter row when fewer videos qualify and omit it when the list is empty.
+
+After checking the output, set `hidden` to `false` for `film-C` and run the file again. The row now includes Night Sky. In your app, replace the example’s `Map` with a lookup in your own catalog.
 
 ## Handle retries and protect viewer data
 

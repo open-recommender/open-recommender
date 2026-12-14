@@ -8,36 +8,46 @@ import { LinkButton } from 'starlight-theme-black/components'
 import LocalServer from './_LocalServer.astro'
 import { Steps } from '@astrojs/starlight/components'
 
-**Select City garden.** It leaves the list. Seedlings goes from seventh by popularity among the remaining videos to first for you.
+**Select City garden.** It disappears and **Seedlings** jumps from seventh by popularity to first for you. Choose **Reset** to try another path.
 
 <PlayDemo ko={false} client:load />
 
-[From training to inference](./ranking/) · [Benchmarks](./results/)
+Your browser runs the engine on eight fictional watch histories. [Why did the order change?](./ranking/)
 
-**Does it work on real watch histories?** Among 19,183 returning KuaiRand-Pure viewers, the next video appeared in the top ten for **5.99%** with seven-day popularity and **7.28%** with personalization. That’s 247 more correct predictions.
+## Choose a starting point
 
-**Ten picks from 10,000 videos** · Local Wasm inference p95 **3.37 ms**. [See the setup and chart](./results/#how-fast-is-ranking)
+Your app records **who watched what and when**. The server returns a list of video IDs in order. Your app looks up the titles and posters in its own catalog.
 
-The demo trains the same engine as the server on eight fictional watch sequences. In your backend, record a watch and ask for the next video IDs.
+- **Building with an AI assistant?** [Copy the prompt](#start-with-an-ai-coding-assistant).
+- **Want to run the server yourself?** [Try the local walkthrough](#run-locally) with fictional viewers, then connect via [TypeScript](./sdk/) or [HTTP](./api/).
+- **Already store watch histories?** Rank videos inside [Python](./python/), [Node.js or Rust](./embedded/) without running a recommendation server.
 
-```ts
-await client.track('viewer-42', 'film-A')
-const next = await client.recommend('viewer-42', { limit: 3 })
+## Start with an AI coding assistant
+
+Open your project and paste this prompt. If you have no app yet, replace the first sentence with “Create a local demo page in an empty folder.” Keep real watch histories and secret keys out of the chat.
+
+```text
+Add an Up next row to my app for a local demo.
+Read the local walkthrough and API guide at https://open-recommender.github.io/open-recommender/ and inspect my project first.
+
+1. Check Git and Docker, then build OpenRecommender from source. Use a fresh test environment and leave existing servers and databases untouched.
+2. Use API_KEY only on the backend and ADMIN_KEY only for local administration. Never print or commit keys.
+3. Seed film-A, film-B, film-C. When u7 watches film-A, show B then C.
+4. Record u9 watching film-A, film-C, film-B in order. Train and test against the real API that u7 now sees C then B.
+5. Hide the row if results are empty. Explain how to start, check and stop the demo. Do not deploy.
 ```
 
-[Set up the TypeScript SDK](./sdk/) · [See a working example](./integration/)
+**Check the result.** The same viewer should see **B → C** change to **C → B**. A should stay hidden. [Connect the row to your own catalog](./integration/) when the demo works.
 
 ## Embed the engine
 
-Use the v0.4.0 engine to rank item IDs in a Node.js or Rust process. Your app supplies ordered watch histories and controls when to fit a new model. To record watches and serve recommendations over HTTP, run the server below.
-
-[Embed the engine in Node.js or Rust](./embedded/)
-
-[Use Python to embed the engine or connect to a server](./python/)
+Give the engine one list per viewer, oldest item first. If two people watched `[A, B]` and `[A, C]`, fit the model on those two lists. Your app stores the histories and decides when to retrain. If you choose this route, skip the Docker walkthrough.
 
 ## Run locally
 
-Use Docker and curl in a Bash or Zsh terminal. For the release image, also use `shasum`. Start with port 8787 free and a fresh Docker volume named `recommender`.
+Start Docker and use Git and curl in one Bash or Zsh terminal (WSL on Windows). Use a fresh environment if port `8787` or the Docker volume `recommender` is already in use. The walkthrough changes the starter list and trains a model.
+
+First set a **starter list**, then check that a **watched video disappears**. Finally see how **another viewer’s history changes the order**. If a command fails, [troubleshoot it](./troubleshooting/) before continuing.
 
 <Steps>
 
@@ -63,7 +73,7 @@ Use Docker and curl in a Bash or Zsh terminal. For the release image, also use `
      -H "Authorization: Bearer $ADMIN_KEY" http://127.0.0.1:8787/admin/status
    ```
 
-   On a fresh database, look for `"personalized":false` and `"modelVersion":null`. This example binds to localhost. Use HTTPS for remote connections.
+   curl may retry while the server starts. Check the last response. On a fresh database, look for `"personalized":false` and `"modelVersion":null`. This example binds to localhost. Use HTTPS for remote connections.
 
 3. ### Seed a starter list
 
@@ -127,6 +137,8 @@ Use Docker and curl in a Bash or Zsh terminal. For the release image, also use `
 </Steps>
 
 ## Next steps
+
+Personalization beat popularity on one dataset and trailed it on another. [Review the results and timing measurements](./results/) before testing on your own data.
 
 <LinkButton href="./integration/" icon="right-arrow">
   Build an Up next row

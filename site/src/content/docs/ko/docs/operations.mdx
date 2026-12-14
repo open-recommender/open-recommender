@@ -6,9 +6,13 @@ description: 셀프 호스팅 서버의 데이터베이스를 설정하고 키�
 import LocalServer from '../../docs/_LocalServer.astro'
 import Flow from '../../docs/_Flow.astro'
 
-셀프 호스팅 서버는 한 프로젝트의 시청 기록과 추천 모델을 저장합니다. 기본값은 SQLite 파일입니다. 서버를 시작할 때 PostgreSQL, MySQL 또는 MariaDB를 사용하도록 설정할 수 있습니다.
+OpenRecommender는 서버 한 대에 프로젝트 하나의 시청 기록과 추천 모델을 저장합니다. 기본 SQLite 설정은 로컬 파일 하나를 사용합니다. Docker에서는 볼륨에 파일을 두면 컨테이너를 교체해도 기록을 이어서 쓸 수 있습니다.
 
-SQLite 실습에는 Docker, curl, 빈 포트 8787과 8788이 필요합니다. 새로 시작하면 `recommender`라는 새 볼륨을 사용하세요. 이미 운영 중이면 아래 예제의 이름과 경로를 실제 설정에 맞게 바꾸세요.
+- 처음이라면 아래에서 테스트 서버를 띄우고 [프로젝트 상태 확인](#운영-중인-프로젝트-확인)부터 해 보세요.
+- 이미 쓰는 서버가 있다면 [백업과 복원 연습](#백업과-복원-연습)으로 이동하세요.
+- 별도 데이터베이스 서버를 쓰려면 [PostgreSQL, MySQL 또는 MariaDB 설정](#postgresql-mysql-또는-mariadb-사용하기)을 확인하세요. 기존 SQLite 데이터도 [옮길 수 있습니다](#sqlite-프로젝트-옮기기).
+
+**SQLite 실습 준비물.** Git, Docker, curl, 비어 있는 포트 8787과 8788, 빈 `recommender` 볼륨이 필요합니다. 아래 설정에서 이미지와 키를 준비하고 같은 Bash 또는 Zsh 터미널에서 실습하세요. 이 페이지의 명령을 따라 하려면 현재 소스에서 이미지를 빌드하세요.
 
 <LocalServer persistent />
 
@@ -38,7 +42,9 @@ OpenRecommender 전용 빈 데이터베이스를 만드세요. 서버 계정에 
 
 `postgresql://USER:PASSWORD@db.example.com/recommender` 같은 URL을 사용하고 사용자 이름과 비밀번호는 퍼센트 인코딩하세요. URL을 Git에 저장하지 마세요. 쿼리 매개변수는 `sslmode`만 지원합니다. `verify-full`과 `require`는 모두 인증서와 호스트 이름을 검증합니다. 매개변수를 생략하면 루프백은 일반 TCP로, 다른 호스트는 TLS로 연결하고 인증서와 호스트 이름을 검증합니다. `sslmode=disable`은 격리된 로컬 테스트에서만 사용하세요. 사설 인증 기관을 사용한다면 Node를 시작하기 전에 `NODE_EXTRA_CA_CERTS`에 CA 파일 경로를 설정하세요. Docker에서는 파일을 마운트하고 컨테이너 안의 경로를 `-e NODE_EXTRA_CA_CERTS`로 넘기세요.
 
-호스트 셸에서 `DATABASE_URL`, `API_KEY`, `ADMIN_KEY`를 환경 변수로 내보내세요. 이미지나 키가 없다면 위 설정을 따라 이미지를 준비하고 키를 생성하세요. 포트 8787을 비워 두고 SQLite 컨테이너를 실행하는 명령 대신 아래 명령을 사용하세요. 컨테이너에서 접속할 수 있는 데이터베이스 호스트 이름을 지정하세요. Docker에서 `localhost`는 OpenRecommender 컨테이너를 가리킵니다. 데이터베이스도 컨테이너에서 실행한다면 `--network`로 두 컨테이너를 같은 Docker 네트워크에 연결하고 데이터베이스 컨테이너 이름을 쓰세요.
+호스트 터미널에서 대상 데이터베이스의 접속 URL을 `DATABASE_URL`로 내보내세요. 위 설정에서 이미지를 준비하고 키 생성 부분까지만 실행하면 `API_KEY`와 `ADMIN_KEY`가 설정됩니다. 8787 포트를 비우고 SQLite 실행 명령 대신 아래 명령을 사용하세요.
+
+컨테이너에서 접속할 수 있는 데이터베이스 호스트 이름을 지정하세요. 컨테이너 안에서 `localhost`는 OpenRecommender 자신입니다. 데이터베이스도 컨테이너라면 `--network`로 둘을 같은 Docker 네트워크에 연결하고 데이터베이스 컨테이너 이름을 쓰세요.
 
 ```sh
 docker run --rm -d --name open-recommender \
@@ -51,7 +57,7 @@ Docker 통합 테스트(`pnpm test:databases`)는 PostgreSQL 18, MySQL 8.4, Mari
 
 ## 운영 중인 프로젝트 확인
 
-서버를 시작할 때 사용한 `API_KEY`와 `ADMIN_KEY`를 현재 셸의 환경 변수로 설정하세요. 위에서 직접 서버를 만들었다면 이미 설정되어 있습니다. 상태 조회에는 `ADMIN_KEY`가 필요합니다.
+위에서 서버를 시작한 터미널에서 상태를 확인하세요. 새 터미널이라면 서버를 시작할 때 사용한 `ADMIN_KEY`를 환경 변수로 불러오세요. 원격 서버라면 아래 주소를 서버의 HTTPS 주소로 바꾸세요.
 
 ```sh
 curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
@@ -76,6 +82,8 @@ curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
 ### SQLite
 
 SQLite 예제는 `open-recommender:local` 이미지로 실행한 `open-recommender` 컨테이너가 `recommender` 볼륨을 `/data`에 연결한 상태입니다. 백업 파일과 복원 파일이 이미 있다면 새 파일 이름을 지정하세요.
+
+먼저 [프로젝트 상태](#운영-중인-프로젝트-확인)와 백업 시각을 기록해 두세요. 실습은 운영 데이터가 없는 별도 볼륨에서 진행하세요.
 
 <Flow
   steps={[
@@ -106,7 +114,7 @@ docker run --rm -d --name recommender-check \
   -e API_KEY -e ADMIN_KEY -e DB_PATH=/data/restored.sqlite open-recommender:local
 ```
 
-컨테이너가 시작되면 복원한 프로젝트 상태를 스냅샷을 만들 때 기록해 둔 상태와 비교하세요.
+추천을 시험하기 전에 복원한 프로젝트 상태를 백업 전에 기록한 값과 비교하세요. 새 테스트 서버라면 양쪽 모두 사용량은 0이고 `modelVersion`은 `null`입니다. 마지막 명령은 복원 테스트 컨테이너만 중지합니다.
 
 ```sh
 curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:8788/admin/status \

@@ -3,56 +3,82 @@ title: Python
 description: Python에서 추천 엔진을 내장하거나 서버에 연결합니다.
 ---
 
+import LocalServer from '../../docs/_LocalServer.astro'
+
+시청 기록으로 바로 모델을 학습하려면 내장 엔진 예제를 실행하세요. 실행 중인 OpenRecommender 서버에 기록을 보내려면 서버 연결 예제를 사용하세요.
+
 ## 소스에서 설치하기
 
-Python v0.5.0은 CPython 3.10–3.14를 지원합니다. Rust 1.100.1과 Python pip를 준비하고 `main` 브랜치를 받아 설치하세요. 이 패키지는 아직 레지스트리에 게시되지 않았습니다.
+Git, pip가 있는 CPython 3.10–3.14, Rust 1.100.1 이상이 필요합니다. Python 패키지 v0.5.0은 아직 게시되지 않았습니다. Bash 또는 Zsh에서 아래 명령을 실행하면 가상 환경에 소스 패키지를 설치할 수 있습니다.
 
 ```sh
 git clone --branch main https://github.com/open-recommender/open-recommender.git
 cd open-recommender
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install ./python
 ```
 
 ## 추천 엔진 내장하기
 
-시청 순서로 모델을 학습하고 아직 보지 않은 영상 ID를 추천받습니다. `profile='ml1m'`은 MovieLens 1M 설정을 선택합니다.
+아래 코드를 `recommend.py`로 저장하고 같은 터미널에서 `python recommend.py`를 실행하세요. 두 시청자가 `A`를 본 뒤 각각 `B`와 `C`를 본 기록으로 학습합니다. `profile="ml1m"`은 MovieLens 1M 설정을 선택합니다.
 
 ```python
 from open_recommender import Recommender
 
 model = Recommender.fit([['A', 'B'], ['A', 'C']], profile='ml1m')
 print(model.recommend(['A'], limit=2, excluded=[]))  # ['C', 'B']
-scored = model.recommend_with_scores(['A'], limit=2, excluded=[])
+print(model.recommend_with_scores(['A'], limit=2, excluded=[]))
 ```
+
+**왜 C가 먼저 나올까요?** 이 예제에서는 A 다음에 B와 C가 각각 한 번 나와 점수가 같습니다. 동점일 때는 영상 ID로 순서를 정합니다. 첫 번째 기록을 `['A', 'B', 'C']`로 바꾸고 다시 실행하면 B의 점수가 높아져 B가 먼저 나옵니다.
 
 `recommend_with_scores`는 `(item_id, score)` 튜플의 리스트를 반환합니다. 제외할 ID는 `excluded`에 전달하세요. 모델의 수명은 Python이 자동으로 관리합니다.
 
 모델 바이트를 저장했다가 복원할 수 있습니다. 시청 기록은 모델에 포함되지 않으므로 별도로 저장하세요. 체크섬은 데이터 손상을 감지하지만 출처를 인증하지는 않으므로 신뢰하는 파일만 불러오세요.
 
+다음 코드를 `restore.py`로 따로 저장해 `python restore.py`를 실행하면 모델을 저장하고 복원한 뒤 `['C', 'B']`를 출력합니다.
+
 ```python
 from pathlib import Path
 
-Path('model.bin').write_bytes(model.serialize())
-model = Recommender.deserialize(Path('model.bin').read_bytes())
+from open_recommender import Recommender
+
+model = Recommender.fit([['A', 'B'], ['A', 'C']], profile='ml1m')
+path = Path('model.bin')
+path.write_bytes(model.serialize())
+restored = Recommender.deserialize(path.read_bytes())
+print(restored.recommend(['A'], limit=2))
 ```
 
 ## 서버에 연결하기
 
-백엔드의 `API_KEY` 환경 변수에 서버의 애플리케이션 키를 설정하세요.
+<LocalServer />
 
-HTTP 클라이언트로 실행 중인 서버에 시청 기록을 저장하고 추천을 요청할 수 있습니다. 서버 실행과 키 설정은 [빠른 시작](../#로컬에서-실행하기)을 참고하세요.
+위 설정을 실행한 터미널에서 아래 코드를 `watch.py`로 저장하고 `python watch.py`를 실행하세요. 기존 테스트 서버를 사용한다면 서버의 애플리케이션 키를 `API_KEY`에, 서버 주소를 `RECOMMENDER_URL`에 내보내세요.
 
 ```python
 import os
 
 from open_recommender import OpenRecommender, RecommendationError
 
-client = OpenRecommender(base_url='http://127.0.0.1:8787', api_key=os.environ['API_KEY'])
+client = OpenRecommender(
+    base_url=os.environ.get('RECOMMENDER_URL', 'http://127.0.0.1:8787'),
+    api_key=os.environ['API_KEY'],
+)
 try:
     event = client.track('viewer-42', 'film-A')
     items = client.recommend('viewer-42', limit=2)
 except RecommendationError as error:
     print(error.status, error.code, error.request_id, error.reset_at)
+    raise
+else:
+    print(event)
+    print(items)
 ```
 
+새 테스트 서버에서는 이벤트 ID와 `duplicate: False`가 담긴 결과 뒤에 `['film-B', 'film-C']`가 출력됩니다. 시청을 기록한 `film-A`는 추천에서 빠집니다.
+
 `track`은 `eventId`와 `duplicate`가 담긴 딕셔너리를 반환하며 선택적으로 `event_id`와 `watched_at` 키워드 인자를 받습니다. `recommend`는 ID 리스트를 반환하며 선택적으로 `idempotency_key`를 받습니다. 클라이언트의 `timeout`으로 기본 제한 시간인 5초를 바꿀 수 있습니다. HTTP는 정확한 루프백 호스트에서만 허용되므로 원격 서버에는 HTTPS를 사용하세요. API 키는 클라이언트 코드가 아닌 백엔드 설정에 보관하세요.
+
+실제 동영상 정보를 조회하고 재생 권한을 확인하는 방법은 [동영상 서비스 연동](../integration/)을 참고하세요.

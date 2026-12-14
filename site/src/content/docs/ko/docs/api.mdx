@@ -7,13 +7,15 @@ import { Tabs, TabItem } from '@astrojs/starlight/components'
 import { LinkButton } from 'starlight-theme-black/components'
 import LocalServer from '../../docs/_LocalServer.astro'
 
-시청자 `u7`이 `film-A`를 본 기록을 남긴 뒤 추천을 요청해 보세요. 모델을 학습하기 전에도 `film-A`가 다음 추천에서 바로 빠지는 것을 확인할 수 있습니다.
+이 실습에서는 테스트 서버에 `u7`이 `film-A`를 봤다고 기록한 뒤 추천을 받습니다. 시청 기록을 저장하면 모델을 학습하기 전에도 `film-A`가 추천에서 빠집니다.
 
-처음이라면 아래 설정을 펼쳐 로컬 서버를 실행하세요. `http://127.0.0.1:8787`에서 서버가 실행되고 임시 데이터베이스의 기본 추천 목록에 `film-A`, `film-B`, `film-C`가 등록됩니다. 이후 예제는 같은 셸에서 실행하세요.
+**준비물.** Git, Docker, curl이 필요합니다. 아래 설정을 열고 한 Bash 또는 Zsh 터미널에서 명령을 실행하세요. 8787 포트의 로컬 서버에 임시 데이터베이스와 기본 추천 영상 `film-A`, `film-B`, `film-C`가 준비됩니다. 실습 명령도 같은 터미널에 붙여 넣으세요.
 
 <LocalServer />
 
-이미 서버를 운영 중이라면 테스트용 프로젝트를 사용하세요. 예제의 로컬 주소를 서버 주소로 바꾸고 셸에 `API_KEY`와 `ADMIN_KEY`를 환경 변수로 설정하세요. 예제 실행에는 curl이 필요합니다. 기존 데이터에 따라 결과와 사용량은 달라질 수 있습니다. 두 키는 서버에만 보관하고 원격 연결에는 HTTPS를 사용하세요.
+이미 서버가 있다면 별도 테스트 프로젝트를 사용하세요. 예제의 주소를 테스트 서버 주소로 바꾸고 `API_KEY`와 `ADMIN_KEY`를 환경 변수로 설정하세요. 원격 서버에는 HTTPS로 연결하세요. 기존 테스트 데이터에 따라 결과와 사용량이 달라집니다.
+
+[시청 기록하기](#시청-기록하기) · [영상 추천받기](#영상-추천받기) · [관리 작업](#관리-작업) · [오류](#오류)
 
 | 경로     | 인증 헤더                           | 본문 크기 제한 |
 | -------- | ----------------------------------- | -------------- |
@@ -34,19 +36,21 @@ ID는 대소문자를 구분하는 문자열입니다. 길이는 UTF-8 기준 1~
 
 ## 시청 기록하기
 
-`POST /v1/events`
+`POST /v1/events`는 백엔드가 시청 한 건을 저장할 때 보내는 HTTP 요청입니다. 아래 탭에서 curl을 선택해 실행하세요. JSON 탭에는 코드에서 보낼 본문 형식이 나옵니다.
 
-curl 예제를 한 번 실행하면 `u7`이 지금 `film-A`를 본 것으로 기록됩니다. 첫 응답은 HTTP 201이며 `duplicate`는 `false`입니다. 재시도할 때는 `WATCHED_AT` 값을 그대로 두고 curl 명령만 다시 실행하세요.
+curl 예제를 한 번 실행하면 `u7`이 지금 `film-A`를 본 것으로 기록됩니다. 첫 응답은 HTTP 201이며 `duplicate`는 `false`입니다. 재시도할 때는 `EVENT_ID`와 `WATCHED_AT` 값을 그대로 두고 curl 명령만 다시 실행하세요.
 
 <Tabs>
 <TabItem label="curl">
 
 ```sh
 WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+EVENT_ID="play-$(date +%s)-$$-$RANDOM"
+
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8787/v1/events \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" --data @- <<JSON
-{"eventId":"play-981","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+{"eventId":"$EVENT_ID","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
 JSON
 ```
 
@@ -206,3 +210,12 @@ curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
 | 409          | 원래 요청 본문으로 다시 보내세요. 새 작업이면 새 키를 사용하세요.                                            |
 | 429          | 설정된 사용량 또는 카탈로그 한도를 확인하세요. 응답에 `resetAt`이 있으면 해당 시각까지 기다리세요.           |
 | 503          | `/v1` 요청은 입력값을 유지한 채 잠시 후 다시 시도하세요. 학습을 다시 요청하기 전에는 모델 상태를 확인하세요. |
+
+## AI 코딩 도구로 백엔드에 연결하기
+
+아래 요청문에는 API 명세 주소가 포함되어 있습니다. 테스트 키나 실제 시청 기록 대신 예제 값을 사용하세요.
+
+```text
+https://open-recommender.github.io/open-recommender/openapi.yaml
+내 프로젝트에서 시청 완료를 처리하는 백엔드와 추천을 보여 주는 화면을 찾아 줘. POST /v1/events로 테스트 시청을 기록하고 POST /v1/recommendations로 영상 ID를 받아 기존 영상 목록의 제목과 썸네일을 보여 줘. 키는 서버 환경 변수로만 읽고, 재시도할 때는 처음 요청의 이벤트 ID와 시청 시각을 유지해 줘. 로컬 테스트 서버에서 film-A를 시청한 뒤 추천에서 빠지는지 확인할 명령도 만들어 줘.
+```

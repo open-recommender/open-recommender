@@ -46,8 +46,8 @@ export default defineConfig({
           translations: { ko: '시작하기' },
           items: [
             guide('', 'Quickstart', '빠른 시작'),
-            guide('embedded', 'Embed the engine', '추천 엔진 내장하기'),
-            guide('integration', 'Build an Up next row', '다음 영상 목록 만들기'),
+            guide('embedded', 'Node.js and Rust', 'Node.js와 Rust'),
+            guide('python', 'Python', 'Python'),
             guide('ranking', 'How it works', '추천 원리'),
           ],
         },
@@ -56,8 +56,14 @@ export default defineConfig({
           translations: { ko: '연동하기' },
           items: [
             guide('sdk', 'TypeScript SDK', 'TypeScript SDK'),
-            guide('python', 'Python', 'Python'),
+            guide('integration', 'Build an Up next row', '다음 영상 목록 만들기'),
             guide('api', 'API reference', 'API 참조'),
+          ],
+        },
+        {
+          label: 'Evaluate',
+          translations: { ko: '추천 품질 확인하기' },
+          items: [
             guide('results', 'Benchmarks', '벤치마크'),
             guide('data', 'Evaluate and import', '평가와 가져오기'),
           ],
