@@ -45,3 +45,7 @@ engine/src/*
 !engine/src/pctm/
 engine/src/pctm/*
 !engine/src/pctm/*.rs
+
+!examples/
+examples/*
+!examples/quickstart.ts

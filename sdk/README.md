@@ -2,24 +2,16 @@
 
 Use `@open-recommender/sdk` in a Node.js backend to send interaction events and get ranked item IDs from your [OpenRecommender server](https://open-recommender.github.io/open-recommender/). Keep the project’s API key on the server and use pseudonymous user IDs.
 
-Upgrade the HTTP server to v0.6.0 before using this client.
+## Install from source
 
-## Install
-
-Use Node.js 26.15 or later. Install from npm after the package is published.
-
-```sh
-npm install @open-recommender/sdk@0.8.0
-```
-
-To install from a local release archive, run `npm install --offline ./open-recommender-sdk-0.8.0.tgz`. If you downloaded the server release's `sdk.tgz`, verify it using the release's `SHA256SUMS` and install with `npm install --offline ./sdk.tgz`.
-
-To build a tarball from source, run these commands from the repository root.
+Use Node.js 26.15 or later and pnpm 12.29. The v0.9.0 SDK is unpublished. Build the package in the OpenRecommender checkout.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --filter @open-recommender/sdk pack --out "$PWD/sdk.tgz"
 ```
+
+Copy `sdk.tgz` into your backend directory, then run `npm install --offline ./sdk.tgz`. [Full walkthrough](https://open-recommender.github.io/open-recommender/sdk/)
 
 ## Record an interaction and recommend items
 

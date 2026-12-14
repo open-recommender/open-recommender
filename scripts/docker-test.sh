@@ -6,6 +6,7 @@ image="${1:-open-recommender:local}"
 API_KEY=$(openssl rand -hex 32)
 ADMIN_KEY=$(openssl rand -hex 32)
 export API_KEY ADMIN_KEY
+docker run --pull never --rm --network none "$image" node examples/quickstart.ts
 consumer=$(mktemp -d)
 cleanup() {
   rm -rf -- "$consumer"
@@ -90,3 +91,30 @@ docker exec -i -e TRAIN=1 "$id" node scripts/import.ts - <"$consumer/history.jso
   grep -Fx 'Training completed.'
 docker exec -i "$id" node scripts/import.ts - <"$consumer/history.jsonl" |
   grep -Fx '0 new events, 4 duplicates.'
+
+docker rm -f "$id" >/dev/null
+start shop.sqlite
+cp examples/shop.ts "$consumer/"
+(
+  cd "$consumer"
+  node --input-type=module <<'JS'
+import assert from 'node:assert/strict'
+import { OpenRecommender } from '@open-recommender/sdk'
+import { shop } from './shop.ts'
+
+const { BASE_URL: baseUrl, API_KEY: apiKey, ADMIN_KEY: adminKey } = process.env
+const seed = await fetch(baseUrl + '/admin/seed', {
+  method: 'PUT',
+  headers: { Authorization: 'Bearer ' + adminKey, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ items: ['dripper', 'filters', 'grinder', 'beans'] }),
+})
+assert.equal(seed.status, 200)
+const store = shop(new OpenRecommender({ baseUrl, apiKey }))
+const order = { buyerId: 'buyer', lineId: 'line-1', productId: 'dripper', paidAt: new Date().toISOString() }
+assert.equal((await store.recordPurchase(order)).duplicate, false)
+assert.equal((await store.recordPurchase(order)).duplicate, true)
+const products = new Map(['beans', 'dripper', 'grinder', 'filters'].map(id => [id, { id, title: id, inStock: id !== 'grinder' }]))
+assert.deepEqual((await store.suggestedProducts('buyer', products)).map(p => p.id), ['filters', 'beans'])
+assert.deepEqual(await store.suggestedProducts('buyer', new Map()), [])
+JS
+)

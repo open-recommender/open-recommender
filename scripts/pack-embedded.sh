@@ -53,6 +53,24 @@ cargo run --locked -p recommender-engine --example snapshot -- "$stage"
 
 cargo package --locked -p recommender-engine --target-dir "$stage/target"
 cp "$stage/target/package/$crate" LICENSE "$stage/"
+# Consume the packaged crate from outside the workspace.
+(
+  cd "$stage"
+  tar -xzf "$crate"
+  mkdir -p consumer/src
+  cp "recommender-engine-$version/examples/snapshot.rs" consumer/src/main.rs
+  cat >consumer/Cargo.toml <<TOML
+[package]
+name = "consumer"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+recommender-engine = { path = "../recommender-engine-$version" }
+TOML
+  cargo run --offline --manifest-path consumer/Cargo.toml --target-dir target -- "$stage"
+  node embedded.mjs verify
+)
 printf '%s\n' "$revision" >"$stage/REVISION"
 (
   cd "$stage"

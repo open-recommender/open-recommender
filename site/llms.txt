@@ -1,0 +1,28 @@
+# OpenRecommender
+
+> Predict the next item from ordered purchases, reads or plays using PCTM. Choose one interaction type per model. IDs are resolved by your app.
+
+## Start here
+
+- [Quickstart](https://open-recommender.github.io/open-recommender/): Run the isolated Docker demo from source.
+- [한국어 시작 안내](https://open-recommender.github.io/open-recommender/ko/): 한국어 실습과 도입 안내.
+- [Agent skill](https://open-recommender.github.io/open-recommender/SKILL.md): Integration workflow and acceptance checks.
+
+## Integrate
+
+- [Training](https://open-recommender.github.io/open-recommender/training/): Initial fit, incoming events and refreshes.
+- [HTTP API](https://open-recommender.github.io/open-recommender/api/): Authentication, events, ranking and retries.
+- [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml): Machine-readable HTTP contract.
+- [TypeScript](https://open-recommender.github.io/open-recommender/sdk/): Server-side client.
+- [Python](https://open-recommender.github.io/open-recommender/python/): Local ranking and HTTP client.
+- [Node.js and Rust](https://open-recommender.github.io/open-recommender/embedded/): Run without a recommendation server.
+- [Backend example](https://open-recommender.github.io/open-recommender/integration/): Resolve ranked IDs against your catalog.
+
+## Validate and operate
+
+- [Data](https://open-recommender.github.io/open-recommender/data/): Import and compare against popularity.
+- [Ranking](https://open-recommender.github.io/open-recommender/ranking/): Model behavior and limits.
+- [Benchmarks](https://open-recommender.github.io/open-recommender/results/): Measured accuracy and latency.
+- [Operations](https://open-recommender.github.io/open-recommender/operations/): Storage, backups and recovery.
+- [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/): Diagnose integration problems.
+- [Project](https://open-recommender.github.io/open-recommender/project/): Versions and source.

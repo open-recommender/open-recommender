@@ -7,6 +7,10 @@ import LocalServer from '../../docs/_LocalServer.astro'
 
 동영상 서비스의 **다음에 볼 동영상** 목록을 OpenRecommender로 구성해 봅니다. 백엔드는 시청 완료를 기록하고, 추천 결과의 ID를 자체 카탈로그에서 조회한 뒤 시청자가 재생할 수 있는 동영상만 표시합니다.
 
+## 쇼핑몰에 적용하려면?
+
+[SDK 설치](../sdk/) 후 [shop.ts](https://github.com/open-recommender/open-recommender/blob/main/examples/shop.ts)를 백엔드에 복사하세요. `shop(client)`에 SDK 인스턴스를 전달합니다. 결제 완료 시 `recordPurchase()`에 구매자 ID, 주문 항목의 고유 ID, 상품 ID와 실제 결제 시각을 전달하세요. 재시도할 때 같은 값을 사용합니다. `suggestedProducts()`에는 구매자가 볼 수 있는 상품 목록만 넘기세요. 품절 상품은 빠지고 나머지는 추천 순서를 유지합니다.
+
 ## 테스트 카탈로그 준비
 
 [SDK 설치](../sdk/)의 명령으로 Node.js 26.15 실습 앱을 준비하세요. 아래 설정을 펼쳐 새 테스트 서버를 시작하고 기본 추천 목록을 등록하세요. 서버 설정을 마친 뒤 SDK 설치에서 만든 앱 폴더로 돌아가려면 `cd "$APP_DIR"`를 실행하세요.

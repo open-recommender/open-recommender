@@ -7,6 +7,10 @@ import LocalServer from './_LocalServer.astro'
 
 Use OpenRecommender to rank the **Up next** row in a video service. Your backend records a completed playback, resolves the returned IDs in its own catalog, and checks which videos the viewer can play.
 
+## Integrating a shop?
+
+After [installing the SDK](../sdk/), copy [shop.ts](https://github.com/open-recommender/open-recommender/blob/main/examples/shop.ts) into your backend. Pass your SDK instance to `shop(client)`. On payment, call `recordPurchase()` with a pseudonymous buyer ID, globally unique order line ID, product ID and original payment time. Use the same values on retries. Pass only products the buyer may access to `suggestedProducts()`. It drops unavailable products and preserves rank.
+
 ## Set up a test catalog
 
 Prepare a Node.js 26.15 practice app using the [SDK install commands](../sdk/). Expand the setup below to start a fresh test server and seed its starter list. After server setup, run `cd "$APP_DIR"` to return to the app directory created by the SDK install.

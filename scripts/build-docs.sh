@@ -21,7 +21,7 @@ cp site/src/content/docs/docs/_{RankChanges,ScoreChanges,Flow,Cutoff,LocalServer
 ln -s "$root/site/src/content/docs/docs/_Play.tsx" "$stage/src/content/docs/_Play.tsx"
 ln -s "$root/site/src/content/docs/docs/_Latency.astro" "$stage/src/content/docs/_Latency.astro"
 ln -s "$root/site/src/content/docs/docs/_Scale.astro" "$stage/src/content/docs/_Scale.astro"
-cp openapi.yaml "$stage/static/"
+cp openapi.yaml site/llms.txt skills/open-recommender/SKILL.md "$stage/static/"
 (
   cd "$stage"
   DOCS_ONLY=1 "$root/site/node_modules/.bin/astro" build --outDir "$root/dist/docs"

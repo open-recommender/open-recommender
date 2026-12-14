@@ -68,7 +68,7 @@
           "benchmarks/compare.ts",
           "benchmarks/embedded.ts",
           "benchmarks/scale.ts",
-          "examples/*.mjs",
+          "examples/*.{mjs,ts}",
           "benchmarks/latency.ts",
           "benchmarks/movielens.ts",
           "benchmarks/pctm.ts",

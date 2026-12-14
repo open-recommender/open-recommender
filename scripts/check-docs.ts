@@ -27,6 +27,8 @@ const expected = [
   ...pages,
   'logo.svg',
   'openapi.yaml',
+  'llms.txt',
+  'SKILL.md',
   'sitemap-index.xml',
   'sitemap-0.xml',
   'pagefind/pagefind-entry.json',
@@ -64,6 +66,17 @@ for (const lang of ['en', 'ko']) {
   assert.equal(prefix('pagefind.').length, 1, lang + ' search metadata')
 }
 assert.deepEqual(readFileSync(join(root, 'openapi.yaml')), readFileSync('openapi.yaml'))
+
+for (const source of ['site/llms.txt', 'skills/open-recommender/SKILL.md']) {
+  const target = join(root, posix.basename(source))
+  const text = readFileSync(target, 'utf8')
+  assert.equal(text, readFileSync(source, 'utf8'))
+  for (const [, link] of text.matchAll(/\]\((https:\/\/open-recommender\.github\.io\/[^)]+)\)/gu)) {
+    assert.ok(link && link.startsWith(site.href))
+    const path = link.slice(site.href.length)
+    assert.ok(files.has(path === '' || path.endsWith('/') ? path + 'index.html' : path), link)
+  }
+}
 
 // Translated guides must keep the same examples, reference tables and diagrams.
 function content(page: string) {
