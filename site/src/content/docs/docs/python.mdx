@@ -5,7 +5,7 @@ description: Embed the recommendation engine or connect to a server from Python.
 
 import LocalServer from './_LocalServer.astro'
 
-Use the embedded example to fit a model directly from watch histories. Use the server example to send watches to a running OpenRecommender server.
+Use the embedded example to fit a model from purchase or watch histories. Use the server example to send watches to a running OpenRecommender server.
 
 ## Install from source
 
@@ -50,6 +50,20 @@ path.write_bytes(model.serialize())
 restored = Recommender.deserialize(path.read_bytes())
 print(restored.recommend(['A'], limit=2))
 ```
+
+## Try product recommendations
+
+Filters and mugs each sold twice. Which should come first for someone who bought a dripper? After installation, save this as `shop.py` and run `python shop.py`. In each experiment two customers bought the items one at a time in the same order.
+
+```python
+from open_recommender import Recommender
+
+for order in [['dripper', 'filters', 'mug'], ['dripper', 'mug', 'filters']]:
+    model = Recommender.fit([order, order])
+    print(model.recommend(['dripper'], limit=2))
+```
+
+The first result is `['filters', 'mug']`, the second is `['mug', 'filters']`. The top pick changed even though sales counts stayed fixed. In your app, build a separate list per customer. Items bought in the same checkout may have no meaningful order within that basket.
 
 ## Connect to a server
 
