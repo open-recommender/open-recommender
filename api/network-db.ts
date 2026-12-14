@@ -193,8 +193,14 @@ export async function connectNetwork(url: string, projectId: string) {
   try {
     const id = digest(projectId)
     const project = { id, secret: randomBytes(32).toString('hex') }
-    if (pg) await db.insert(pgProjects).values(project).onConflictDoNothing()
-    else await db.insert(mysqlProjects).values(project).onDuplicateKeyUpdate({ set: { id } })
+    if (pg) {
+      await db.transaction(
+        async (tx) => {
+          await tx.insert(pgProjects).values(project).onConflictDoNothing()
+        },
+        { isolationLevel: 'read committed' },
+      )
+    } else await db.insert(mysqlProjects).values(project).onDuplicateKeyUpdate({ set: { id } })
     const session: Database = db
     const [row] = await session.execute(
       sql`SELECT secret FROM reco_projects WHERE id=${id}`,

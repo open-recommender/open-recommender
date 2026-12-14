@@ -324,3 +324,16 @@ await test('a full seed list and multi-batch publication keep exact IDs and rank
   const { store } = await connect(t, 'bulk')
   assert.deepEqual(await largeCatalog(store), await largeCatalog(sqlite))
 })
+
+await test('concurrent project initialization shares one secret', async (t) => {
+  for (let round = 0; round < 5; round++) {
+    const connections = await Promise.all(
+      Array.from({ length: 8 }, () => connect(t, `initialization-${round}`)),
+    )
+    const [first, second] = connections
+    assert.ok(first && second)
+    const event = interaction('shared', `event-${round}`)
+    assert.deepEqual(await first.store.track(event, now), { duplicate: false })
+    assert.deepEqual(await second.store.track(event, now), { duplicate: true })
+  }
+})
