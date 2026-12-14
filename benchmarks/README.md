@@ -24,9 +24,10 @@ BENCH_CONCURRENCY=10 node benchmarks/http.ts
 BENCH_CONCURRENCY=100 node benchmarks/http.ts
 BENCH_CONCURRENCY=1000 node benchmarks/http.ts
 BENCH_CONCURRENCY=10 BENCH_REQUESTS=100000 node benchmarks/http.ts
+BENCH_CONCURRENCY=10 BENCH_REQUESTS=1000000 node benchmarks/http.ts
 ```
 
-The [recorded results](concurrency.json) used synthetic data on one Mac. The client and server ran in separate local processes. The 1,000-connection burst includes failed connections, and latency percentiles cover successful responses only. It is not a long-term leak test or a capacity guarantee. The benchmark runs the HTTP app and SQLite store directly, without the server's background worker.
+The [recorded results](concurrency.json) used synthetic data on one Mac. The client and server ran in separate local processes. The 1,000-connection burst includes failed connections, and latency percentiles cover successful responses only. The one-million-request run lasted about 13 minutes 35 seconds. It is not a long-term leak test or a capacity guarantee. The benchmark runs the HTTP app and SQLite store directly, without the server's background worker.
 
 ## Embedded recommendation latency
 
