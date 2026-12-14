@@ -185,9 +185,6 @@ overrides:
   '@astrojs/starlight>@astrojs/mdx': 8.1.6
   css-what@<8.1.0: 8.1.0
 
-patchedDependencies:
-  drizzle-orm@1.0.0-rc.6: 40fd1a78164418231fc4d6095af578ed77758bcf41d71fd82206ba4c7fa268af
-
 importers:
 
   .:
@@ -197,7 +194,7 @@ importers:
         version: 2.1.11(hono@5.0.2)
       drizzle-orm:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(patch_hash=40fd1a78164418231fc4d6095af578ed77758bcf41d71fd82206ba4c7fa268af)(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)(zod@4.6.7)
+        version: 1.0.0-rc.6(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)(zod@4.6.7)
       hono:
         specifier: 5.0.2
         version: 5.0.2
@@ -4617,7 +4614,7 @@ snapshots:
       domelementtype: 2.3.0
       domhandler: 5.0.3
 
-  drizzle-orm@1.0.0-rc.6(patch_hash=40fd1a78164418231fc4d6095af578ed77758bcf41d71fd82206ba4c7fa268af)(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)(zod@4.6.7):
+  drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)(zod@4.6.7):
     optionalDependencies:
       '@types/pg': 8.23.1
       mysql2: 3.26.6(@types/node@26.6.12)

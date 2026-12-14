@@ -136,7 +136,7 @@ export ADMIN_KEY=$(openssl rand -hex 32)
 pnpm start
 ```
 
-The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. The [type patch](patches/drizzle-orm@1.0.0-rc.6.patch) restores missing builder declarations for strict TypeScript checks. It leaves runtime code and the SQLite file format unchanged.
+The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. We use the unmodified npm package. Its type declarations reference three missing builder types. `pnpm check` accepts only the [exact three upstream diagnostics](scripts/check-server-types.ts) while checking all other declarations. Running `tsc --noEmit` directly reports those three errors.
 
 By default the development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 

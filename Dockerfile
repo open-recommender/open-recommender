@@ -22,7 +22,6 @@ FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b
 FROM base AS dependencies
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches/ ./patches/
 COPY site/package.json ./site/
 COPY sdk/package.json ./sdk/
 COPY core/package.json ./core/
