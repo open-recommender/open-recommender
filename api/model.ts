@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { immediate, type Project } from './database.ts'
 import { text } from './policy.ts'
-import { fit, trainingSet, rankModel, readCatalog, modelState, WEEK } from './ranking.ts'
+import { fit, trainingSet, rankModel, modelState, WEEK } from './ranking.ts'
 import { ApiError, RETENTION, type Recommendation } from './store.ts'
 
 export function current({ queries }: Project, now: number) {
@@ -46,6 +46,7 @@ export function train(project: Project, now: number, scheduled = false) {
     const update =
       db.run(sql`UPDATE projects SET personalized=1, trained_at=${trainedAt}, trained_revision=revision, version=${version}
       WHERE id=${id} AND revision=${state.revision} AND version=${state.version}`)
+    project.cache.clear()
     if (!update.changes) throw new ApiError('unavailable')
     db.run(sql`DELETE FROM model_catalog WHERE project=${id}`)
     if (catalog.size) {
@@ -72,8 +73,14 @@ export function rank(project: Project, user: string, limit: number, now: number)
   const { queries, engine } = project
   const cutoff = now - RETENTION
   const state = current(project, now)
+  if (!state.modelVersion) project.cache.clear()
   const verified = state.modelVersion
-    ? readCatalog(project.hash, state.version, queries.catalog.get({ version: state.version }))
+    ? project.cache.read(
+        engine,
+        project.hash,
+        state.version,
+        queries.catalog.get({ version: state.version }),
+      )
     : null
   const history = verified
     ? queries.history

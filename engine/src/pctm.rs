@@ -1,5 +1,7 @@
 //! Full-catalogue Probabilistic Collaborative Transition Model (PCTM).
 
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) mod serving;
 mod snapshot;
 
 use std::{
@@ -241,19 +243,37 @@ impl Pctm {
             .into_iter()
             .map(|v| libm::log(v / sum) as f32)
             .collect();
-        let mut indexed = vec![None; catalog.len()];
+        let mut model = Self {
+            profile: data.profile,
+            rows: vec![None; catalog.len()],
+            catalog,
+            index,
+            log_popularity,
+            prior_order: Vec::new(),
+        };
+        model.load_rows(rows)?;
+        Ok(model)
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the reference stores float32 evidence"
+    )]
+    fn load_rows<I: AsRef<str>>(&mut self, rows: &[Row<I>]) -> Result<(), PctmError> {
         let mut seen = HashSet::new();
         for (source, edges) in rows {
-            let &src = index
+            let &src = self
+                .index
                 .get(source.as_ref())
                 .ok_or(PctmError::InvalidModel("unknown source"))?;
-            if indexed[src].is_some() {
+            if self.rows[src].is_some() {
                 return Err(PctmError::InvalidModel("duplicate source"));
             }
             seen.clear();
             let mut values = Vec::with_capacity(edges.len());
             for (item, score) in edges {
-                let &id = index
+                let &id = self
+                    .index
                     .get(item.as_ref())
                     .ok_or(PctmError::InvalidModel("unknown candidate"))?;
                 let value = *score as f32;
@@ -262,16 +282,9 @@ impl Pctm {
                 }
                 values.push((id, value));
             }
-            indexed[src] = Some(values);
+            self.rows[src] = Some(values);
         }
-        Ok(Self {
-            profile: data.profile,
-            catalog,
-            index,
-            rows: indexed,
-            log_popularity,
-            prior_order: Vec::new(),
-        })
+        Ok(())
     }
 
     pub(super) fn recommend_items<S: AsRef<str>>(

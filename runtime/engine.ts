@@ -1,21 +1,25 @@
-import { initSync, rank, train } from '../engine/dist/engine.js'
+import { initSync, rank, train, PreparedCatalog } from '../engine/dist/engine.js'
 
 export type Profile = 'ml1m' | 'ml20m' | 'beauty' | 'sports' | 'toys'
 export type Row = [string, [string, number][]]
 export type Strategy = 'personalized' | 'popular' | 'seed' | 'empty'
 export interface Engine {
+  prepare?(catalog: [string, number][]): Pick<PreparedCatalog, 'rank' | 'free'>
   train(input: { histories: string[][]; minSupport: number; width: number; profile?: Profile }): {
     rows: Row[]
   }
-  rank(input: {
-    pctm?: { profile: Profile; catalog: [string, number][] }
-    history: string[]
-    rows: Row[]
-    popular: string[]
-    seed: string[]
-    excluded: string[]
-    limit: number
-  }): { items: string[]; strategy: Strategy }
+  rank(
+    input: {
+      pctm?: { profile: Profile; catalog: [string, number][] }
+      history: string[]
+      rows: Row[]
+      popular: string[]
+      seed: string[]
+      excluded: string[]
+      limit: number
+    },
+    prepared?: Pick<PreparedCatalog, 'rank'>,
+  ): { items: string[]; strategy: Strategy }
 }
 
 function validRow(row: unknown): row is Row {
@@ -63,7 +67,19 @@ const engine: Engine = {
     }
     throw new Error('Engine returned an invalid model')
   },
-  rank(input) {
+  prepare(catalog) {
+    return PreparedCatalog.prepare(JSON.stringify({ profile: 'ml1m', catalog }))
+  },
+  rank(input, prepared) {
+    if (prepared) {
+      const { history, excluded, rows, limit } = input
+      const items: unknown = JSON.parse(
+        prepared.rank(JSON.stringify({ history, excluded, rows, limit })),
+      )
+      if (!isIdList(items) || items.length > limit)
+        throw new Error('Engine returned an invalid ranking')
+      return { items, strategy: items.length ? 'personalized' : 'empty' }
+    }
     const result: unknown = JSON.parse(rank(JSON.stringify(input)))
     if (
       typeof result === 'object' &&

@@ -34,13 +34,28 @@ PCTM은 더 다양한 영화를 추천했지만 정답을 맞힌 사람은 2명 
 
 [실험 결과](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/movielens.json) · [MovieLens 100K 출처와 사용 조건](https://grouplens.org/datasets/movielens/100k/)
 
+## HTTP 응답 시간
+
+아이템 1만 개에서 10개를 추천할 때 v0.7 서버는 **요청의 95%에 6.97ms 이내로 응답**했습니다. 같은 사용자의 추천 순서는 이전 버전과 모두 일치했습니다.
+
+| 로컬 HTTP + SQLite           |     v0.6 |     v0.7 |
+| ---------------------------- | -------: | -------: |
+| 응답 시간 중앙값             |  23.63ms |   4.54ms |
+| 응답 시간 p95                |  27.12ms |   6.97ms |
+| 초당 요청 수                 |      168 |      832 |
+| 서버 최대 메모리 사용량(RSS) | 208.3MiB | 149.6MiB |
+
+Apple M4 Pro 한 대에서 가상 사용자 1,000명의 기록 2만 건을 사용했습니다. 100회 예열 후 동시 요청 4개로 1,000건을 처리했습니다. 표는 버전별 세 번의 실험에서 각 지표의 중앙값입니다. 인증과 DB 읽기·쓰기를 포함합니다. 실제 네트워크 지연과 데이터 분포에 따라 달라집니다.
+
+서버는 저장소 연결마다 모델 한 개의 아이템 인덱스와 기본 점수를 재사용합니다. 아이템 5만 개 또는 목록 크기 2MiB를 초과하면 요청마다 다시 계산합니다. [측정 방법](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#http-response-time) · [결과 원본](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/http.json)
+
 ## 추천은 얼마나 빠른가요?
 
 영상 **1만 편**에서 10편을 고르는 데 1,000번 중 950번 이상이 **3.37ms 이내**에 끝났습니다. 이 기준을 p95라고 합니다. 막대가 짧을수록 빠릅니다.
 
 <Latency />
 
-로컬 Apple M4 Pro에서 실행한 **엔진만의 시간**입니다. 요청과 결과의 JSON 변환을 포함합니다. DB 조회와 저장, 네트워크, 엔진 시작 시간은 제외했습니다. 실제 API의 응답 시간은 이보다 길 수 있습니다.
+로컬 Apple M4 Pro에서 캐시 없이 측정한 **엔진만의 시간**입니다. 요청과 결과의 JSON 변환을 포함합니다. DB 조회와 저장, 네트워크, 엔진 시작 시간은 제외했습니다. 실제 API의 응답 시간은 이보다 길 수 있습니다.
 
 <details>
 <summary>학습과 추론을 어떻게 측정했나요?</summary>

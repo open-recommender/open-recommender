@@ -103,7 +103,9 @@ interface Ranking {
   history: string[]
   limit: number
   excluded: string[]
-  verified: ReturnType<typeof readCatalog>
+  verified: ReturnType<typeof readCatalog> & {
+    prepared?: ReturnType<NonNullable<Engine['prepare']>>
+  }
   records: (RecordData & { source: string })[]
 }
 
@@ -121,6 +123,45 @@ export function readCatalog(
   )
     throw new ApiError('unavailable')
   return { catalog, frequencies }
+}
+
+// One entry per open store. Never retain histories, exclusions or transition rows.
+export class CatalogCache {
+  #entry: (RecordData & { version: number; verified: Ranking['verified'] }) | undefined
+
+  clear() {
+    this.#entry?.verified.prepared?.free()
+    this.#entry = undefined
+  }
+
+  read(
+    engine: Engine,
+    hash: ReturnType<typeof signWith>,
+    version: number,
+    record: RecordData | undefined,
+  ): Ranking['verified'] {
+    const entry = this.#entry
+    if (
+      entry &&
+      entry.version === version &&
+      entry.checksum === record?.checksum &&
+      entry.payload === record.payload
+    )
+      return entry.verified
+    this.clear()
+    if (!record) throw new ApiError('unavailable')
+    const data = readCatalog(hash, version, record)
+    // Bound retained input even for exceptionally long IDs. Larger models still work uncached.
+    if (
+      !engine.prepare ||
+      data.catalog.length > 50000 ||
+      Buffer.byteLength(record.payload) > 2 * 1024 * 1024
+    )
+      return data
+    const verified = { ...data, prepared: engine.prepare(data.catalog) }
+    this.#entry = { version, payload: record.payload, checksum: record.checksum, verified }
+    return verified
+  }
 }
 
 export function readEdges(
@@ -146,19 +187,24 @@ export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, inp
     rows.push([source, readEdges(hash, version, record, frequencies)])
   }
   if (expected.size) throw new ApiError('unavailable')
-  const result = engine.rank({
-    history,
-    rows,
-    excluded,
-    limit,
-    popular: [],
-    seed: [],
-    pctm: { profile: 'ml1m', catalog },
-  })
-  for (const item of excluded) frequencies.delete(item)
+  const result = engine.rank(
+    {
+      history,
+      rows,
+      excluded,
+      limit,
+      popular: [],
+      seed: [],
+      pctm: { profile: 'ml1m', catalog },
+    },
+    verified.prepared,
+  )
+  const blocked = new Set(excluded)
+  let eligible = frequencies.size
+  for (const item of blocked) if (frequencies.has(item)) eligible--
   if (
-    result.items.length !== Math.min(limit, frequencies.size) ||
-    result.items.some((item) => !frequencies.has(item)) ||
+    result.items.length !== Math.min(limit, eligible) ||
+    result.items.some((item) => blocked.has(item) || !frequencies.has(item)) ||
     result.strategy !== (result.items.length ? 'personalized' : 'empty')
   )
     throw new ApiError('unavailable')
