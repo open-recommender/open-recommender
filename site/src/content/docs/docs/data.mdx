@@ -45,7 +45,7 @@ pnpm build:engine
 
 Paste the block below to create a sample file in a temporary folder. The shell stores its location in `HISTORY_DIR` for the next commands.
 
-The comparison and import commands use the same JSONL format. Write one [interaction](../api/#record-an-interaction) per line, with no blank lines or enclosing array. Give each interaction a unique `eventId`, use a pseudonymous `userId` and identify the item by `itemId`. Set `occurredAt` to the actual interaction time in RFC 3339 format with a time zone. The deprecated `watchedAt` field works in place of `occurredAt`. A record containing both fields is rejected. The examples use video watches. Keep real files out of version control.
+The comparison and import commands use the same JSONL format. Write one [interaction](../api/#record-an-interaction) per line, with no blank lines or enclosing array. Give each interaction a unique `eventId`, use a pseudonymous `userId` and identify the item by `itemId`. Set `occurredAt` to the actual interaction time in RFC 3339 format with a time zone. The API and JSONL tools require `occurredAt`. The examples use video watches. Keep real files out of version control.
 
 ```sh
 HISTORY_DIR=$(mktemp -d)
@@ -176,7 +176,7 @@ This check leaves the server settings unchanged. Also review hits, catalog cover
 
 ## Import recent watches
 
-Upgrade the server before upgrading the TypeScript SDK, Python client or import CLI. They send `occurredAt` even when you supply the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`.
+Update clients and the server together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The old field is rejected.
 
 Importing saves interactions on a running server. For your first import, expand the setup below and use the sample on a separate test server. The Docker commands assume a container called `open-recommender` running from `open-recommender:local`. The importer uses the container’s keys to connect on port 8787.
 

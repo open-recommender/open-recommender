@@ -243,19 +243,11 @@ components:
       type: object
       additionalProperties: false
       description: Use one action per project, such as purchases or reads. Supply exactly one timestamp.
-      required: [eventId, userId, itemId]
-      oneOf:
-        - required: [occurredAt]
-        - required: [watchedAt]
+      required: [eventId, userId, itemId, occurredAt]
       properties:
         eventId: { $ref: '#/components/schemas/Id' }
         userId: { $ref: '#/components/schemas/Id' }
         itemId: { $ref: '#/components/schemas/Id' }
-        watchedAt:
-          type: string
-          format: date-time
-          deprecated: true
-          description: Legacy alias for occurredAt. Omit when sending occurredAt.
         occurredAt:
           type: string
           format: date-time

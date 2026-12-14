@@ -9,7 +9,7 @@ Use the OpenRecommender TypeScript client in your backend to record item interac
 
 ## Install the SDK
 
-Upgrade the server before upgrading the TypeScript SDK, Python client or import CLI. They send `occurredAt` even when you supply the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`.
+Update clients and the server together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The old field is rejected.
 
 Use Git, Node.js 26.15, and pnpm 12.29. SDK v0.6.0 is unpublished on npm. Run these commands in Bash or Zsh to create a practice folder and package the SDK from source.
 
@@ -80,7 +80,7 @@ Use an HTTPS `baseUrl` for remote servers. HTTP is allowed on loopback. The cons
 
 Both methods accept calls without options. The SDK retries a transient network failure or HTTP 502, 503 or 504 once. If a job queue can retry your work later, persist the original inputs before the first attempt.
 
-The deprecated `watchedAt` option works in place of `occurredAt`. Passing both options throws a `TypeError`.
+Only `eventId` and `occurredAt` are valid tracking options.
 
 To retry an interaction, send the original `userId`, `itemId`, `eventId` and `occurredAt`. The server counts an identical event once for 28 days after receipt. Changing the payload for the same ID returns HTTP 409. Give each new interaction its own event ID.
 

@@ -63,7 +63,7 @@ past=$(node -p 'new Date(Date.now() - 5000).toISOString()')
 cutoff=$(node -p 'new Date().toISOString()')
 cat >"$consumer/history.jsonl" <<JSON
 {"eventId":"1","userId":"guide","itemId":"A","occurredAt":"$past"}
-{"eventId":"2","userId":"guide","itemId":"B","watchedAt":"$past"}
+{"eventId":"2","userId":"guide","itemId":"B","occurredAt":"$past"}
 {"eventId":"3","userId":"viewer","itemId":"A","occurredAt":"$past"}
 {"eventId":"4","userId":"viewer","itemId":"B","occurredAt":"$cutoff"}
 JSON

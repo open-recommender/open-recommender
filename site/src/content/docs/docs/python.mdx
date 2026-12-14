@@ -67,7 +67,7 @@ The first result is `['filters', 'mug']`, the second is `['mug', 'filters']`. Th
 
 ## Connect to a server
 
-Upgrade the server to v0.6.0 before using this client. It sends `occurredAt` even when you pass the deprecated `watched_at` argument.
+Upgrade the server to v0.6.0 before using this client. Rename `watched_at` to `occurred_at` in Python calls.
 
 <LocalServer />
 
@@ -95,6 +95,6 @@ else:
 
 On a fresh test server, expect an event ID and `duplicate: False`, followed by `['film-B', 'film-C']`. Recording the watch removes `film-A` from the results.
 
-`track` records an item interaction and returns a dictionary containing `eventId` and `duplicate`. It accepts optional `event_id` and `occurred_at` keyword arguments. The deprecated `watched_at` works in place of `occurred_at`. Passing both timestamps raises `ValueError`. `recommend` returns a list of IDs and accepts an optional `idempotency_key`. Set `timeout` on the client to change the default five-second timeout. HTTP is permitted only for exact loopback hosts; use HTTPS for remote servers. Keep the API key in backend configuration, not client code.
+`track` records an item interaction and returns a dictionary containing `eventId` and `duplicate`. It accepts optional `event_id` and `occurred_at` keyword arguments. `recommend` returns a list of IDs and accepts an optional `idempotency_key`. Set `timeout` on the client to change the default five-second timeout. HTTP is permitted only for exact loopback hosts; use HTTPS for remote servers. Keep the API key in backend configuration, not client code.
 
 See the [video service guide](../integration/) for the catalog lookup and access checks you can apply to these IDs.

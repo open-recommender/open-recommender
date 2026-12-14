@@ -67,37 +67,18 @@ function setup(t: TestContext, limits: Limits = {}) {
   }
 }
 
-await test('both timestamp spellings share one event identity and only one may be supplied', async (t) => {
+await test('events require occurredAt and reject old fields before recording usage', async (t) => {
   const { track, store } = setup(t)
   const fields = { eventId: 'order-1', userId: 'buyer', itemId: 'dripper' }
   const occurredAt = new Date(NOW).toISOString()
-  const watchedAt = '2026-12-13T09:00:00+09:00'
-  const invalidTimes = [
-    {},
-    { occurredAt, watchedAt },
-    { occurredAt: null, watchedAt },
-    { createdAt: occurredAt },
-  ]
+  const watchedAt = occurredAt
+  const invalidTimes = [{}, { watchedAt }, { occurredAt, watchedAt }, { createdAt: occurredAt }]
   const responses = await Promise.all(invalidTimes.map((time) => track({ ...fields, ...time })))
   for (const response of responses) {
-    assert.deepEqual(response, {
-      status: 400,
-      body: { code: 'invalid_request' },
-    })
+    assert.deepEqual(response, { status: 400, body: { code: 'invalid_request' } })
   }
-  assert.equal((await track({ ...fields, watchedAt })).status, 201)
-  assert.deepEqual(await track({ ...fields, occurredAt }), {
-    status: 200,
-    body: { duplicate: true },
-  })
-  assert.equal(
-    (await track({ ...fields, occurredAt: new Date(NOW - 1).toISOString() })).status,
-    409,
-  )
-  const other = { ...fields, eventId: 'order-2' }
-  assert.equal((await track({ ...other, occurredAt })).status, 201)
-  assert.equal((await track({ ...other, watchedAt })).status, 200)
-  assert.equal(store.status(NOW).usage.events, 2)
+  assert.equal(store.status(NOW).usage.events, 0)
+  assert.equal((await track({ ...fields, occurredAt })).status, 201)
 })
 
 await test('release scenario: 100 retries, read-after-write, stable charging and immediate blocks', async (t) => {

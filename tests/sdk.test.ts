@@ -35,7 +35,7 @@ await test('tracking preserves event identity across an uncertain write', async 
   assert.deepEqual(body, { eventId: result.eventId, occurredAt, userId: 'user', itemId: 'item' })
 })
 
-await test('tracking accepts either timestamp option and always sends occurredAt', async () => {
+await test('tracking rejects unknown options instead of silently using the current time', async () => {
   const occurredAt = '2026-12-12T00:00:00.000Z'
   const bodies: unknown[] = []
   const client = new OpenRecommender({
@@ -47,17 +47,10 @@ await test('tracking accepts either timestamp option and always sends occurredAt
     },
   })
   await client.track('user', 'item', { eventId: 'current', occurredAt })
-  // oxlint-disable-next-line typescript/no-deprecated -- Exercise the legacy option.
-  await client.track('user', 'item', { eventId: 'legacy', watchedAt: occurredAt })
-  await assert.rejects(
-    // oxlint-disable-next-line typescript/no-deprecated -- Check that the two options conflict.
-    client.track('user', 'item', { occurredAt, watchedAt: occurredAt }),
-    /Pass only one of occurredAt or watchedAt/u,
-  )
-  assert.deepEqual(bodies, [
-    { eventId: 'current', occurredAt, userId: 'user', itemId: 'item' },
-    { eventId: 'legacy', occurredAt, userId: 'user', itemId: 'item' },
-  ])
+  const legacy = { eventId: 'legacy', watchedAt: occurredAt }
+  await assert.rejects(client.track('user', 'item', legacy), TypeError)
+  await assert.rejects(client.track('user', 'item', { ...legacy, occurredAt }), TypeError)
+  assert.deepEqual(bodies, [{ eventId: 'current', occurredAt, userId: 'user', itemId: 'item' }])
 })
 
 await test('recommendation retries carry one idempotency key', async () => {

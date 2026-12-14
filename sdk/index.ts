@@ -61,27 +61,13 @@ export class OpenRecommender {
   async track(
     userId: string,
     itemId: string,
-    {
-      eventId = crypto.randomUUID(),
-      occurredAt,
-      // oxlint-disable-next-line typescript/no-deprecated -- Keep accepting the legacy option.
-      watchedAt,
-    }: {
-      eventId?: string
-      occurredAt?: string
-      /** @deprecated Use occurredAt. */
-      watchedAt?: string
-    } = {},
+    options: { eventId?: string; occurredAt?: string } = {},
   ) {
-    if (occurredAt !== undefined && watchedAt !== undefined) {
-      throw new TypeError('Pass only one of occurredAt or watchedAt')
+    if (Object.keys(options).some((key) => key !== 'eventId' && key !== 'occurredAt')) {
+      throw new TypeError('Only eventId and occurredAt are valid track options')
     }
-    const result = await this.#send('events', {
-      eventId,
-      occurredAt: occurredAt ?? watchedAt ?? new Date().toISOString(),
-      userId,
-      itemId,
-    })
+    const { eventId = crypto.randomUUID(), occurredAt = new Date().toISOString() } = options
+    const result = await this.#send('events', { eventId, occurredAt, userId, itemId })
     const duplicate = result['duplicate']
     if (typeof duplicate !== 'boolean') throw new RecommendationError(502, null)
     return { eventId, duplicate }

@@ -83,15 +83,10 @@ class OpenRecommender:
         *,
         event_id: str | None = None,
         occurred_at: str | None = None,
-        watched_at: str | None = None,
     ) -> TrackResult:
-        """Record an interaction. The deprecated watched_at aliases occurred_at."""
-        if occurred_at is not None and watched_at is not None:
-            raise ValueError("Pass only one of occurred_at or watched_at")
+        """Record an interaction at the supplied time or the current UTC time."""
         if event_id is None:
             event_id = str(uuid4())
-        if occurred_at is None:
-            occurred_at = watched_at
         if occurred_at is None:
             occurred_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
             occurred_at = occurred_at.removesuffix("+00:00") + "Z"

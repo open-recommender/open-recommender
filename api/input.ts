@@ -11,7 +11,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function body(req: HonoRequest, fields: string[]) {
+async function body(req: HonoRequest, fields?: string[]) {
   if (req.header('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
     throw new ApiError('unsupported_media_type')
   }
@@ -22,7 +22,8 @@ async function body(req: HonoRequest, fields: string[]) {
   } catch {
     invalid()
   }
-  if (!isObject(value) || Object.keys(value).some((key) => !fields.includes(key))) invalid()
+  if (!isObject(value) || (fields && Object.keys(value).some((key) => !fields.includes(key))))
+    invalid()
   return value
 }
 
@@ -53,20 +54,18 @@ export function timestamp(value: unknown) {
 }
 
 export async function interaction(req: HonoRequest): Promise<InteractionEvent> {
-  return parseInteraction(
-    await body(req, ['eventId', 'userId', 'itemId', 'occurredAt', 'watchedAt']),
-  )
+  return parseInteraction(await body(req))
 }
 
+const interactionFields = new Set(['eventId', 'userId', 'itemId', 'occurredAt'])
+
 export function parseInteraction(event: unknown): InteractionEvent {
-  if (!isObject(event)) invalid()
-  const current = Object.hasOwn(event, 'occurredAt')
-  if (current === Object.hasOwn(event, 'watchedAt')) invalid()
+  if (!isObject(event) || Object.keys(event).some((key) => !interactionFields.has(key))) invalid()
   return {
     eventId: identifier(event['eventId']),
     userId: identifier(event['userId']),
     itemId: identifier(event['itemId']),
-    occurredAt: timestamp(event[current ? 'occurredAt' : 'watchedAt']),
+    occurredAt: timestamp(event['occurredAt']),
   }
 }
 

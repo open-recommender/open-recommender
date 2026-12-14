@@ -57,35 +57,11 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(first.kwargs, {"timeout": 5.0})
         sleep.assert_called_once_with(0.1)
 
-    def test_track_accepts_either_timestamp_option_and_always_sends_occurred_at(self) -> None:
-        occurred_at = "2026-12-12T00:00:00.000Z"
-        with patch.object(
-            self.client._opener,
-            "open",
-            side_effect=[BytesIO(b'{"duplicate":false}'), BytesIO(b'{"duplicate":false}')],
-        ) as send:
-            self.client.track("user", "item", event_id="current", occurred_at=occurred_at)
-            self.client.track("user", "item", event_id="legacy", watched_at=occurred_at)
-            with self.assertRaisesRegex(ValueError, "Pass only one of occurred_at or watched_at"):
-                self.client.track("user", "item", occurred_at=occurred_at, watched_at=occurred_at)
-
-        self.assertEqual(
-            [json.loads(call.args[0].data) for call in send.call_args_list],
-            [
-                {
-                    "eventId": "current",
-                    "occurredAt": occurred_at,
-                    "userId": "user",
-                    "itemId": "item",
-                },
-                {
-                    "eventId": "legacy",
-                    "occurredAt": occurred_at,
-                    "userId": "user",
-                    "itemId": "item",
-                },
-            ],
-        )
+    def test_track_rejects_old_timestamp_before_sending(self) -> None:
+        with patch.object(self.client._opener, "open") as send:
+            with self.assertRaises(TypeError):
+                self.client.track("user", "item", watched_at="2026-12-12T00:00:00Z")
+            send.assert_not_called()
 
     def test_recommend_preserves_request_key_on_network_error(self) -> None:
         with (

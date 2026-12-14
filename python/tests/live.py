@@ -39,7 +39,7 @@ def exercise(port: int, api_key: str, admin_key: str) -> None:
         "eventId": event_id,
         "duplicate": False,
     }
-    assert client.track("user", "item-a", event_id=event_id, watched_at=occurred_at) == {  # noqa: S101
+    assert client.track("user", "item-a", event_id=event_id, occurred_at=occurred_at) == {  # noqa: S101
         "eventId": event_id,
         "duplicate": True,
     }
