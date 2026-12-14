@@ -7,9 +7,9 @@ OpenRecommender is open-source software that suggests what someone might choose 
 
 ## v0.6.0
 
-The server, TypeScript SDK and Python package use `occurredAt` for purchases, reads, plays and other item interactions. Python callers use `occurred_at`. Existing clients and JSONL files can still use the deprecated timestamp name. Send one timestamp field per event. Existing SQLite, PostgreSQL, MySQL and MariaDB installations can use their current databases. [Server](../#run-locally) · [TypeScript SDK](../sdk/) · [API](../api/)
+The server, TypeScript SDK and Python package use `occurredAt` for purchases, reads, plays and other item interactions. Python callers use `occurred_at`. Existing SQLite, PostgreSQL, MySQL and MariaDB installations can use their current databases. [Server](../#run-locally) · [TypeScript SDK](../sdk/) · [API](../api/)
 
-Upgrade the server before upgrading the TypeScript SDK, Python client or import CLI. They send `occurredAt` even when you supply the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`.
+Update clients and the server together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The old field is rejected.
 
 ## v0.5.0
 

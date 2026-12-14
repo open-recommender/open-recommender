@@ -125,21 +125,11 @@ void test('offline comparison has a fixed candidate pool, one target per user an
   assert.equal(run([...later, ...input.toReversed()]).stdout, first.stdout)
 })
 
-void test('comparison reports are identical for canonical and legacy timestamps', () => {
-  const training = line('user', 'source', -1)
-  const target = line('user', 'target', 0)
-  const legacy = training.replace('"occurredAt"', '"watchedAt"')
-  const canonical = run([training, training, target])
-  const mixed = run([legacy, training, target], cutoff, 'stdin')
-  assert.equal(canonical.status, 0, canonical.stderr)
-  assert.equal(mixed.status, 0, mixed.stderr)
-  assert.equal(mixed.stdout, canonical.stdout)
-})
-
 void test('comparison rejects a missing or ambiguous timestamp without printing a report', () => {
   const training = line('user', 'source', -1)
   const target = line('user', 'target', 0)
   for (const invalid of [
+    target.replace('occurredAt', 'watchedAt'),
     target.replace(/,"occurredAt":"[^"]*"/u, ''),
     target.slice(0, -1) + `,"watchedAt":"${new Date(cutoff).toISOString()}"}`,
     target.slice(0, -1) + ',"watchedAt":null}',

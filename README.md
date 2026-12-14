@@ -14,7 +14,7 @@ Select **City garden** in the demo. The watched video disappears and **Seedlings
 | Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
 | A recommendation list to improve        | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
-Build the v0.6.0 server, TypeScript SDK and Python package from source. The embedded Node.js and Rust packages are at v0.4.0. Upgrade the server before the SDK, Python client or import CLI. These tools send `occurredAt` even when their input uses the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
+Build the v0.6.0 server, TypeScript SDK and Python package from source. The embedded Node.js and Rust packages are at v0.4.0. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
 
 [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
@@ -107,7 +107,7 @@ Follow the [SDK walkthrough](https://open-recommender.github.io/open-recommender
 
 ### Compare or import interaction history
 
-The [data guide](site/src/content/docs/docs/data.mdx) includes a JSONL example. Compare a historical cutoff offline with no API key. Use a separate file with interactions from the last 28 days to import into the running server. Use `occurredAt` for new events and files. Existing API requests and JSONL records can use the deprecated `watchedAt` field in its place. Each event accepts one timestamp field. Existing SQL databases work with either request format.
+The [data guide](site/src/content/docs/docs/data.mdx) includes a JSONL example. Compare a historical cutoff offline with no API key. Use a separate file with interactions from the last 28 days to import into the running server. Use `occurredAt` for new events and files. Existing databases require no conversion.
 
 ```sh
 docker run --rm -i --network none open-recommender:local node scripts/compare.ts - 2026-12-08T00:00:00Z < history.jsonl

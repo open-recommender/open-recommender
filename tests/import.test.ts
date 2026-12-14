@@ -93,10 +93,9 @@ await test('invalid input, conflicts across the resume line and missing training
   assert.deepEqual(calls, [])
 })
 
-await test('import accepts either timestamp field and sends only occurredAt', async (t) => {
+await test('import deduplicates events and sends occurredAt', async (t) => {
   const { run, events } = await setup(t)
-  const legacy = a.replace('"occurredAt"', '"watchedAt"')
-  const result = await run([legacy, a, b])
+  const result = await run([a, a, b])
   assert.equal(result.failed, false, result.stderr)
   assert.match(result.stdout, /2 new events, 1 duplicates/u)
   assert.deepEqual(events, [JSON.parse(a), JSON.parse(b)])
@@ -105,6 +104,7 @@ await test('import accepts either timestamp field and sends only occurredAt', as
 await test('a missing or ambiguous timestamp aborts import before upload', async (t) => {
   const { run, calls } = await setup(t)
   const results = [
+    await run([a, b.replace('occurredAt', 'watchedAt')]),
     await run([a, b.replace(/,"occurredAt":"[^"]*"/u, '')]),
     await run([a, b.slice(0, -1) + `,"watchedAt":"${occurredAt}"}`]),
     await run([a, b.slice(0, -1) + ',"watchedAt":null}']),

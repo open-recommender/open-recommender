@@ -73,7 +73,7 @@ JSON
 
 The curl example supplies the current UTC time. When sending JSON yourself, set `occurredAt` to the actual interaction time in RFC 3339 format with a time zone. It must be less than 28 days old and at most five minutes ahead. Future timestamps use the receipt time. The server orders interactions by millisecond, breaking ties by `eventId`.
 
-Give each interaction an `eventId` unique within the project, including repeat interactions with the same item. The deprecated `watchedAt` field is accepted in place of `occurredAt`. Sending both fields returns HTTP 400. The event schema has a single interaction format for all actions, such as purchases, reads and plays.
+Give each interaction an `eventId` unique within the project, including repeat interactions with the same item. The API and JSONL tools require `occurredAt`. The event schema has a single interaction format for all actions, such as purchases, reads and plays.
 
 - **201** returns `duplicate: false`. The next recommendation excludes the item.
 - **200** returns `duplicate: true` for an identical retry within 28 days of receipt. Usage stays unchanged.

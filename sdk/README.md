@@ -2,7 +2,7 @@
 
 Use `@open-recommender/sdk` in a Node.js backend to send interaction events and get ranked item IDs from your [OpenRecommender server](https://open-recommender.github.io/open-recommender/). Keep the project’s API key on the server and use pseudonymous user IDs.
 
-Upgrade the HTTP server to v0.6.0 before using this client. It sends `occurredAt` even when called with the legacy option.
+Upgrade the HTTP server to v0.6.0 before using this client.
 
 ## Install
 
@@ -55,8 +55,6 @@ The constructor also accepts `timeoutMs` (5,000 milliseconds per attempt by defa
 | --------------------------------- | ---------------------------------------------------------------------- | ------------------------ |
 | `track(userId, itemId, options?)` | `eventId` defaults to a UUID and `occurredAt` to the current UTC time. | `{ eventId, duplicate }` |
 | `recommend(userId, options?)`     | `limit` defaults to 10 and `idempotencyKey` to a UUID.                 | `string[]`               |
-
-`watchedAt` is a deprecated alias for `occurredAt`. Pass at most one timestamp option.
 
 The SDK automatically retries a transient transport error or HTTP 502, 503 or 504 once with the same inputs. For retries across jobs or processes, set and save the options before the first attempt.
 
