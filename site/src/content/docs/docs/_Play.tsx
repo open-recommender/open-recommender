@@ -29,8 +29,8 @@ export default function PlayDemo({ ko }: { ko: boolean }) {
     return (
       <p role="alert">
         {ko
-          ? '데모를 불러오지 못했습니다. 아래 Docker 예제로 계속할 수 있습니다.'
-          : 'The demo could not load. Try the Docker example below.'}
+          ? '데모를 불러오지 못했습니다. ‘첫 모델 학습하기’에서 Docker 실습을 진행하세요.'
+          : 'The demo could not load. Open “Train your first model” for the Docker walkthrough.'}
       </p>
     )
   return <Playground ko={ko} session={session} />

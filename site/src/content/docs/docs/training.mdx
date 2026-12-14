@@ -3,6 +3,7 @@ title: Train a model
 description: Train PCTM on four interactions and check how the recommendations change for the same user.
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components'
 import LocalServer from './_LocalServer.astro'
 import Flow from './_Flow.astro'
 
@@ -130,6 +131,9 @@ More frequent training alone does not guarantee better results. Compare a model 
 
 Supply one list per person, oldest ID first. All three examples fit the same four interactions. The server’s 28-day window and training schedule do not apply to the embedded engine. Fit again with the full updated histories and replace the model in your app.
 
+<Tabs>
+<TabItem label="Python">
+
 Run this after [installing Python support](../python/).
 
 ```python
@@ -138,6 +142,9 @@ from open_recommender import Recommender
 model = Recommender.fit([['film-A'], ['film-A', 'film-C', 'film-B']])
 print(model.recommend(['film-A'], limit=2))
 ```
+
+</TabItem>
+<TabItem label="Node.js">
 
 [Node.js setup](../embedded/#nodejs) · `train.mjs`
 
@@ -151,6 +158,9 @@ try {
   model.dispose()
 }
 ```
+
+</TabItem>
+<TabItem label="Rust">
 
 [Rust setup](../embedded/#rust) · `src/main.rs`
 
@@ -166,5 +176,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+</TabItem>
+</Tabs>
 
 All three print `film-C` followed by `film-B`. [Explore how ranking works](../ranking/).

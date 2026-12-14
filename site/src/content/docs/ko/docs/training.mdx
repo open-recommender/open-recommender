@@ -3,6 +3,7 @@ title: 모델 학습하기
 description: 기록 네 건으로 PCTM을 학습하고, 같은 사용자에게 추천한 항목의 순서가 어떻게 바뀌는지 확인합니다.
 ---
 
+import { Tabs, TabItem } from '@astrojs/starlight/components'
 import LocalServer from '../../docs/_LocalServer.astro'
 import Flow from '../../docs/_Flow.astro'
 
@@ -130,6 +131,9 @@ docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < daily.json
 
 한 사람당 하나의 목록을 만들고 오래된 ID부터 넣습니다. 아래 세 예제는 앞의 네 건으로 같은 모델을 만듭니다. 서버의 28일 제한과 재학습 일정은 내장 엔진에 적용되지 않습니다. 새 기록을 포함한 전체 목록으로 다시 학습한 뒤 앱에서 모델을 교체하세요.
 
+<Tabs>
+<TabItem label="Python">
+
 [Python 설치](../python/) 후 실행하세요.
 
 ```python
@@ -138,6 +142,9 @@ from open_recommender import Recommender
 model = Recommender.fit([['film-A'], ['film-A', 'film-C', 'film-B']])
 print(model.recommend(['film-A'], limit=2))
 ```
+
+</TabItem>
+<TabItem label="Node.js">
 
 [Node.js 설치 및 실행](../embedded/#nodejs) · `train.mjs`
 
@@ -151,6 +158,9 @@ try {
   model.dispose()
 }
 ```
+
+</TabItem>
+<TabItem label="Rust">
 
 [Rust 설치 및 실행](../embedded/#rust) · `src/main.rs`
 
@@ -166,5 +176,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+</TabItem>
+</Tabs>
 
 세 예제 모두 `film-C`, `film-B` 순서로 출력됩니다. [순위가 정해지는 원리](../ranking/)도 확인하세요.

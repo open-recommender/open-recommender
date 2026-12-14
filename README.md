@@ -99,7 +99,7 @@ docker run --rm -d --name open-recommender \
   -e API_KEY -e ADMIN_KEY open-recommender:local
 ```
 
-Keep both keys private. Follow the [quickstart](https://open-recommender.github.io/open-recommender/#seed-a-starter-list) to record a watch and request recommendations with curl. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
+Keep both keys private. Use the [API guide](https://open-recommender.github.io/open-recommender/api/) to send events and request recommendations. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
 
 ### Install the TypeScript SDK
 
