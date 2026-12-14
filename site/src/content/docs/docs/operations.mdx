@@ -6,9 +6,13 @@ description: Configure storage for a self-hosted server, protect its keys, and r
 import LocalServer from './_LocalServer.astro'
 import Flow from './_Flow.astro'
 
-A self-hosted server stores one project’s watches and model. By default it uses a SQLite file. You can configure it to use PostgreSQL, MySQL or MariaDB at startup.
+A self-hosted OpenRecommender server stores one project’s watches and recommendation model. SQLite is the default and uses a local database file. With Docker, keep that file on a volume so it survives container replacement.
 
-For the SQLite rehearsal, use Docker, curl, two free ports (8787 and 8788) and a fresh volume named `recommender`. If you already run a server, substitute its container name, image, volume and paths below.
+- **Starting fresh?** Start a test server below, then [check the project status](#check-the-running-project).
+- **Already have a server?** Go to [backup and restore](#back-up-and-rehearse-a-restore).
+- **Using a separate database server?** Set up [PostgreSQL, MySQL or MariaDB](#use-postgresql-mysql-or-mariadb). You can also [move an existing SQLite project](#move-a-sqlite-project).
+
+**For the SQLite rehearsal.** Use Git, Docker, curl, free ports 8787 and 8788, and a fresh volume named `recommender`. Follow the setup in one Bash or Zsh terminal and keep it open for the remaining steps. Use the current source build for the commands on this page.
 
 <LocalServer persistent />
 
@@ -38,7 +42,9 @@ Create a dedicated empty database and give the server account permission to crea
 
 Use a URL such as `postgresql://USER:PASSWORD@db.example.com/recommender` with percent-encoded credentials. Keep the URL out of Git. Only `sslmode` is accepted as a query parameter. Both `verify-full` and `require` verify the certificate and host name. Without this parameter, loopback connections use plain TCP and other hosts use verified TLS. Use `sslmode=disable` only for isolated local tests. For a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its CA file before starting Node. With Docker, mount the file and pass `-e NODE_EXTRA_CA_CERTS` with its path inside the container.
 
-Export `DATABASE_URL`, `API_KEY` and `ADMIN_KEY` in your host shell. Use the setup above to get the image and generate keys if needed. With port 8787 free, run the command below in place of the SQLite container command. Use a database hostname reachable from the container. Inside Docker, `localhost` points to the OpenRecommender container. If the database is another container, attach both to the same Docker network with `--network` and use the database container’s name.
+Export the destination connection URL as `DATABASE_URL` in your terminal. Use the image and key-generation steps in the setup above to set `API_KEY` and `ADMIN_KEY`. With port 8787 free, run the command below in place of the SQLite start command.
+
+Choose a database hostname the container can reach. Inside the container, `localhost` points to OpenRecommender itself. If the database is another container, use `--network` to attach both containers to the same Docker network and use the database container’s name.
 
 ```sh
 docker run --rm -d --name open-recommender \
@@ -51,7 +57,7 @@ The Docker integration tests (`pnpm test:databases`) cover PostgreSQL 18, MySQL 
 
 ## Check the running project
 
-Export the `API_KEY` and `ADMIN_KEY` used to start the server in your current shell. The local setup above does this for you. The status request uses the admin key.
+Run the status command in the terminal you used for setup. In a new terminal, load the server’s existing `ADMIN_KEY` as an environment variable. For a remote server, replace the local address with its HTTPS address.
 
 ```sh
 curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
@@ -76,6 +82,8 @@ Backups contain private records and project secrets. Encrypt backups, restrict a
 ### SQLite
 
 This SQLite example uses container `open-recommender`, image `open-recommender:local` and the `recommender` volume mounted at `/data`. Both destination filenames must be new.
+
+Record the [project status](#check-the-running-project) and backup time to compare with the restored copy. Use a separate test volume for the rehearsal.
 
 <Flow
   steps={[
@@ -106,7 +114,7 @@ docker run --rm -d --name recommender-check \
   -e API_KEY -e ADMIN_KEY -e DB_PATH=/data/restored.sqlite open-recommender:local
 ```
 
-Once it starts, compare the restored status with your snapshot records.
+Compare the status with the pre-backup values before testing recommendations. On a fresh test server, expect zero usage and `modelVersion: null` on both copies. The last command stops only the rehearsal container.
 
 ```sh
 curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:8788/admin/status \

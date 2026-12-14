@@ -7,7 +7,12 @@ import Cutoff from '../../docs/_Cutoff.astro'
 import Flow from '../../docs/_Flow.astro'
 import LocalServer from '../../docs/_LocalServer.astro'
 
-개인화 추천이 인기순 추천보다 시청자가 다음에 볼 영상을 더 잘 맞히는지 비교합니다. 두 방식으로 시청자마다 아직 보지 않은 영상을 최대 10개씩 추천하고 결과를 평가합니다. 오프라인 비교에는 메모리 내 SQLite 데이터베이스를 사용합니다. 실행 중인 서버와 키는 마지막 단계에서 실제 시청 기록을 저장할 때만 필요합니다.
+같은 시청 기록으로 두 가지 작업을 할 수 있습니다. 예제는 모두 Bash 또는 Zsh에서 실행하세요. 명령을 여러 번 붙여 넣을 때는 같은 터미널을 사용하세요.
+
+- **추천 방식 비교.** 네 건의 예제로 개인화가 인기순보다 다음 영상을 잘 맞히는지 확인합니다. [도구 준비](#비교에-필요한-도구-준비하기)부터 시작하세요. 비교 도구는 메모리 내 SQLite를 사용하므로 서버나 키가 없어도 됩니다.
+- **최근 기록 저장.** 새 테스트 서버에 오늘 날짜의 예제를 가져오거나 [기존 파일 가져오기](#최근-시청-기록-가져오기)를 할 수 있습니다. 이 작업은 선택한 서버에 시청 기록을 씁니다.
+
+비교 도구는 시청자가 아직 보지 않은 영상을 두 방식으로 최대 10개씩 뽑습니다.
 
 - `popular`는 기준 시점 직전 7일간 전체 시청 횟수가 많은 영상부터 추천합니다.
 - `pctm`은 28일간의 기록에서 어떤 영상 다음에 어떤 영상을 자주 보는지 학습합니다. 시청자별 최근 기록 최대 200건으로 학습 목록의 영상 전체에 점수를 매깁니다. 인기순으로 빈자리를 채우지 않습니다. [추천 원리](../ranking/)에서 예시를 볼 수 있습니다.
@@ -37,6 +42,8 @@ pnpm build:engine
 </details>
 
 ## 시청 기록 파일 준비하기
+
+아래 명령을 붙여 넣으면 임시 폴더에 예제 파일이 생깁니다. `HISTORY_DIR`에는 그 폴더의 경로가 저장됩니다.
 
 JSONL 파일에 한 줄당 [시청 이벤트](../api/#시청-기록하기)를 하나씩 작성하세요. 빈 줄을 넣거나 전체를 배열로 감싸지 마세요. 시청할 때마다 고유한 `eventId`를 부여하고 시청자의 가명 ID는 `userId`, 영상 ID는 `itemId`에 넣으세요. `watchedAt`은 시간대를 포함한 RFC 3339 형식으로 작성합니다. 실제 기록 파일은 버전 관리 대상에서 제외하세요.
 
@@ -72,6 +79,8 @@ pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
 JSON 결과에서 `evaluation.eligible`은 `1`, `modelAvailable`은 `true`이고 두 방식 모두 `hits: 1`입니다. 영상 두 개 중 `u7`이 이미 본 `film-A`를 제외하면 `film-C`만 남아 두 방식 모두 정답을 맞힙니다. `u9`의 시청 순서를 학습한 `pctm`에서만 `personalized: 1`이 표시됩니다. `paired`에서 `same`은 `1`, `ndcgDelta`는 `0`, `difference95`는 `null`입니다.
 
 ### 결과 해석하기
+
+먼저 평가 대상이 몇 명이었는지(`evaluation.eligible`), 두 방식이 각각 몇 명을 맞혔는지(`hits`), 정답을 평균적으로 얼마나 위에 올렸는지(`ndcgAt10`)를 확인하세요.
 
 기준 시점 이후 첫 시청 기록을 정답으로 삼습니다. 기준 시점과 같은 시각의 기록도 포함합니다. 재시청이어도 다음 기록으로 바꾸지 않습니다. 최상위 `popular`와 `pctm`에는 평가 대상 시청자의 결과만 담깁니다. 제외 사유는 직전 28일간 시청 기록이 없음(`coldUser`), 정답 영상이 학습 목록에 없음(`unknownItem`), 이미 본 영상임(`repeat`) 순으로 확인해 처음 해당하는 하나만 집계합니다. `evaluation.outsideCatalog`는 시청 기록이 없는 사람까지 포함해 정답 영상이 학습 목록에 없는 경우를 모두 셉니다.
 
@@ -131,10 +140,18 @@ cat > "$HISTORY_DIR/validation.jsonl" <<'JSON'
 {"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
 JSON
 cat "$HISTORY_DIR/history.jsonl" >> "$HISTORY_DIR/validation.jsonl"
+```
 
+Docker를 사용한다면 다음 명령을 실행하세요.
+
+```sh
 docker run --rm -i --network none open-recommender:local node scripts/compare.ts - \
   2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z < "$HISTORY_DIR/validation.jsonl"
+```
 
+Docker 없이 엔진을 빌드했다면 저장소 루트에서 다음 명령을 실행하세요.
+
+```sh
 pnpm compare "$HISTORY_DIR/validation.jsonl" \
   2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z
 ```
@@ -159,13 +176,30 @@ pnpm compare "$HISTORY_DIR/validation.jsonl" \
 
 ## 최근 시청 기록 가져오기
 
-시청한 지 28일이 지나지 않은 실제 기록을 JSONL 파일로 준비하세요. 파일 하나에 서로 다른 이벤트 ID를 최대 10만 개까지 넣을 수 있습니다. 아래 명령에서 파일 경로를 실제 경로로 바꾸세요.
-
-Docker 명령은 실행 중인 `open-recommender` 컨테이너에서 실행합니다. 스크립트는 컨테이너에 설정된 서버 키를 사용해 8787 포트로 연결합니다.
+가져오기는 서버에 시청 기록을 저장합니다. 처음이라면 아래 설정을 열어 별도 테스트 서버를 만들고 예제 파일로 연습하세요. Docker에서는 `open-recommender:local` 이미지로 실행 중인 `open-recommender` 컨테이너가 필요합니다. 가져오기 스크립트가 컨테이너에 설정된 키로 내부 8787 포트에 연결합니다.
 
 <LocalServer persistent />
 
-터미널에서 아래 명령을 실행하면 파일이 실행 중인 컨테이너로 전달됩니다.
+### 예제 파일로 가져오기 연습
+
+아래 명령은 실행 시각을 넣은 예제 파일을 만든 뒤 로컬 컨테이너에 전송합니다. 고정 날짜를 쓰는 비교 예제와 달리, 가져오기에서는 서버 시각을 기준으로 28일 이내의 기록만 받습니다.
+
+```sh
+IMPORT_DIR=$(mktemp -d)
+WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+EVENT_ID="sample-$(date +%s)-$$-$RANDOM"
+cat > "$IMPORT_DIR/recent.jsonl" <<JSON
+{"eventId":"$EVENT_ID","userId":"demo-viewer","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+JSON
+
+docker exec -i open-recommender node scripts/import.ts - < "$IMPORT_DIR/recent.jsonl"
+```
+
+`1 new events, 0 duplicates.`가 나오면 성공입니다. 마지막 `docker exec` 명령만 다시 실행하면 같은 기록이 중복으로 집계됩니다.
+
+### 내 파일 가져오기
+
+[예제와 같은 형식](#시청-기록-파일-준비하기)으로 JSONL을 만드세요. 파일 하나에 서로 다른 이벤트 ID를 최대 10만 개까지 넣을 수 있습니다. 시청 시각은 28일보다 오래되면 안 되고, 서버 시각보다 최대 5분 앞설 수 있습니다. 아래 명령의 `$HOME/private/history.jsonl`을 내 파일 경로로 바꾸세요.
 
 ```sh
 docker exec -i open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"

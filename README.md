@@ -1,37 +1,26 @@
 # OpenRecommender
 
-Recommend the next video from watch history. Send a watch, then request a ranked list of unseen IDs. No ratings, metadata or GPU required.
+OpenRecommender turns the order people watch videos into an **Up next** list. Your app gets ranked IDs and looks up titles and posters in its own catalog. No ratings, tags or GPU required.
 
-```ts
-import { OpenRecommender } from '@open-recommender/sdk'
+**[Try it in your browser](https://open-recommender.github.io/open-recommender/)** · [Copy the AI coding prompt](https://open-recommender.github.io/open-recommender/#start-with-an-ai-coding-assistant) · [한국어로 시작하기](https://open-recommender.github.io/open-recommender/ko/)
 
-const reco = new OpenRecommender({ baseUrl, apiKey })
-await reco.track('viewer-42', 'film-A')
-const ids = await reco.recommend('viewer-42', { limit: 10 })
-```
+Select **City garden** in the demo. The watched video disappears and **Seedlings** moves up to first place. Reset to try a different history.
 
-**Python v0.5.0 · Server, TypeScript SDK and embedded Node.js/Rust packages v0.4.0.** Check each registry for the exact version before installing. If a registry lookup or pull fails, use the source builds below. The server and SDK also have checksum-verified [v0.1.0 GitHub Release archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0).
+| What do you have?                  | Start here                                                                                                                                                                                                                                                                                          |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An app that needs to store watches | [Run the server locally](#run-with-docker), then call it from your backend using [TypeScript](https://open-recommender.github.io/open-recommender/sdk/), [Python](https://open-recommender.github.io/open-recommender/python/) or [HTTP](https://open-recommender.github.io/open-recommender/api/). |
+| Your own ordered histories         | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
+| A recommendation list to improve   | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
-[Try the live demo](https://open-recommender.github.io/open-recommender/) · [Quickstart](https://open-recommender.github.io/open-recommender/#run-locally) · [한국어 문서](https://open-recommender.github.io/open-recommender/ko/) · [TypeScript SDK](https://open-recommender.github.io/open-recommender/sdk/) · [Python](https://open-recommender.github.io/open-recommender/python/) · [REST reference](https://open-recommender.github.io/open-recommender/api/) · [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
+Use source builds for Python v0.5.0 and the v0.4.0 server, TypeScript SDK and Node.js/Rust engine. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
+
+[Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
 ## Embed the engine
 
 [Run the Node example](examples/embedded.mjs) · [Reproduce inference timings](benchmarks/README.md#embedded-recommendation-latency)
 
-Run the engine inside a Node.js or Rust app using watch histories your app already stores. Run the command for your language from your app directory.
-
-```sh
-npm view @open-recommender/core@0.4.0 version &&
-  npm install --save-exact @open-recommender/core@0.4.0
-```
-
-```sh
-cargo info recommender-engine@0.4.0 --registry crates-io &&
-  cargo add recommender-engine@=0.4.0
-```
-
-<details>
-<summary>Build the Node.js package from source</summary>
+For Rust, follow the [Rust example](https://open-recommender.github.io/open-recommender/embedded/#rust). For Python, [install from source](#use-python). For Node.js, start in a local checkout of this repository.
 
 Use Node 26.15, pnpm 12.29 and stable Rust with rustup to build the Node.js ESM package from a checkout.
 
@@ -46,9 +35,7 @@ npm pack ./core --ignore-scripts
 
 Install the resulting `open-recommender-core-0.4.0.tgz` in your app with `npm install /path/to/open-recommender-core-0.4.0.tgz`.
 
-</details>
-
-Run this in an ESM module.
+Save this as `recommend.mjs` in your app and run `node recommend.mjs`. Expect C followed by B.
 
 ```js
 import { Recommender } from '@open-recommender/core'
@@ -87,33 +74,7 @@ The [Python guide](site/src/content/docs/docs/python.mdx) covers scored recommen
 
 ## Run with Docker
 
-Pull the v0.4.0 image. Wait for the pull and tag to succeed before starting the server.
-
-```sh
-image=ghcr.io/open-recommender/server:0.4.0
-docker pull "$image" &&
-  docker tag "$image" open-recommender:local
-```
-
-<details>
-<summary>Download and verify the v0.1.0 release archive</summary>
-
-Download and verify the image for your Docker host. Set `arch=amd64` for Intel or AMD, or use `arch=arm64` for Apple Silicon and other ARM64 hosts. The commands use curl and shasum.
-
-```sh
-arch=arm64
-release=https://github.com/open-recommender/open-recommender/releases/download/v0.1.0
-curl -fLO "$release/$arch.tar.gz" &&
-  curl -fLO "$release/SHA256SUMS" &&
-  grep "  ./$arch\.tar\.gz$" SHA256SUMS | shasum -a 256 -c - &&
-  docker load -i "$arch.tar.gz" &&
-  docker tag "open-recommender:0.1.0-4cd867d78cc8-$arch" open-recommender:local
-```
-
-</details>
-
-<details>
-<summary>Build the image from source</summary>
+Start Docker and open a Bash or Zsh terminal with Git and curl installed. Use a fresh volume named `recommender` and leave port 8787 free.
 
 Use Git and Docker. If you already have a checkout, run the build command from its root.
 
@@ -122,8 +83,6 @@ git clone https://github.com/open-recommender/open-recommender.git
 cd open-recommender
 docker build -t open-recommender:local .
 ```
-
-</details>
 
 Once the image is ready, generate separate backend and admin keys and start the server.
 
@@ -142,14 +101,7 @@ Keep both keys private. Follow the [quickstart](https://open-recommender.github.
 
 ### Install the TypeScript SDK
 
-Run this in your Node.js backend project.
-
-```sh
-npm view @open-recommender/sdk@0.4.0 version &&
-  npm install --save-exact @open-recommender/sdk@0.4.0
-```
-
-See the [SDK guide](https://open-recommender.github.io/open-recommender/sdk/) to build from source or verify and install the v0.1.0 archive.
+Follow the [SDK walkthrough](https://open-recommender.github.io/open-recommender/sdk/) to build the package from source, record a watch and check the returned IDs. Keep both keys out of browser code.
 
 ### Compare or import watch history
 

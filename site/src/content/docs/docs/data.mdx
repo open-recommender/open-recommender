@@ -7,7 +7,12 @@ import Cutoff from './_Cutoff.astro'
 import Flow from './_Flow.astro'
 import LocalServer from './_LocalServer.astro'
 
-Does personalization predict the next video better than popularity? The offline comparison scores two lists of up to ten unseen videos for each viewer. It uses an in-memory SQLite database. You need a running server and keys only to save real watches in the last section.
+Run the examples in one Bash or Zsh terminal so the file paths and keys remain available between steps.
+
+- **Compare two ranking methods.** Use four sample watches to see how the offline report works. [Start with the comparison setup](#get-ready-to-compare). It uses SQLite in memory and needs no server or keys.
+- **Load recent watches.** [Jump to importing](#import-recent-watches) to try a sample with today’s date on a fresh test server or use an existing file. Importing writes watch records to the server you choose.
+
+The comparison predicts up to ten unseen videos per viewer with each method.
 
 - `popular` ranks videos by total watches in the seven days before the cutoff.
 - `pctm` learns which videos tend to follow one another over 28 days. It scores the full training catalog from each viewer’s latest 200 watches without filling gaps from popularity. [See an example](../ranking/).
@@ -37,6 +42,8 @@ pnpm build:engine
 </details>
 
 ## Prepare a watch file
+
+Paste the block below to create a sample file in a temporary folder. The shell stores its location in `HISTORY_DIR` for the next commands.
 
 Write one [watch event](../api/#record-a-watch) per line in JSONL, with no blank lines or enclosing array. Give each watch a unique `eventId`, use a pseudonymous `userId` and identify the video by `itemId`. Use RFC 3339 timestamps with a time zone for `watchedAt`. Keep real files out of version control.
 
@@ -72,6 +79,8 @@ pnpm compare "$HISTORY_DIR/history.jsonl" 2026-12-08T00:00:00Z
 In the JSON report, `evaluation.eligible` is `1`, `modelAvailable` is `true` and both methods have `hits: 1`. Both find `film-C` because `u7` already watched the only other video, `film-A`. Only `pctm` has `personalized: 1` because it learned the sequence from `u9`. In `paired`, `same` is `1`, `ndcgDelta` is `0` and `difference95` is `null`.
 
 ### Read the report
+
+Start with three fields. Check how many viewers qualified (`evaluation.eligible`), how many targets each method found (`hits`), and how high it ranked those targets on average (`ndcgAt10`).
 
 The first watch at or after the cutoff is each viewer’s target, even if the viewer watched that video before. A later watch never replaces it. The top-level `popular` and `pctm` scores cover only eligible viewers. The report checks for no watches in the preceding 28 days (`coldUser`), a target absent from training (`unknownItem`) and a target already watched (`repeat`), in that order. It counts only the first reason that applies. `evaluation.outsideCatalog` counts every target absent from training, including cold viewers’ targets.
 
@@ -131,10 +140,18 @@ cat > "$HISTORY_DIR/validation.jsonl" <<'JSON'
 {"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
 JSON
 cat "$HISTORY_DIR/history.jsonl" >> "$HISTORY_DIR/validation.jsonl"
+```
 
+With Docker, run this command.
+
+```sh
 docker run --rm -i --network none open-recommender:local node scripts/compare.ts - \
   2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z < "$HISTORY_DIR/validation.jsonl"
+```
 
+If you built the engine directly, use pnpm from the repository root.
+
+```sh
 pnpm compare "$HISTORY_DIR/validation.jsonl" \
   2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z
 ```
@@ -159,13 +176,30 @@ This check leaves the server settings unchanged. Also review hits, catalog cover
 
 ## Import recent watches
 
-Use your own JSONL file of watches less than 28 days old, with up to 100,000 distinct event IDs. Use your file’s path in the commands below.
-
-Run the Docker command against the running `open-recommender` container. The script uses the container’s server keys and connects on port 8787.
+Importing saves watches on a running server. For your first import, expand the setup below and use the sample on a separate test server. The Docker commands assume a container called `open-recommender` running from `open-recommender:local`. The importer uses the container’s keys to connect on port 8787.
 
 <LocalServer persistent />
 
-From your terminal, stream the file into the running container.
+### Try an import with sample data
+
+Paste this block to create a one-watch file with the current UTC timestamp and send it to your local container. Import accepts watches less than 28 days old, measured from the server clock.
+
+```sh
+IMPORT_DIR=$(mktemp -d)
+WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+EVENT_ID="sample-$(date +%s)-$$-$RANDOM"
+cat > "$IMPORT_DIR/recent.jsonl" <<JSON
+{"eventId":"$EVENT_ID","userId":"demo-viewer","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+JSON
+
+docker exec -i open-recommender node scripts/import.ts - < "$IMPORT_DIR/recent.jsonl"
+```
+
+Expect `1 new events, 0 duplicates.` Run only the last `docker exec` command again to see the same watch counted as a duplicate.
+
+### Import your own file
+
+Use the [same JSONL format](#prepare-a-watch-file), with up to 100,000 distinct event IDs per file. Each timestamp must be less than 28 days old and at most five minutes ahead of the server clock. Replace `$HOME/private/history.jsonl` with your file’s path.
 
 ```sh
 docker exec -i open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"

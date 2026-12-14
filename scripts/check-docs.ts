@@ -67,8 +67,34 @@ assert.deepEqual(readFileSync(join(root, 'openapi.yaml')), readFileSync('openapi
 // Translated guides must keep the same examples, reference tables and diagrams.
 function content(page: string) {
   const html = readFileSync(join(root, page), 'utf8')
+  const snippets = [...html.matchAll(/ data-code="([^"]*)"/gu)].map((match) => match[1])
+  // Localized prompts share API terms. Executable snippets must match byte for byte.
+  if (page === 'index.html' || page === 'ko/index.html') {
+    const prompt = snippets.shift()
+    for (const term of [
+      'OpenRecommender',
+      'API_KEY',
+      'ADMIN_KEY',
+      'film-A',
+      'film-B',
+      'film-C',
+      'u7',
+      'u9',
+    ]) {
+      assert.ok(prompt?.includes(term), page + ' prompt needs ' + term)
+    }
+  }
+  if (page.endsWith('api/index.html')) {
+    const prompt = snippets.pop()
+    for (const term of ['openapi.yaml', 'POST /v1/events', 'POST /v1/recommendations', 'film-A']) {
+      assert.ok(prompt?.includes(term), page + ' prompt needs ' + term)
+    }
+  }
+  if (page.endsWith('troubleshooting/index.html')) {
+    assert.ok(snippets.pop()?.includes('OpenRecommender'), page + ' needs a diagnostic prompt')
+  }
   return {
-    snippets: [...html.matchAll(/ data-code="([^"]*)"/gu)].map((match) => match[1]),
+    snippets,
     rows: html.match(/<tr[ >]/gu)?.length,
     diagrams: html.match(/<figure class="guide-figure /gu)?.length,
   }

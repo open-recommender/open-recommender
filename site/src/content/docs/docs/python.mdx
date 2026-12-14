@@ -3,56 +3,82 @@ title: Python
 description: Embed the recommendation engine or connect to a server from Python.
 ---
 
+import LocalServer from './_LocalServer.astro'
+
+Use the embedded example to fit a model directly from watch histories. Use the server example to send watches to a running OpenRecommender server.
+
 ## Install from source
 
-Python v0.5.0 supports CPython 3.10–3.14. Install from a checkout of `main` with Rust 1.100.1 and Python's pip available. The package has not been published to a registry.
+Use Git, CPython 3.10–3.14 with pip, and Rust 1.100.1 or later. Python package v0.5.0 is unpublished. Run the commands in Bash or Zsh to install it from source in a virtual environment.
 
 ```sh
 git clone --branch main https://github.com/open-recommender/open-recommender.git
 cd open-recommender
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install ./python
 ```
 
 ## Embed the engine
 
-Fit a model from ordered histories and request unseen item IDs. `profile='ml1m'` selects the MovieLens 1M settings.
+Save this as `recommend.py` and run `python recommend.py` in the same terminal. The model learns from two viewers who watched `B` and `C` after `A`. The `ml1m` profile selects the MovieLens 1M settings.
 
 ```python
 from open_recommender import Recommender
 
 model = Recommender.fit([['A', 'B'], ['A', 'C']], profile='ml1m')
 print(model.recommend(['A'], limit=2, excluded=[]))  # ['C', 'B']
-scored = model.recommend_with_scores(['A'], limit=2, excluded=[])
+print(model.recommend_with_scores(['A'], limit=2, excluded=[]))
 ```
+
+**Why does C come first?** B and C each follow A once, so their scores tie. The engine breaks ties using the item IDs. Change the first history to `['A', 'B', 'C']` and run again. B now scores higher and moves into first place.
 
 `recommend_with_scores` returns a list of `(item_id, score)` tuples. Pass IDs in `excluded` to omit them. Python manages the model's lifetime automatically.
 
 Save the model bytes and restore them later. Keep histories separately because the model omits them. Load only trusted files. The checksum detects corruption but does not authenticate their source.
 
+Save this as `restore.py` and run `python restore.py`. It saves and restores the model, then prints `['C', 'B']`.
+
 ```python
 from pathlib import Path
 
-Path('model.bin').write_bytes(model.serialize())
-model = Recommender.deserialize(Path('model.bin').read_bytes())
+from open_recommender import Recommender
+
+model = Recommender.fit([['A', 'B'], ['A', 'C']], profile='ml1m')
+path = Path('model.bin')
+path.write_bytes(model.serialize())
+restored = Recommender.deserialize(path.read_bytes())
+print(restored.recommend(['A'], limit=2))
 ```
 
 ## Connect to a server
 
-Set `API_KEY` in the backend environment to the server’s application key.
+<LocalServer />
 
-The HTTP client records watches and requests recommendations from a running server. See the [quickstart](../#run-locally) to start one and configure keys.
+In the same terminal, save this as `watch.py` and run `python watch.py`. For an existing test server, export its application key as `API_KEY` and its address as `RECOMMENDER_URL`.
 
 ```python
 import os
 
 from open_recommender import OpenRecommender, RecommendationError
 
-client = OpenRecommender(base_url='http://127.0.0.1:8787', api_key=os.environ['API_KEY'])
+client = OpenRecommender(
+    base_url=os.environ.get('RECOMMENDER_URL', 'http://127.0.0.1:8787'),
+    api_key=os.environ['API_KEY'],
+)
 try:
     event = client.track('viewer-42', 'film-A')
     items = client.recommend('viewer-42', limit=2)
 except RecommendationError as error:
     print(error.status, error.code, error.request_id, error.reset_at)
+    raise
+else:
+    print(event)
+    print(items)
 ```
 
+On a fresh test server, expect an event ID and `duplicate: False`, followed by `['film-B', 'film-C']`. Recording the watch removes `film-A` from the results.
+
 `track` returns a dictionary containing `eventId` and `duplicate`; it accepts optional `event_id` and `watched_at` keyword arguments. `recommend` returns a list of IDs and accepts an optional `idempotency_key`. Set `timeout` on the client to change the default five-second timeout. HTTP is permitted only for exact loopback hosts; use HTTPS for remote servers. Keep the API key in backend configuration, not client code.
+
+See the [video service guide](../integration/) for the catalog lookup and access checks you can apply to these IDs.

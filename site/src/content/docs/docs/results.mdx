@@ -7,7 +7,7 @@ import Latency from './_Latency.astro'
 import { LinkButton } from 'starlight-theme-black/components'
 import { Aside } from '@astrojs/starlight/components'
 
-PCTM predicted the next video in its top ten for **247 more viewers** than seven-day popularity did. Both methods predicted the same 19,183 returning viewers on KuaiRand-Pure.
+We asked two kinds of recommender to guess what each of 19,183 returning viewers would watch next in the KuaiRand-Pure dataset. Popularity uses recent watch counts. PCTM uses patterns in watch order and each viewer’s own history. PCTM put the actual next video in its top ten for **1,397 viewers**, versus **1,150** for seven-day popularity, a difference of 247 viewers.
 
 | Ranking              |  Hits | Hit@10 | NDCG@10 |
 | -------------------- | ----: | -----: | ------: |
@@ -15,7 +15,7 @@ PCTM predicted the next video in its top ten for **247 more viewers** than seven
 | Seven-day popularity | 1,150 |  5.99% | 0.03067 |
 | One-day popularity   | 1,139 |  5.94% | 0.02632 |
 
-A hit means the next video was anywhere in the ten suggestions. NDCG gives more credit for placing it near the top. These offline scores cannot tell us how many people would click.
+Hit@10 is the share of viewers whose next video appeared anywhere in the ten suggestions. NDCG@10 also rewards putting that video higher on the list. The gain in Hit@10 was 1.29 percentage points. These tests use past watches. Measuring changes in clicks or watch time would require an experiment with live viewers.
 
 ## When popularity won
 
@@ -60,7 +60,7 @@ node benchmarks/latency.ts
 
 ## What counted?
 
-We trained on 353,332 watches in the 14 days before April 22, 2022 (UTC+8). For each of 20,448 viewers in the next 14 days, we took the first watch. We excluded 1,190 viewers without prior history, 68 whose target was outside the catalog and 7 who repeated a video. We never substituted a later watch.
+For the comparison at the top of this page, we trained on 353,332 watches in the 14 days before April 22, 2022 (UTC+8). The test used the server’s MovieLens 1M ranking settings and its own 14-day training window. For each of 20,448 viewers in the next 14 days, we took the first watch. We excluded 1,190 viewers without prior history, 68 whose target was outside the catalog and 7 who repeated a video. We never substituted a later watch.
 
 <Aside title="When to keep popularity">
   In a separate test on later dates, none of three samples of 5,000 watches and only one of three
@@ -83,11 +83,11 @@ We replayed 14,415 KuaiRand-Pure watches from April 28, May 1 and May 5, 2022 in
 | Trained six days earlier    |        1,167 | 0.04180 |
 | Hourly seven-day popularity |          839 | 0.02939 |
 
-With the same history updates, the fresh model caught 107 more targets than the older model. Three days of observations cannot establish an optimal schedule. [See daily results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/replay.json)
+With the same history updates, the model trained at midnight caught 107 more targets. It also trained on more watches, so this test does not isolate the effect of training more recently. Three days of observations are too few to choose a refresh schedule. [See daily results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/replay.json)
 
 ## Did we reproduce the paper’s rankings?
 
-We used the paper’s splits and settings for three Amazon datasets. The target is the next product interaction. Rust and Wasm matched Spotify Research’s Python implementation on Linux x86-64 for **all 77,215 ordered top tens**.
+This test checks whether the engine implements the paper’s ranking method. We used each Amazon dataset’s own training and test split and settings from the paper. The target is the next product interaction. The Rust and Wasm engines matched the original Spotify Research Python code on Linux x86-64 for **all 77,215 ordered top-ten lists**.
 
 | Dataset | Lists compared | NDCG@10 |  Paper |
 | ------- | -------------: | ------: | -----: |

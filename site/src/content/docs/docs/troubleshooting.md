@@ -3,9 +3,14 @@ title: Troubleshooting
 description: Diagnose a self-hosted OpenRecommender server and verify fixes for empty results, missing models, rejected requests and Docker startup failures.
 ---
 
-Start by checking whether your OpenRecommender server can read its project. Use curl in Bash or Zsh. The example assumes a local server on port 8787. For a remote server, use its HTTPS URL.
+If the server never started, jump to [Docker startup](#docker-will-not-start). If it’s running, check status or choose the symptom you see.
 
-Use the shell that started the server or export the same keys from your secret manager. `API_KEY` is for `/v1` and `ADMIN_KEY` is for `/admin`. If you started without an admin key, restart with a distinct `ADMIN_KEY` and the original database.
+- [The list is empty](#empty-results)
+- [Recommendations aren’t personalized](#no-personalized-results)
+- [The server rejected a request](#rejected-requests) · [A retry returns 409](#conflicting-retries)
+- [History appears missing after a restart](#missing-history-after-restart)
+
+**First status check.** The curl command uses a local server on port 8787 and a Bash or Zsh terminal. Use the server’s HTTPS URL for a remote project. Run it in the terminal that started the server or load the same `ADMIN_KEY` from your secret manager. If you started without an admin key, set a distinct admin key and restart with the original database.
 
 ```sh
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8787/admin/status \
@@ -25,27 +30,33 @@ HTTP 200 with `"items":[]` and `"strategy":"empty"` means no candidate qualified
 `PUT /admin/seed` replaces the entire starter list. The next two examples write test data and enable training. Keep them off your live project.
 :::
 
-If you have the `open-recommender:local` Docker image, start a disposable server with no production volume. Otherwise use a fresh test server and adjust `TEST_URL` and the keys to match.
+The next block starts a separate Docker test server on port 8791. If you need the image, follow the image setup in the [API walkthrough](../api/). Keep this terminal open for the test. The new test keys are stored in `TEST_API_KEY` and `TEST_ADMIN_KEY`, so your existing shell keys stay available.
 
 ```sh
-docker run --rm -d --name recommender-test -p 127.0.0.1:8791:8787 \
-  -e API_KEY -e ADMIN_KEY open-recommender:local
+generate_test_key() {
+  docker run --rm open-recommender:local node -p 'require("node:crypto").randomBytes(32).toString("hex")'
+}
+TEST_API_KEY=$(generate_test_key)
+TEST_ADMIN_KEY=$(generate_test_key)
+API_KEY="$TEST_API_KEY" ADMIN_KEY="$TEST_ADMIN_KEY" \
+  docker run --rm -d --name recommender-test -p 127.0.0.1:8791:8787 \
+    -e API_KEY -e ADMIN_KEY open-recommender:local
 
 TEST_URL=http://127.0.0.1:8791
 curl -fsS -w '\n' --retry 5 --retry-all-errors --retry-delay 1 \
-  -H "Authorization: Bearer $ADMIN_KEY" "$TEST_URL/admin/status"
+  -H "Authorization: Bearer $TEST_ADMIN_KEY" "$TEST_URL/admin/status"
 ```
 
 Check that the new test server reports `usage.items` as zero. In the same shell, set a starter list and request two videos.
 
 ```sh
 curl -sS -w '\nHTTP %{http_code}\n' -X PUT "$TEST_URL/admin/seed" \
-  -H "Authorization: Bearer $ADMIN_KEY" \
+  -H "Authorization: Bearer $TEST_ADMIN_KEY" \
   -H "Content-Type: application/json" \
   -d '{"items":["film-B","film-C"]}'
 
 curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
-  -H "Authorization: Bearer $API_KEY" \
+  -H "Authorization: Bearer $TEST_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"userId":"viewer","limit":2}'
 ```
@@ -68,7 +79,7 @@ On the fresh test server from [Empty results](#empty-results), record `film-A` f
 WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 record_watch() {
   curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/events" \
-    -H "Authorization: Bearer $API_KEY" \
+    -H "Authorization: Bearer $TEST_API_KEY" \
     -H "Content-Type: application/json" --data @- <<JSON
 {"eventId":"$1","userId":"$2","itemId":"$3","watchedAt":"$WATCHED_AT"}
 JSON
@@ -79,10 +90,10 @@ record_watch play-3 peer film-C
 record_watch play-4 peer film-B
 
 curl -sS -w '\nHTTP %{http_code}\n' -X POST "$TEST_URL/admin/train" \
-  -H "Authorization: Bearer $ADMIN_KEY"
+  -H "Authorization: Bearer $TEST_ADMIN_KEY"
 
 curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
-  -H "Authorization: Bearer $API_KEY" \
+  -H "Authorization: Bearer $TEST_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"userId":"viewer","limit":2}'
 ```
@@ -110,7 +121,7 @@ HTTP 409 with `idempotency_conflict` means you reused an ID with different input
 
 ## Docker will not start
 
-Run `docker ps -a` to check for an existing container or port conflict. If port 8787 is busy, change the mapping to `-p 127.0.0.1:8790:8787` and use port 8790 in your requests.
+Run `docker ps -a` to look for a container with the same name and check the ports on running containers. If your start command reports that the port is already allocated, use a free host port. If port 8787 is busy, change the mapping to `-p 127.0.0.1:8790:8787` and use port 8790 in your requests.
 
 If the container exits immediately, rerun your start command without `-d` to see the error. Check that `API_KEY` is set, the two keys are distinct and the data volume is writable. Repeat the status check and expect HTTP 200.
 
@@ -119,3 +130,11 @@ If the container exits immediately, rerun your start command without `-d` to see
 `usage.events` and `usage.recommendations` reset each UTC month. A zero count alone does not prove data loss. Compare `usage.items` and a known viewer’s recommendations with the previous project.
 
 If you opened an unexpected empty database, stop writes. Reconnect the original volume and check `DB_PATH`. Docker defaults to `/data/recommender.sqlite`. If the volume is gone, [restore a verified backup](../operations/#back-up-and-rehearse-a-restore) to a new file. Recheck status and recommendations before resuming traffic.
+
+## Ask a coding assistant to help diagnose
+
+Share the HTTP status and the response’s `code` and `requestId`. If you share logs, include the lines around the error and remove authorization headers, database URLs, and viewer data.
+
+```text
+My local OpenRecommender test server returned this error. Use the status and error code to identify what I should check first. Give me a status command or a check I can run on a separate test container before changing data or settings in the existing project.
+```

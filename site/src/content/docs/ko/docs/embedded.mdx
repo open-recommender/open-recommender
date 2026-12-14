@@ -3,7 +3,6 @@ title: 추천 엔진 내장하기
 description: 시청 기록으로 모델을 학습하고 Node.js 또는 Rust 앱 안에서 추천 순위를 계산합니다.
 ---
 
-import { TabItem, Tabs } from '@astrojs/starlight/components'
 import Scale from '../../docs/_Scale.astro'
 
 앱에서 이미 시청 기록을 저장하고 있다면 추천 엔진을 내장해 앱 안에서 순위를 계산할 수 있습니다. 엔진은 메모리에서 모델을 학습합니다. 앱은 시청 기록을 전달하고 재학습 시점을 정한 뒤, 추천 결과의 ID로 영상 정보를 조회합니다.
@@ -14,40 +13,22 @@ import Scale from '../../docs/_Scale.astro'
 
 ### 패키지 설치
 
-<Tabs>
-<TabItem label="npm">
-
-Node.js 26.15를 사용하세요. npm에 정확한 버전이 표시되면 설치 명령이 이어서 실행됩니다. 조회에 실패하면 소스에서 빌드하세요.
+Git, Node.js 26.15, pnpm 12.29, rustup으로 설치한 Rust 1.100.1 이상이 필요합니다. npm에 아직 패키지가 게시되지 않았으므로 소스에서 빌드합니다. Bash 또는 Zsh에서 아래 명령을 실행하면 별도 실습 폴더에 패키지가 설치됩니다.
 
 ```sh
-npm view @open-recommender/core@0.4.0 version &&
-  npm install --save-exact @open-recommender/core@0.4.0
-```
-
-</TabItem>
-<TabItem label="소스에서 빌드">
-
-`main` 브랜치에서 Node.js ESM 패키지를 빌드합니다. Git, Node.js 26.15, pnpm 12.29, rustup으로 설치한 안정 버전 Rust를 사용하세요.
-
-```sh
-git clone --branch main https://github.com/open-recommender/open-recommender.git
-cd open-recommender
+WORK_DIR=$(mktemp -d)
+git clone --branch main https://github.com/open-recommender/open-recommender.git "$WORK_DIR/open-recommender"
+cd "$WORK_DIR/open-recommender"
 rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-bindgen-cli --version 0.2.130
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm build:engine
 pnpm build:core
-npm pack ./core --ignore-scripts
+mkdir "$WORK_DIR/app"
+npm pack ./core --ignore-scripts --pack-destination "$WORK_DIR/app"
+cd "$WORK_DIR/app"
+npm install ./open-recommender-core-0.4.0.tgz
 ```
-
-앱 디렉터리에서 압축 파일을 설치하세요. 아래 경로는 `npm pack`으로 생성한 파일의 실제 경로로 바꾸세요.
-
-```sh
-npm install /path/to/open-recommender-core-0.4.0.tgz
-```
-
-</TabItem>
-</Tabs>
 
 ### 모델 학습 및 추천
 
@@ -71,9 +52,13 @@ try {
 }
 ```
 
+**왜 C가 먼저 나올까요?** 이 예제에서는 A 다음에 B와 C가 각각 한 번 나와 점수가 같습니다. 동점일 때는 영상 ID로 순서를 정합니다. 첫 번째 기록을 `['A', 'B', 'C']`로 바꾸고 다시 실행하면 B의 점수가 높아져 B가 먼저 나옵니다.
+
 한 번 학습한 모델은 여러 요청에 재사용할 수 있습니다. 모델 사용을 마치면 `dispose()`를 호출해 Wasm 리소스를 해제하세요. `recommendWithScores()`는 영상 ID와 순위 계산에 사용한 점수를 `[string, number][]`로 반환합니다. Wasm을 로드한 뒤에는 호출한 스레드에서 학습과 추천 순위 계산이 이루어집니다. 작업량이 많다면 워커 스레드에서 실행할 수 있습니다.
 
 ### 저장과 복원
+
+아래 예제를 `restore.mjs`로 저장하고 `node restore.mjs`를 실행하세요. `model.bin`에 모델을 저장했다가 다시 불러와 같은 추천 결과를 출력합니다.
 
 모델은 Node.js와 Rust에서 함께 쓸 수 있는 버전이 지정된 바이너리로 저장할 수 있습니다. 크기 제한은 64 MiB이며 SHA-256 체크섬으로 무결성을 확인합니다. 체크섬은 출처를 인증하지 않으므로 신뢰할 수 있는 파일만 역직렬화하세요. 바이너리에는 시청자별 시청 기록이 포함되지 않습니다. 추천과 재학습에 필요한 기록은 별도로 보관하세요.
 
@@ -112,28 +97,15 @@ Apple M4 Pro와 Node 26.15에서 가상 영상을 10편씩 묶어 학습했습�
 
 ## Rust
 
-<Tabs>
-<TabItem label="crates.io">
-
-crates.io에 정확한 버전이 표시되면 앱에 의존성이 추가됩니다. 조회에 실패하면 Git 의존성을 사용하세요.
+Git과 Rust 1.100.1 이상이 필요합니다. crates.io에 아직 패키지가 게시되지 않았으므로 Git 의존성을 추가합니다. 새 실습 폴더를 만든 뒤 명령을 실행하세요.
 
 ```sh
-cargo info recommender-engine@0.4.0 --registry crates-io &&
-  cargo add recommender-engine@=0.4.0
+cargo new recommender-demo
+cd recommender-demo
+cargo add recommender-engine --git https://github.com/open-recommender/open-recommender.git --branch main
 ```
 
-</TabItem>
-<TabItem label="Git">
-
-앱의 `Cargo.toml`에 Git 의존성을 추가하고 `Cargo.lock`을 커밋해 사용할 커밋을 고정하세요.
-
-```toml
-[dependencies]
-recommender-engine = { git = "https://github.com/open-recommender/open-recommender.git", branch = "main", version = "=0.4.0" }
-```
-
-</TabItem>
-</Tabs>
+`src/main.rs`의 내용을 아래 코드로 바꾸고 `cargo run`을 실행하세요. 프로젝트에 `Cargo.lock`을 커밋하면 이번에 받은 버전을 다시 사용할 수 있습니다.
 
 ```rust
 use recommender_engine::{Pctm, Profile};
@@ -151,6 +123,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 `C`, `B` 순서로 각 영상의 점수가 함께 출력됩니다. 결과의 영상 ID는 모델이 보유한 문자열을 참조합니다.
 
 ### 저장과 복원
+
+아래 코드로 `src/main.rs`의 내용을 바꾸고 `cargo run`을 실행하세요. `model.bin`을 저장하고 복원한 뒤 추천 결과를 다시 출력합니다.
 
 같은 바이너리를 Rust에서도 저장하고 불러올 수 있습니다. `model.serialize()`와 `Pctm::deserialize(&bytes)`는 실패 시 `String` 오류를 반환합니다. 신뢰할 수 있는 파일만 불러오고 시청 기록은 별도로 보관하세요.
 

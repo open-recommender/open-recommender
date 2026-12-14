@@ -9,21 +9,15 @@ import LocalServer from '../../docs/_LocalServer.astro'
 
 ## 테스트 카탈로그 준비
 
-새 OpenRecommender 테스트 서버를 시작하고 기본 추천 목록에 `film-A`, `film-B`, `film-C`를 넣으세요. 서버 실행과 목록 설정 명령은 [API 가이드](../api/)에서 확인할 수 있습니다. [SDK 설치 안내](../sdk/)에 따라 Node.js 26 백엔드 프로젝트에 SDK를 설치하세요.
+[SDK 설치](../sdk/)의 명령으로 Node.js 26.15 실습 앱을 준비하세요. 아래 설정을 펼쳐 새 테스트 서버를 시작하고 기본 추천 목록을 등록하세요. 서버 설정을 마친 뒤 SDK 설치에서 만든 앱 폴더로 돌아가려면 `cd "$APP_DIR"`를 실행하세요.
 
 <LocalServer />
 
-시청 기록, 기본 추천 목록, 카탈로그 조회에는 같은 동영상 ID를 사용하세요. 이 예제에서는 아래 세 동영상을 사용합니다. 세 번째 동영상은 추천 ID가 반환되더라도 서비스에서 재생할 수 없는 경우를 확인하기 위해 숨김 처리합니다.
-
-| 카탈로그 ID | 제목           | 공개 상태 |
-| ----------- | -------------- | --------- |
-| `film-A`    | Forest Walk    | 공개      |
-| `film-B`    | River Crossing | 공개      |
-| `film-C`    | Night Sky      | 숨김      |
+아래 예제는 작은 서비스 카탈로그를 코드로 만듭니다. `film-A`와 `film-B`는 재생할 수 있고 `film-C`는 숨겨져 있습니다. 서비스 카탈로그와 기본 추천 목록, 시청 기록에 같은 동영상 ID를 사용합니다.
 
 ## 시청 기록을 보내고 다음 동영상 고르기
 
-백엔드 프로젝트에서 아래 코드를 `next.mts`로 저장하세요. 서버의 `API_KEY`를 환경 변수로 설정하고 `node next.mts`를 실행합니다. 테스트 서버의 주소가 로컬 기본값과 다르면 `RECOMMENDER_URL`을 설정하세요.
+앱 폴더에 아래 코드를 `next.mts`로 저장하고 서버 설정을 실행한 터미널에서 `node next.mts`를 실행하세요. 기존 테스트 서버를 사용한다면 서버의 애플리케이션 키를 `API_KEY`에, 서버 주소를 `RECOMMENDER_URL`에 내보내세요.
 
 ```ts title="next.mts"
 import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
@@ -78,6 +72,8 @@ console.log(await upNext(watch.userId, request))
 ```
 
 결과는 `[{ id: 'film-B', title: 'River Crossing' }]`입니다. OpenRecommender는 방금 시청한 `film-A`를 제외합니다. 백엔드는 숨김 상태인 `film-C`를 걸러내고 나머지 동영상의 순서를 유지합니다. 실제 서비스에서는 카탈로그를 조회할 때 게시 상태와 시청자의 재생 권한도 확인하세요. 표시할 수 있는 동영상이 적으면 목록을 짧게 보여 주고, 하나도 없으면 목록을 숨기세요.
+
+출력을 확인한 뒤 `film-C`의 `hidden`을 `false`로 바꾸고 다시 실행해 보세요. 이제 목록에 `Night Sky`도 표시됩니다. 실제 앱에서는 예제의 `Map`을 카탈로그 조회 코드로 바꾸면 됩니다.
 
 ## 재시도와 시청자 정보 보호
 

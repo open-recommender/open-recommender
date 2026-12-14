@@ -4,81 +4,39 @@ description: Install the server-side client in a separate Node.js app, track a w
 ---
 
 import LocalServer from './_LocalServer.astro'
-import { TabItem, Tabs } from '@astrojs/starlight/components'
 
 Use the OpenRecommender TypeScript client in your backend to record a watch with `track()` and get two video IDs with `recommend()`. Keep `API_KEY` on the server.
 
 ## Install the SDK
 
-<Tabs>
-<TabItem label="npm">
-
-Use Node.js 26.15. From your app directory, check for the exact version before installing it. If the lookup fails, build from source or use the checksum-verified v0.1.0 download.
+Use Git, Node.js 26.15, and pnpm 12.29. SDK v0.4.0 is unpublished on npm. Run these commands in Bash or Zsh to create a practice folder and package the SDK from source.
 
 ```sh
-npm view @open-recommender/sdk@0.4.0 version &&
-  npm install --save-exact @open-recommender/sdk@0.4.0
-```
-
-</TabItem>
-<TabItem label="v0.1.0 release">
-
-Use curl and shasum in Bash or Zsh to download and verify the v0.1.0 archive.
-
-```sh
-APP_DIR=$(mktemp -d)
-release=https://github.com/open-recommender/open-recommender/releases/download/v0.1.0
-curl -fsSL "$release/sdk.tgz" -o "$APP_DIR/sdk.tgz" &&
-  curl -fsSL "$release/SHA256SUMS" -o "$APP_DIR/SHA256SUMS" &&
-  (cd "$APP_DIR" && grep '  sdk\.tgz$' SHA256SUMS | shasum -a 256 -c -)
-```
-
-</TabItem>
-<TabItem label="Build from source">
-
-Use Git and pnpm 12.29. If you already have a checkout, run the install and pack commands from its root.
-
-```sh
-git clone https://github.com/open-recommender/open-recommender.git
-cd open-recommender
+WORK_DIR=$(mktemp -d)
+APP_DIR="$WORK_DIR/app"
+mkdir "$APP_DIR"
+git clone --branch main https://github.com/open-recommender/open-recommender.git "$WORK_DIR/open-recommender"
+cd "$WORK_DIR/open-recommender"
 pnpm install --frozen-lockfile --ignore-scripts
-APP_DIR=$(mktemp -d)
 pnpm --filter @open-recommender/sdk pack --out "$APP_DIR/sdk.tgz"
 ```
 
-</TabItem>
-</Tabs>
-
 ### Install from the archive
-
-After the checksum passes or the build finishes, install in the temporary directory. For an existing project, copy `sdk.tgz` into the project and run the install command there.
-
-<Tabs>
-<TabItem label="npm">
 
 ```sh
 cd "$APP_DIR"
 npm install ./sdk.tgz
 ```
 
-</TabItem>
-<TabItem label="pnpm">
-
-```sh
-cd "$APP_DIR"
-pnpm add ./sdk.tgz
-```
-
-</TabItem>
-</Tabs>
+Your terminal is now in `$APP_DIR`. Save the example file there. For an existing backend, copy `sdk.tgz` into your project and run `npm install ./sdk.tgz` there.
 
 ## Record a watch
 
 <LocalServer />
 
-For an existing test server, export its `API_KEY` in the current shell and set `baseUrl` below to its address. The local setup above sets the key and uses the example address.
+In the terminal where you started the server, run `cd "$APP_DIR"` to return to the app directory. For an existing test server, export its application key as `API_KEY` and its address as `RECOMMENDER_URL`.
 
-Save this as `watch.mts` in the app directory. It records viewer `u8` watching `film-A` and prints the next two IDs.
+Save this as `watch.mts` in the app directory. It records viewer `u8` watching `film-A` and prints up to two recommended IDs.
 
 ```ts title="watch.mts"
 import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
@@ -87,7 +45,7 @@ const apiKey = process.env.API_KEY
 if (!apiKey) throw new Error('Set API_KEY in the server environment')
 
 const client = new OpenRecommender({
-  baseUrl: 'http://127.0.0.1:8787',
+  baseUrl: process.env.RECOMMENDER_URL ?? 'http://127.0.0.1:8787',
   apiKey,
 })
 
@@ -127,3 +85,5 @@ For recommendations, reuse `userId`, `limit` and `idempotencyKey` to count the r
 ## Handle errors
 
 `RecommendationError` exposes the HTTP `status` and error `code`. It also includes `requestId` and `resetAt` when the server supplies them. For a quota error, use `resetAt` to find when the quota resets. A network failure or timeout that persists after retry can surface as the original error. [See API errors](../api/#errors).
+
+Follow the [video service example](../integration/) to turn returned IDs into videos your app can display.

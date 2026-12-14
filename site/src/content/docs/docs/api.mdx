@@ -7,13 +7,15 @@ import { Tabs, TabItem } from '@astrojs/starlight/components'
 import { LinkButton } from 'starlight-theme-black/components'
 import LocalServer from './_LocalServer.astro'
 
-Record `u7` watching `film-A`, then ask for recommendations. The next list excludes `film-A` even before you train a model.
+Follow this walkthrough to record a watch for `u7` and check that `film-A` drops out of their recommendations. You can do this before training a model.
 
-For a fresh test, expand the setup below and run the commands. They start a local server at `http://127.0.0.1:8787` with a temporary database and a starter list of `film-A`, `film-B` and `film-C`. Run the examples in the same shell.
+**Before you start.** You’ll need Git, Docker and curl. Expand the setup and run the commands in one Bash or Zsh terminal. This gives you a temporary server at `http://127.0.0.1:8787` and a starter list of `film-A`, `film-B`, and `film-C`. Paste the walkthrough commands into the same terminal.
 
 <LocalServer />
 
-Already running a server? Use a test project, replace the local URL and export `API_KEY` and `ADMIN_KEY` in your shell. You’ll need curl. Results and usage depend on existing data. Keep both keys on the server and use HTTPS for remote connections.
+If you already have a server, use a separate test project. Replace the example URL with the test server’s address and export `API_KEY` and `ADMIN_KEY` in your terminal. Use HTTPS for remote connections. Existing test data can change the results and usage counts.
+
+[Record a watch](#record-a-watch) · [Recommend videos](#recommend-videos) · [Admin operations](#admin-operations) · [Errors](#errors)
 
 | Routes   | Authorization header                | Body limit |
 | -------- | ----------------------------------- | ---------- |
@@ -34,19 +36,21 @@ IDs are case-sensitive strings of 1–128 UTF-8 bytes without NUL characters. Us
 
 ## Record a watch
 
-`POST /v1/events`
+`POST /v1/events` records one playback from your backend. Select **curl** to run the example. The **JSON** tab shows the body you’d send from your own code.
 
-Run the curl command once to record `u7` watching `film-A` now. Expect HTTP 201 and `duplicate: false`. To retry, keep `WATCHED_AT` unchanged and repeat only the curl command.
+Run the curl command once to record `u7` watching `film-A` now. Expect HTTP 201 and `duplicate: false`. To retry, keep `EVENT_ID` and `WATCHED_AT` unchanged and repeat only the curl command.
 
 <Tabs>
 <TabItem label="curl">
 
 ```sh
 WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+EVENT_ID="play-$(date +%s)-$$-$RANDOM"
+
 curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8787/v1/events \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" --data @- <<JSON
-{"eventId":"play-981","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+{"eventId":"$EVENT_ID","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
 JSON
 ```
 
@@ -202,3 +206,12 @@ Use the response `code` and `requestId` for diagnosis. The SDK retries a transie
 | 409         | Restore the original request body or choose a new key for a new operation         |
 | 429         | Check configured usage or catalog limits. Wait until `resetAt` when provided      |
 | 503         | Retry `/v1` briefly with unchanged inputs. Check status before repeating training |
+
+## Connect your backend with a coding assistant
+
+Copy this prompt, including the OpenAPI link. Use sample values for the conversation and enter credentials through your server environment.
+
+```text
+https://open-recommender.github.io/open-recommender/openapi.yaml
+Find the backend code that handles completed watches and the screen that displays recommendations. Record a test watch with POST /v1/events and get video IDs with POST /v1/recommendations. Use my existing catalog to display titles and thumbnails. Read the key from the backend environment and reuse the event ID and watch timestamp on retries. Give me a local test that checks that film-A disappears after a watch.
+```
