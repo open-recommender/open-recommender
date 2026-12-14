@@ -60,6 +60,12 @@ jobs:
       - run: pnpm build:docs
       - run: pnpm check
       - run: pnpm test
+      - name: Verify 1,000 fresh and reused HTTP connections
+        env:
+          BENCH_CONCURRENCY: '1000'
+        run: |
+          BENCH_CONNECTIONS=fresh node benchmarks/http.ts
+          BENCH_CONNECTIONS=reuse node benchmarks/http.ts
       - run: bash scripts/pack-embedded.sh
       - run: bash scripts/pack-python.sh
       - name: Retain checked Python distributions

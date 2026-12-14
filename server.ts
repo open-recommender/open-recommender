@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { serve } from '@hono/node-server'
+import { listen } from './api/listen.ts'
 import { createApp } from './api/app.ts'
 import { openSqlite } from './api/sqlite.ts'
 import { loadEngine } from './runtime/engine.ts'
@@ -58,7 +58,8 @@ const timer = setInterval(() => {
 }, 3_600_000)
 timer.unref()
 
-const server = serve({ fetch: app.fetch, port, hostname }, () => {
+const server = listen(app, hostname, port)
+server.once('listening', () => {
   process.stdout.write(`OpenRecommender listening on ${hostname}:${port}\n`)
 })
 function stop() {
