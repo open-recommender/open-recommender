@@ -10,7 +10,7 @@ await test('server secrets require a trusted transport', () => {
 })
 
 await test('tracking preserves event identity across an uncertain write', async () => {
-  const bodies: unknown[] = []
+  const bodies: string[] = []
   const client = new OpenRecommender({
     baseUrl,
     apiKey,
@@ -23,10 +23,41 @@ await test('tracking preserves event identity across an uncertain write', async 
       return Response.json({ duplicate: true })
     },
   })
-  const result = await client.track('user', 'video')
+  const result = await client.track('user', 'item')
   assert.ok(result.duplicate)
   assert.equal(bodies.length, 2)
   assert.equal(bodies[0], bodies[1])
+  const body: unknown = JSON.parse(bodies[0] ?? '')
+  assert.ok(body && typeof body === 'object' && 'occurredAt' in body)
+  assert.equal(typeof body.occurredAt, 'string')
+  const occurredAt = String(body.occurredAt)
+  assert.equal(new Date(occurredAt).toISOString(), occurredAt)
+  assert.deepEqual(body, { eventId: result.eventId, occurredAt, userId: 'user', itemId: 'item' })
+})
+
+await test('tracking accepts either timestamp option and always sends occurredAt', async () => {
+  const occurredAt = '2026-12-12T00:00:00.000Z'
+  const bodies: unknown[] = []
+  const client = new OpenRecommender({
+    baseUrl,
+    apiKey,
+    fetch: async (input, init) => {
+      bodies.push(await new Request(input, init).json())
+      return Response.json({ duplicate: false })
+    },
+  })
+  await client.track('user', 'item', { eventId: 'current', occurredAt })
+  // oxlint-disable-next-line typescript/no-deprecated -- Exercise the legacy option.
+  await client.track('user', 'item', { eventId: 'legacy', watchedAt: occurredAt })
+  await assert.rejects(
+    // oxlint-disable-next-line typescript/no-deprecated -- Check that the two options conflict.
+    client.track('user', 'item', { occurredAt, watchedAt: occurredAt }),
+    /Pass only one of occurredAt or watchedAt/u,
+  )
+  assert.deepEqual(bodies, [
+    { eventId: 'current', occurredAt, userId: 'user', itemId: 'item' },
+    { eventId: 'legacy', occurredAt, userId: 'user', itemId: 'item' },
+  ])
 })
 
 await test('recommendation retries carry one idempotency key', async () => {

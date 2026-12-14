@@ -12,8 +12,8 @@ const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', 
 const apiKey = 'test.api'
 const adminKey = 'test.admin'
 
-function event(userId: string, itemId: string, eventId: string, watchedAt = NOW) {
-  return { userId, itemId, eventId, watchedAt: new Date(watchedAt).toISOString() }
+function event(userId: string, itemId: string, eventId: string, occurredAt = NOW) {
+  return { userId, itemId, eventId, occurredAt: new Date(occurredAt).toISOString() }
 }
 
 function assertRecommendation(result: { status: number; body: unknown }, expected: Recommendation) {
@@ -66,6 +66,39 @@ function setup(t: TestContext, limits: Limits = {}) {
       request('/v1/recommendations', { userId, limit }, key),
   }
 }
+
+await test('both timestamp spellings share one event identity and only one may be supplied', async (t) => {
+  const { track, store } = setup(t)
+  const fields = { eventId: 'order-1', userId: 'buyer', itemId: 'dripper' }
+  const occurredAt = new Date(NOW).toISOString()
+  const watchedAt = '2026-12-13T09:00:00+09:00'
+  const invalidTimes = [
+    {},
+    { occurredAt, watchedAt },
+    { occurredAt: null, watchedAt },
+    { createdAt: occurredAt },
+  ]
+  const responses = await Promise.all(invalidTimes.map((time) => track({ ...fields, ...time })))
+  for (const response of responses) {
+    assert.deepEqual(response, {
+      status: 400,
+      body: { code: 'invalid_request' },
+    })
+  }
+  assert.equal((await track({ ...fields, watchedAt })).status, 201)
+  assert.deepEqual(await track({ ...fields, occurredAt }), {
+    status: 200,
+    body: { duplicate: true },
+  })
+  assert.equal(
+    (await track({ ...fields, occurredAt: new Date(NOW - 1).toISOString() })).status,
+    409,
+  )
+  const other = { ...fields, eventId: 'order-2' }
+  assert.equal((await track({ ...other, occurredAt })).status, 201)
+  assert.equal((await track({ ...other, watchedAt })).status, 200)
+  assert.equal(store.status(NOW).usage.events, 2)
+})
 
 await test('release scenario: 100 retries, read-after-write, stable charging and immediate blocks', async (t) => {
   const { store, track, recommend, request } = setup(t)
@@ -124,7 +157,7 @@ await test('release scenario: 100 retries, read-after-write, stable charging and
   assert.equal((await track(event('2', 'C', '3'))).status, 200)
 })
 
-await test('opt-in model, immediate personalization and disabling preserve popularity and watches', async (t) => {
+await test('opt-in model, immediate personalization and disabling preserve popularity and interactions', async (t) => {
   const { store, request, track, recommend } = setup(t)
   await request('/admin/seed', { items: ['D', 'B'] })
   assertRecommendation(await recommend('U'), {
@@ -217,7 +250,7 @@ await test('strict ID, limit and timestamp parsing before SQLite writes', async 
   const badLimits = [null, '10', 0, -1, 1.5, 51]
   const invalid = await Promise.all([
     ...badUsers.map((userId) => track({ ...event('U', 'A', 'x'), userId })),
-    ...badDates.map((watchedAt) => track({ ...event('U', 'A', 'x'), watchedAt })),
+    ...badDates.map((occurredAt) => track({ ...event('U', 'A', 'x'), occurredAt })),
     ...badLimits.map((limit) => request('/v1/recommendations', { userId: 'U', limit })),
   ])
   for (const result of invalid) assert.equal(result.status, 400)
@@ -225,7 +258,7 @@ await test('strict ID, limit and timestamp parsing before SQLite writes', async 
   assert.equal((await request('/admin/seed', { items: ['A', 'A'] })).status, 400)
   assert.equal((await track(event('U', 'A', 'x', NOW + 300_000))).status, 201)
   assert.equal(
-    (await track({ ...event('U', 'A', 'x'), watchedAt: '2026-12-13T09:05:00+09:00' })).status,
+    (await track({ ...event('U', 'A', 'x'), occurredAt: '2026-12-13T09:05:00+09:00' })).status,
     200,
   )
   assert.deepEqual(store.status(NOW).usage, { events: 1, recommendations: 0, items: 1 })
@@ -343,8 +376,8 @@ await test('a transition below the first hundred beats an unlinked item with the
   await track(event('single', background, 'single'))
   await track(event('u7', 'source', 'seen'))
   for (const item of ordered.slice(1)) {
-    store.track({ userId: item, itemId: 'source', eventId: 'a' + item, watchedAt: NOW - 1 }, NOW)
-    store.track({ userId: item, itemId: item, eventId: 'b' + item, watchedAt: NOW }, NOW)
+    store.track({ userId: item, itemId: 'source', eventId: 'a' + item, occurredAt: NOW - 1 }, NOW)
+    store.track({ userId: item, itemId: item, eventId: 'b' + item, occurredAt: NOW }, NOW)
   }
   assert.equal((await request('/admin/train')).status, 200)
   for (const itemId of ordered.slice(1, -1)) store.block(itemId)

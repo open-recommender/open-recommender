@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto'
-import { RETENTION, type WatchEvent } from '../api/store.ts'
+import { RETENTION, type InteractionEvent } from '../api/store.ts'
 import { OpenRecommender } from '../sdk/index.ts'
 import { events, InputError } from './events.ts'
 
-type Row = WatchEvent & { position: number }
+type Row = InteractionEvent & { position: number }
 
 function checkRow(row: Row, previous: Row | undefined, now: number) {
-  const { position, userId, itemId, watchedAt } = row
-  if (watchedAt <= now - RETENTION || watchedAt > now + 300_000)
+  const { position, userId, itemId, occurredAt } = row
+  if (occurredAt <= now - RETENTION || occurredAt > now + 300_000)
     throw new InputError(`Timestamp outside retention at line ${position}`)
   if (
     previous &&
-    (previous.userId !== userId || previous.itemId !== itemId || previous.watchedAt !== watchedAt)
+    (previous.userId !== userId || previous.itemId !== itemId || previous.occurredAt !== occurredAt)
   )
     throw new InputError(`Conflicting event at lines ${previous.position} and ${position}`)
 }
@@ -52,9 +52,12 @@ async function adminRequest(baseUrl: string, key: string, action: 'status' | 'tr
 }
 
 async function* upload(client: OpenRecommender, rows: Row[], digest: string) {
-  for (const { position, userId, itemId, eventId, watchedAt } of rows) {
+  for (const { position, userId, itemId, eventId, occurredAt } of rows) {
     try {
-      yield client.track(userId, itemId, { eventId, watchedAt: new Date(watchedAt).toISOString() })
+      yield client.track(userId, itemId, {
+        eventId,
+        occurredAt: new Date(occurredAt).toISOString(),
+      })
     } catch (error) {
       process.stderr.write(
         `Resume at line ${position} with the original file. Append arguments ${position} ${digest}\n`,

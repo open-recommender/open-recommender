@@ -1,6 +1,6 @@
 ---
-title: Evaluate and load watch history
-description: Compare next-video predictions offline, then load recent watches into a running server.
+title: Evaluate and load interaction history
+description: Compare next-item predictions offline, then load recent interactions into a running server.
 ---
 
 import Cutoff from './_Cutoff.astro'
@@ -45,15 +45,15 @@ pnpm build:engine
 
 Paste the block below to create a sample file in a temporary folder. The shell stores its location in `HISTORY_DIR` for the next commands.
 
-Write one [watch event](../api/#record-a-watch) per line in JSONL, with no blank lines or enclosing array. Give each watch a unique `eventId`, use a pseudonymous `userId` and identify the video by `itemId`. Use RFC 3339 timestamps with a time zone for `watchedAt`. Keep real files out of version control.
+The comparison and import commands use the same JSONL format. Write one [interaction](../api/#record-an-interaction) per line, with no blank lines or enclosing array. Give each interaction a unique `eventId`, use a pseudonymous `userId` and identify the item by `itemId`. Set `occurredAt` to the actual interaction time in RFC 3339 format with a time zone. The deprecated `watchedAt` field works in place of `occurredAt`. A record containing both fields is rejected. The examples use video watches. Keep real files out of version control.
 
 ```sh
 HISTORY_DIR=$(mktemp -d)
 cat > "$HISTORY_DIR/history.jsonl" <<'JSON'
-{"eventId":"p1","userId":"u9","itemId":"film-A","watchedAt":"2026-12-06T10:00:00Z"}
-{"eventId":"p2","userId":"u9","itemId":"film-C","watchedAt":"2026-12-06T10:15:00Z"}
-{"eventId":"p3","userId":"u7","itemId":"film-A","watchedAt":"2026-12-07T10:00:00Z"}
-{"eventId":"p4","userId":"u7","itemId":"film-C","watchedAt":"2026-12-08T10:00:00Z"}
+{"eventId":"p1","userId":"u9","itemId":"film-A","occurredAt":"2026-12-06T10:00:00Z"}
+{"eventId":"p2","userId":"u9","itemId":"film-C","occurredAt":"2026-12-06T10:15:00Z"}
+{"eventId":"p3","userId":"u7","itemId":"film-A","occurredAt":"2026-12-07T10:00:00Z"}
+{"eventId":"p4","userId":"u7","itemId":"film-C","occurredAt":"2026-12-08T10:00:00Z"}
 JSON
 ```
 
@@ -137,7 +137,7 @@ The example adds an earlier watch for `u7` in a separate file so that `u7` can t
 
 ```sh
 cat > "$HISTORY_DIR/validation.jsonl" <<'JSON'
-{"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
+{"eventId":"p0","userId":"u7","itemId":"film-D","occurredAt":"2026-12-06T07:00:00Z"}
 JSON
 cat "$HISTORY_DIR/history.jsonl" >> "$HISTORY_DIR/validation.jsonl"
 ```
@@ -176,7 +176,9 @@ This check leaves the server settings unchanged. Also review hits, catalog cover
 
 ## Import recent watches
 
-Importing saves watches on a running server. For your first import, expand the setup below and use the sample on a separate test server. The Docker commands assume a container called `open-recommender` running from `open-recommender:local`. The importer uses the container’s keys to connect on port 8787.
+Upgrade the server before upgrading the TypeScript SDK, Python client or import CLI. They send `occurredAt` even when you supply the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`.
+
+Importing saves interactions on a running server. For your first import, expand the setup below and use the sample on a separate test server. The Docker commands assume a container called `open-recommender` running from `open-recommender:local`. The importer uses the container’s keys to connect on port 8787.
 
 <LocalServer persistent />
 
@@ -186,10 +188,10 @@ Paste this block to create a one-watch file with the current UTC timestamp and s
 
 ```sh
 IMPORT_DIR=$(mktemp -d)
-WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EVENT_ID="sample-$(date +%s)-$$-$RANDOM"
 cat > "$IMPORT_DIR/recent.jsonl" <<JSON
-{"eventId":"$EVENT_ID","userId":"demo-viewer","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+{"eventId":"$EVENT_ID","userId":"demo-viewer","itemId":"film-A","occurredAt":"$OCCURRED_AT"}
 JSON
 
 docker exec -i open-recommender node scripts/import.ts - < "$IMPORT_DIR/recent.jsonl"
@@ -217,7 +219,7 @@ If you use pnpm, run this from the repository root. Export the project’s `API_
 pnpm run import "$HOME/private/history.jsonl"
 ```
 
-The CLI validates the entire file before contacting the server. It reports `new events` and `duplicates`. Repeated event IDs count as duplicates when the viewer, video and timestamp match. Conflicting records stop the upload. Look for `Training completed.` if you requested training.
+The CLI validates the entire file before contacting the server. It reports `new events` and `duplicates`. Repeated event IDs count as duplicates when the user, item and timestamp match. Conflicting records stop the upload. Look for `Training completed.` if you requested training.
 
 ### Resume an interrupted upload
 
@@ -236,4 +238,4 @@ curl -fsS -w '\n' "${BASE_URL:-http://127.0.0.1:8787}/admin/status" \
   -H "Authorization: Bearer $ADMIN_KEY"
 ```
 
-`usage.events` counts new watches received this month in UTC. A non-null `modelVersion` means a model is available. If training alone failed, check the event count and retry [`POST /admin/train`](../api/#admin-operations) with the same admin key and no body. You can leave the uploaded watches in place.
+`usage.events` counts new interactions received this month in UTC. A non-null `modelVersion` means a model is available. If training alone failed, check the event count and retry [`POST /admin/train`](../api/#admin-operations) with the same admin key and no body. You can leave the uploaded watches in place.

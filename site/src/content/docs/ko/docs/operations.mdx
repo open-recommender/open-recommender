@@ -51,7 +51,7 @@ docker run --rm -d --name open-recommender \
   -p 127.0.0.1:8787:8787 -e API_KEY -e ADMIN_KEY -e DATABASE_URL open-recommender:local
 ```
 
-`DATABASE_URL`이 빈 값이거나 유효하지 않으면 서버가 시작되지 않습니다. 서버는 시작할 때 저장소를 선택하며 URL을 바꿔도 기존 데이터가 이동하지 않습니다. 서비스는 자체 데이터베이스를 계속 사용하면서 HTTP로 [시청 이벤트](../api/#시청-기록하기)를 보내거나 [최근 시청 기록을 JSONL로 가져올 수 있습니다](../data/#최근-시청-기록-가져오기).
+`DATABASE_URL`이 빈 값이거나 유효하지 않으면 서버가 시작되지 않습니다. 서버는 시작할 때 저장소를 선택하며 URL을 바꿔도 기존 데이터가 이동하지 않습니다. 서비스는 자체 데이터베이스를 계속 사용하면서 HTTP로 [상호작용](../api/#상호작용-기록하기)를 보내거나 [최근 시청 기록을 JSONL로 가져올 수 있습니다](../data/#최근-시청-기록-가져오기).
 
 Docker 통합 테스트(`pnpm test:databases`)는 PostgreSQL 18, MySQL 8.4, MariaDB 11.8에서 실행됩니다.
 

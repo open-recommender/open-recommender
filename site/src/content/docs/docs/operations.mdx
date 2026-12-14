@@ -51,7 +51,7 @@ docker run --rm -d --name open-recommender \
   -p 127.0.0.1:8787:8787 -e API_KEY -e ADMIN_KEY -e DATABASE_URL open-recommender:local
 ```
 
-An empty or invalid `DATABASE_URL` stops startup. The storage backend is selected at startup and changing the URL does not move existing data. Your app can keep its own database and send [watch events](../api/#record-a-watch) over HTTP or [import recent history from JSONL](../data/#import-recent-watches).
+An empty or invalid `DATABASE_URL` stops startup. The storage backend is selected at startup and changing the URL does not move existing data. Your app can keep its own database and send [interactions](../api/#record-an-interaction) over HTTP or [import recent history from JSONL](../data/#import-recent-watches).
 
 The Docker integration tests (`pnpm test:databases`) cover PostgreSQL 18, MySQL 8.4 and MariaDB 11.8.
 

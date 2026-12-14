@@ -2,7 +2,7 @@ import type { Hash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
-import { parseWatch } from '../api/input.ts'
+import { parseInteraction } from '../api/input.ts'
 
 export class InputError extends Error {}
 
@@ -29,7 +29,7 @@ export async function* events(path: string, digest?: Hash) {
       position++
       try {
         const value: unknown = JSON.parse(line)
-        yield { position, ...parseWatch(value) }
+        yield { position, ...parseInteraction(value) }
       } catch {
         // JSON syntax errors can contain the raw input.
         throw new InputError(`Invalid input at line ${position}`)

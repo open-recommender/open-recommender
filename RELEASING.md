@@ -1,6 +1,6 @@
 # Release OpenRecommender
 
-Use a clean checkout of the verified upstream main commit with the pinned toolchains, Docker for both Linux platforms, jq and GitHub CLI. Set the same version in Core, the SDK, the Rust crate and the OpenAPI document. Review public package names and account ownership before reserving a version.
+Use a clean checkout of the verified upstream main commit with the pinned toolchains, Docker for both Linux platforms, jq and GitHub CLI. Match the HTTP SDK version to OpenAPI and the embedded Core version to the Rust crate. These pairs can advance independently. Review public package names and account ownership before reserving a version.
 
 ## Build and inspect
 
@@ -11,8 +11,9 @@ pnpm release:check
 revision=$(git rev-parse HEAD)
 out="$PWD/dist/releases/$revision"
 version=$(node -p 'require("./sdk/package.json").version')
+core_version=$(node -p 'require("./core/package.json").version')
 (cd "$out" && shasum -a 256 -c SHA256SUMS)
-npm publish "$out/open-recommender-core-$version.tgz" --access public --dry-run
+npm publish "$out/open-recommender-core-$core_version.tgz" --access public --dry-run
 npm publish "$out/sdk.tgz" --access public --dry-run
 cargo publish --locked -p recommender-engine --dry-run
 ```
@@ -26,7 +27,7 @@ Use an account with release access to this repository, publish access to the npm
 ```sh
 gh release create "v$version" "$out"/* --target "$revision" --title "OpenRecommender v$version" --notes-file /path/to/reviewed-notes.md
 gh workflow run container.yml --ref main -f manifest="$(shasum -a 256 "$out/SHA256SUMS" | cut -d' ' -f1)"
-npm publish "$out/open-recommender-core-$version.tgz" --access public
+npm publish "$out/open-recommender-core-$core_version.tgz" --access public
 npm publish "$out/sdk.tgz" --access public
 cargo publish --locked -p recommender-engine
 ```

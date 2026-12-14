@@ -1,6 +1,6 @@
 ---
-title: 시청 기록 평가 및 가져오기
-description: 최근 시청 기록을 가져오기 전에 임시 데이터베이스에서 모델의 추천 성능을 인기순 추천과 비교합니다.
+title: 상호작용 이력 평가 및 가져오기
+description: 오프라인에서 다음 항목의 예측 성능을 비교하고 최근 상호작용을 서버로 가져옵니다.
 ---
 
 import Cutoff from '../../docs/_Cutoff.astro'
@@ -45,15 +45,15 @@ pnpm build:engine
 
 아래 명령을 붙여 넣으면 임시 폴더에 예제 파일이 생깁니다. `HISTORY_DIR`에는 그 폴더의 경로가 저장됩니다.
 
-JSONL 파일에 한 줄당 [시청 이벤트](../api/#시청-기록하기)를 하나씩 작성하세요. 빈 줄을 넣거나 전체를 배열로 감싸지 마세요. 시청할 때마다 고유한 `eventId`를 부여하고 시청자의 가명 ID는 `userId`, 영상 ID는 `itemId`에 넣으세요. `watchedAt`은 시간대를 포함한 RFC 3339 형식으로 작성합니다. 실제 기록 파일은 버전 관리 대상에서 제외하세요.
+비교와 가져오기 명령은 같은 JSONL 형식을 사용합니다. 한 줄에 [상호작용](../api/#상호작용-기록하기)을 하나씩 작성하세요. 빈 줄을 넣거나 전체를 배열로 감싸지 마세요. 이벤트마다 고유한 `eventId`를 부여하고 사용자의 가명 ID는 `userId`, 항목 ID는 `itemId`에 넣으세요. 실제 발생 시각은 시간대를 포함한 RFC 3339 형식으로 `occurredAt`에 넣습니다. 이전 필드인 `watchedAt`도 `occurredAt` 대신 쓸 수 있습니다. 두 필드가 함께 들어간 기록은 거부됩니다. 아래 예제는 영상 시청을 사용합니다. 실제 기록 파일은 버전 관리 대상에서 제외하세요.
 
 ```sh
 HISTORY_DIR=$(mktemp -d)
 cat > "$HISTORY_DIR/history.jsonl" <<'JSON'
-{"eventId":"p1","userId":"u9","itemId":"film-A","watchedAt":"2026-12-06T10:00:00Z"}
-{"eventId":"p2","userId":"u9","itemId":"film-C","watchedAt":"2026-12-06T10:15:00Z"}
-{"eventId":"p3","userId":"u7","itemId":"film-A","watchedAt":"2026-12-07T10:00:00Z"}
-{"eventId":"p4","userId":"u7","itemId":"film-C","watchedAt":"2026-12-08T10:00:00Z"}
+{"eventId":"p1","userId":"u9","itemId":"film-A","occurredAt":"2026-12-06T10:00:00Z"}
+{"eventId":"p2","userId":"u9","itemId":"film-C","occurredAt":"2026-12-06T10:15:00Z"}
+{"eventId":"p3","userId":"u7","itemId":"film-A","occurredAt":"2026-12-07T10:00:00Z"}
+{"eventId":"p4","userId":"u7","itemId":"film-C","occurredAt":"2026-12-08T10:00:00Z"}
 JSON
 ```
 
@@ -137,7 +137,7 @@ KuaiRand에서 시청 기록 5천 건을 뽑은 한 표본에서는 재방문 �
 
 ```sh
 cat > "$HISTORY_DIR/validation.jsonl" <<'JSON'
-{"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
+{"eventId":"p0","userId":"u7","itemId":"film-D","occurredAt":"2026-12-06T07:00:00Z"}
 JSON
 cat "$HISTORY_DIR/history.jsonl" >> "$HISTORY_DIR/validation.jsonl"
 ```
@@ -176,7 +176,9 @@ pnpm compare "$HISTORY_DIR/validation.jsonl" \
 
 ## 최근 시청 기록 가져오기
 
-가져오기는 서버에 시청 기록을 저장합니다. 처음이라면 아래 설정을 열어 별도 테스트 서버를 만들고 예제 파일로 연습하세요. Docker에서는 `open-recommender:local` 이미지로 실행 중인 `open-recommender` 컨테이너가 필요합니다. 가져오기 스크립트가 컨테이너에 설정된 키로 내부 8787 포트에 연결합니다.
+TypeScript SDK, Python 클라이언트 또는 가져오기 CLI보다 서버를 먼저 업그레이드하세요. 이 도구는 이전 시각 이름을 입력해도 서버에 `occurredAt`을 보냅니다. v0.6.0 이전 서버는 `watchedAt`을 요구합니다.
+
+가져오기는 서버에 상호작용을 저장합니다. 처음이라면 아래 설정을 열어 별도 테스트 서버를 만들고 예제 파일로 연습하세요. Docker에서는 `open-recommender:local` 이미지로 실행 중인 `open-recommender` 컨테이너가 필요합니다. 가져오기 스크립트가 컨테이너에 설정된 키로 내부 8787 포트에 연결합니다.
 
 <LocalServer persistent />
 
@@ -186,10 +188,10 @@ pnpm compare "$HISTORY_DIR/validation.jsonl" \
 
 ```sh
 IMPORT_DIR=$(mktemp -d)
-WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EVENT_ID="sample-$(date +%s)-$$-$RANDOM"
 cat > "$IMPORT_DIR/recent.jsonl" <<JSON
-{"eventId":"$EVENT_ID","userId":"demo-viewer","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+{"eventId":"$EVENT_ID","userId":"demo-viewer","itemId":"film-A","occurredAt":"$OCCURRED_AT"}
 JSON
 
 docker exec -i open-recommender node scripts/import.ts - < "$IMPORT_DIR/recent.jsonl"
@@ -199,7 +201,7 @@ docker exec -i open-recommender node scripts/import.ts - < "$IMPORT_DIR/recent.j
 
 ### 내 파일 가져오기
 
-[예제와 같은 형식](#시청-기록-파일-준비하기)으로 JSONL을 만드세요. 파일 하나에 서로 다른 이벤트 ID를 최대 10만 개까지 넣을 수 있습니다. 시청 시각은 28일보다 오래되면 안 되고, 서버 시각보다 최대 5분 앞설 수 있습니다. 아래 명령의 `$HOME/private/history.jsonl`을 내 파일 경로로 바꾸세요.
+[예제와 같은 형식](#시청-기록-파일-준비하기)으로 JSONL을 만드세요. 파일 하나에 서로 다른 이벤트 ID를 최대 10만 개까지 넣을 수 있습니다. 발생 시각은 28일보다 오래되면 안 되고, 서버 시각보다 최대 5분 앞설 수 있습니다. 아래 명령의 `$HOME/private/history.jsonl`을 내 파일 경로로 바꾸세요.
 
 ```sh
 docker exec -i open-recommender node scripts/import.ts - < "$HOME/private/history.jsonl"

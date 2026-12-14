@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { timestamp } from '../api/input.ts'
 import { openSqlite } from '../api/sqlite.ts'
-import { RETENTION, type Recommendation, type WatchEvent } from '../api/store.ts'
+import { RETENTION, type InteractionEvent, type Recommendation } from '../api/store.ts'
 import { loadEngine } from '../runtime/engine.ts'
 import { chronological, credit, validate } from './baselines.ts'
 import { events, InputError } from './events.ts'
@@ -10,13 +10,13 @@ import { byHistory, paired } from './paired.ts'
 
 type LocalStore = ReturnType<typeof openSqlite>
 
-function rememberFirst(first: Map<string, WatchEvent>, event: WatchEvent) {
+function rememberFirst(first: Map<string, InteractionEvent>, event: InteractionEvent) {
   const previous = first.get(event.userId)
   if (!previous || chronological(event, previous) < 0) first.set(event.userId, event)
 }
 
-function duplicate(seen: Map<string, string>, event: WatchEvent, position: number) {
-  const payload = JSON.stringify([event.userId, event.itemId, event.watchedAt])
+function duplicate(seen: Map<string, string>, event: InteractionEvent, position: number) {
+  const payload = JSON.stringify([event.userId, event.itemId, event.occurredAt])
   const hash = createHash('sha256').update(payload).digest('base64')
   const previous = seen.get(event.eventId)
   if (previous && previous !== hash) throw new InputError(`Conflicting event at line ${position}`)
@@ -25,23 +25,23 @@ function duplicate(seen: Map<string, string>, event: WatchEvent, position: numbe
 }
 
 async function split(store: LocalStore, file: string, cutoff: number, from?: number) {
-  const rows: WatchEvent[] = []
+  const rows: InteractionEvent[] = []
   const catalog = new Set<string>()
-  const histories = new Map<string, { items: Set<string>; watches: number }>()
-  const first = new Map<string, WatchEvent>()
+  const histories = new Map<string, { items: Set<string>; eventCount: number }>()
+  const first = new Map<string, InteractionEvent>()
   const seen = new Map<string, string>()
   let duplicates = 0
   let outsideRetention = 0
   let trainingEvents = 0
   for await (const event of events(file)) {
-    const outside = event.watchedAt <= cutoff - RETENTION
+    const outside = event.occurredAt <= cutoff - RETENTION
     if (outside) outsideRetention++
-    if (event.watchedAt <= (from ?? cutoff) - RETENTION) continue
+    if (event.occurredAt <= (from ?? cutoff) - RETENTION) continue
     if (duplicate(seen, event, event.position)) {
       if (!outside) duplicates++
       continue
     }
-    if (event.watchedAt >= cutoff) {
+    if (event.occurredAt >= cutoff) {
       rememberFirst(first, event)
       continue
     }
@@ -51,9 +51,9 @@ async function split(store: LocalStore, file: string, cutoff: number, from?: num
     store.track(event, cutoff)
     trainingEvents++
     catalog.add(itemId)
-    const history = histories.get(userId) ?? { items: new Set<string>(), watches: 0 }
+    const history = histories.get(userId) ?? { items: new Set<string>(), eventCount: 0 }
     history.items.add(itemId)
-    history.watches++
+    history.eventCount++
     histories.set(userId, history)
   }
   return { rows, catalog, histories, first, trainingEvents, duplicates, outsideRetention }
@@ -63,19 +63,19 @@ function targets(data: Awaited<ReturnType<typeof split>>) {
   const excluded = { coldUser: 0, unknownItem: 0, repeat: 0 }
   let outsideCatalog = 0
   const requests = []
-  // Stable viewer order makes the paired resampling independent of file order.
+  // Stable user order makes the paired resampling independent of file order.
   for (const event of [...data.first.values()].toSorted((a, b) =>
     Buffer.compare(Buffer.from(a.userId), Buffer.from(b.userId)),
   )) {
     const history = data.histories.get(event.userId)
     const known = data.catalog.has(event.itemId)
     if (!known) outsideCatalog++
-    let eligibleWatches = 0
+    let eligibleEvents = 0
     if (!history) excluded.coldUser++
     else if (!known) excluded.unknownItem++
     else if (history.items.has(event.itemId)) excluded.repeat++
-    else eligibleWatches = history.watches
-    requests.push({ event, eligibleWatches })
+    else eligibleEvents = history.eventCount
+    requests.push({ event, eligibleEvents })
   }
   return { requests, excluded, outsideCatalog }
 }
@@ -120,14 +120,14 @@ function evaluate(
 ) {
   const all = new Metrics()
   const eligible = new Metrics()
-  const scores = new Map<string, { target: string; watches: number; score: number }>()
-  for (const { event, eligibleWatches } of requests) {
+  const scores = new Map<string, { target: string; eventCount: number; score: number }>()
+  for (const { event, eligibleEvents } of requests) {
     const result = store.recommend({ userId: event.userId, key: undefined, limit: 10 }, cutoff)
     const score = credit(result.items, event.itemId)
     all.add(result, score)
-    if (eligibleWatches) {
+    if (eligibleEvents) {
       eligible.add(result, score)
-      scores.set(event.userId, { target: event.itemId, watches: eligibleWatches, score })
+      scores.set(event.userId, { target: event.itemId, eventCount: eligibleEvents, score })
     }
   }
   return { all: all.report(itemCount), eligible: eligible.report(itemCount), scores }
@@ -143,10 +143,10 @@ async function compare(file: string, cutoff: number, from?: number) {
     const popular = evaluate(store, cutoff, requests, data.catalog.size)
     const { modelVersion } = store.train(cutoff)
     const pctm = evaluate(store, cutoff, requests, data.catalog.size)
-    const pairs = Array.from(popular.scores, ([user, { watches, score }]) => {
+    const pairs = Array.from(popular.scores, ([user, { eventCount, score }]) => {
       const prediction = pctm.scores.get(user)
       if (!prediction) throw new Error('Missing paired prediction')
-      return { watches, popular: score, pctm: prediction.score }
+      return { eventCount, popular: score, pctm: prediction.score }
     })
     return {
       cutoff: new Date(cutoff).toISOString(),

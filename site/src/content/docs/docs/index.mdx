@@ -35,7 +35,7 @@ Use the IDs from your catalog in place of the names above. [Try product recommen
 
 ## Choose a starting point
 
-For products, articles or courses, give the **embedded engine** one list of item IDs per person, oldest first. The **HTTP server** walkthrough below uses video watches. Its event schema expects `watchedAt` and has no separate click and purchase types.
+Use the **embedded engine** if your app already stores one ordered history per person. Use the **HTTP server** to store events for purchases, reads, plays or other actions and request a ranked list of item IDs. The walkthrough below uses video plays. The API guide also has a [product purchase example](./api/#product-purchase-example).
 
 - **Building with an AI assistant?** [Copy the prompt](#start-with-an-ai-coding-assistant).
 - **Want to run the server yourself?** [Try the local walkthrough](#run-locally) with fictional viewers, then connect via [TypeScript](./sdk/) or [HTTP](./api/).
@@ -110,11 +110,11 @@ First set a **starter list**, then check that a **watched video disappears**. Fi
    Record `film-A` for viewer `u7`, then request two videos.
 
    ```sh
-   WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
    curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
      -H "Authorization: Bearer $API_KEY" \
      -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"play-1","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+   {"eventId":"play-1","userId":"u7","itemId":"film-A","occurredAt":"$OCCURRED_AT"}
    JSON
 
    curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
@@ -138,7 +138,7 @@ First set a **starter list**, then check that a **watched video disappears**. Fi
      curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
        -H "Authorization: Bearer $API_KEY" \
        -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"demo-$step","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
+   {"eventId":"demo-$step","userId":"u9","itemId":"$item","occurredAt":"$OCCURRED_AT"}
    JSON
    done
 

@@ -14,11 +14,8 @@ trap 'rm -rf -- "$stage"' EXIT
 version=$(node -p 'require("./core/package.json").version')
 crate="recommender-engine-$version.crate"
 core="open-recommender-core-$version.tgz"
-sdk="open-recommender-sdk-$version.tgz"
-if [[ $(node -p 'require("./sdk/package.json").version') != "$version" ]]; then
-  echo 'Core and SDK versions must match.' >&2
-  exit 1
-fi
+sdk_version=$(node -p 'require("./sdk/package.json").version')
+sdk="open-recommender-sdk-$sdk_version.tgz"
 
 pnpm build:engine
 pnpm build:core

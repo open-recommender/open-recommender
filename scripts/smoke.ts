@@ -35,7 +35,7 @@ async function checkStatus(modelVersion: string | null, usage = savedUsage) {
 }
 
 // Apply the same post-backup changes to the live DB and the isolated restore.
-async function replayChanges(watchedAt: string) {
+async function replayChanges(occurredAt: string) {
   await admin('items/block', { itemId: '영화-B' })
   assert.deepEqual(await client.recommend('fresh', fresh), [])
   await assert.rejects(client.track('fresh', '영화-B'), blocked)
@@ -46,8 +46,8 @@ async function replayChanges(watchedAt: string) {
   await assert.rejects(client.track('sample', '영화-A', { eventId: 'original' }), deleted)
 
   // Replay late arrivals with stable IDs and timestamps on both copies.
-  const next = { eventId: 'later-2', watchedAt }
-  await client.track('guide', '영화-A', { eventId: 'later-1', watchedAt })
+  const next = { eventId: 'later-2', occurredAt }
+  await client.track('guide', '영화-A', { eventId: 'later-1', occurredAt })
   assert.equal((await client.track('guide', '영화-C', next)).duplicate, false)
   assert.equal((await client.track('guide', '영화-C', next)).duplicate, true)
   await admin('train')
@@ -61,7 +61,7 @@ async function checkRetries(write: boolean) {
     await client.track('removed', '영화-A')
     await admin('users/delete', { userId: 'removed' })
     await admin('items/block', { itemId: '보류' })
-    const first = { eventId: 'original', watchedAt: new Date(Date.now() - 10000).toISOString() }
+    const first = { eventId: 'original', occurredAt: new Date(Date.now() - 10000).toISOString() }
     const writes = await Promise.all(
       Array.from({ length: 100 }, () => client.track('sample', '영화-A', first)),
     )
@@ -74,16 +74,16 @@ async function checkRetries(write: boolean) {
     )
     for (const items of reads) assert.deepEqual(items, ['영화-B'])
     await client.track(viewer, '영화-B')
-    const watchedAt = await checkStatus('v1', { events: 5, recommendations: 1, items: 3 })
-    assert.ok(typeof watchedAt === 'string')
-    await client.track('fresh', '영화-A', { eventId: 'saved', watchedAt })
+    const occurredAt = await checkStatus('v1', { events: 5, recommendations: 1, items: 3 })
+    assert.ok(typeof occurredAt === 'string')
+    await client.track('fresh', '영화-A', { eventId: 'saved', occurredAt })
     assert.deepEqual(await client.recommend('fresh', fresh), ['영화-B'])
   }
 
   // Retries reflect new watches without charging twice, even after a restore.
   const trainedAt = await checkStatus('v1')
   assert.ok(typeof trainedAt === 'string')
-  const saved = await client.track('fresh', '영화-A', { eventId: 'saved', watchedAt: trainedAt })
+  const saved = await client.track('fresh', '영화-A', { eventId: 'saved', occurredAt: trainedAt })
   assert.equal(saved.duplicate, true)
   assert.deepEqual(await client.recommend(viewer, retry), [])
   assert.deepEqual(await client.recommend('fresh', fresh), ['영화-B'])
@@ -104,7 +104,7 @@ async function checkRanking(write: boolean) {
       fixture.histories.flatMap((watches, user) =>
         watches.map((item, position) =>
           client.track(String(user), item, {
-            watchedAt: new Date(start + position).toISOString(),
+            occurredAt: new Date(start + position).toISOString(),
           }),
         ),
       ),

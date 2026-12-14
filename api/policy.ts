@@ -1,5 +1,5 @@
 import { createHash, createHmac } from 'node:crypto'
-import { ApiError, type Limits, type WatchEvent, RETENTION } from './store.ts'
+import { ApiError, type Limits, type InteractionEvent, RETENTION } from './store.ts'
 
 export function validateOptions(id: string, limits: Limits) {
   if (!id || !id.isWellFormed() || id.includes('\0')) throw new Error('Invalid project ID')
@@ -41,26 +41,26 @@ export function checkQuota(count: number, cap: number | undefined, now: number) 
   }
 }
 
-export function watchIdentity(hash: ReturnType<typeof signWith>, event: WatchEvent) {
+export function eventIdentity(hash: ReturnType<typeof signWith>, event: InteractionEvent) {
   const user = hash('user', event.userId)
   return {
     user,
     key: hash('event', event.eventId),
-    fingerprint: hash('payload', user, event.itemId, event.watchedAt),
+    fingerprint: hash('payload', user, event.itemId, event.occurredAt),
   }
 }
 
 export function duplicate(
   previous: string | undefined,
   fingerprint: string,
-  watchedAt: number,
+  occurredAt: number,
   now: number,
 ) {
   if (previous !== undefined) {
     if (previous !== fingerprint) throw new ApiError('idempotency_conflict')
     return true
   }
-  if (watchedAt <= now - RETENTION || watchedAt > now + CLOCK_SKEW)
+  if (occurredAt <= now - RETENTION || occurredAt > now + CLOCK_SKEW)
     throw new ApiError('invalid_timestamp')
   return false
 }

@@ -19,7 +19,7 @@ export function refreshPopularity({ db, id }: Project, now: number) {
   WHERE project=${id} AND (popular IS NOT NULL OR id IN (SELECT item FROM ordered))`)
 }
 
-function* watches({ db, id }: Project, now: number) {
+function* interactions({ db, id }: Project, now: number) {
   // Stream the training set without materializing every event in memory.
   const events = db.$client
     .prepare(`
@@ -28,7 +28,7 @@ function* watches({ db, id }: Project, now: number) {
     ORDER BY user, watched, event`)
     .iterate(id, now - RETENTION)
   for (const event of events) {
-    yield { viewer: text(event['user']), item: text(event['item']) }
+    yield { userId: text(event['user']), item: text(event['item']) }
   }
 }
 
@@ -36,7 +36,7 @@ export function train(project: Project, now: number, scheduled = false) {
   const { db, id, engine, hash, queries } = project
   const state = current(project, now)
   if (scheduled && !state.due) return { modelVersion: state.modelVersion }
-  const data = trainingSet(watches(project, now))
+  const data = trainingSet(interactions(project, now))
   const { catalog } = data
   const snapshot = fit(engine, data)
   const version = state.version + 1

@@ -5,12 +5,12 @@ import {
   duplicate,
   integer,
   month,
-  watchIdentity,
+  eventIdentity,
 } from './policy.ts'
 import { sql } from 'drizzle-orm'
 import { connect, immediate, type Options, type Project } from './database.ts'
 import { current, rank, refreshPopularity, train } from './model.ts'
-import { ApiError, DAY, RETENTION, type Query, type Store, type WatchEvent } from './store.ts'
+import { ApiError, DAY, RETENTION, type Query, type Store, type InteractionEvent } from './store.ts'
 
 function charge({ queries, limits }: Project, kind: 'events' | 'recommendations', now: number) {
   const row = queries.charge.get({
@@ -36,14 +36,14 @@ function register(project: Project, item: string) {
   queries.register.run({ item, tie })
 }
 
-function track(project: Project, event: WatchEvent, now: number) {
+function track(project: Project, event: InteractionEvent, now: number) {
   const { queries, hash } = project
-  const { eventId, itemId, watchedAt } = event
-  const { key, user, fingerprint } = watchIdentity(hash, event)
+  const { eventId, itemId, occurredAt } = event
+  const { key, user, fingerprint } = eventIdentity(hash, event)
   if (queries.deleted.get({ user, now })) throw new ApiError('user_deleted')
   const cutoff = now - RETENTION
   const previous = queries.previous.get({ key, cutoff })
-  if (duplicate(previous?.fingerprint, fingerprint, watchedAt, now)) return { duplicate: true }
+  if (duplicate(previous?.fingerprint, fingerprint, occurredAt, now)) return { duplicate: true }
 
   // A monthly reset only helps after the item passes the catalog rules.
   register(project, itemId)
@@ -56,7 +56,7 @@ function track(project: Project, event: WatchEvent, now: number) {
     eventId,
     user,
     item: itemId,
-    watched: Math.min(now, watchedAt),
+    occurredAt: Math.min(now, occurredAt),
   })
   queries.changed.run()
   return { duplicate: false }
@@ -113,7 +113,7 @@ function cleanup(project: Project, now: number) {
   const cutoff = now - RETENTION
   db.run(sql`DELETE FROM receipts WHERE project=${id} AND received<=${now - DAY}`)
   db.run(sql`DELETE FROM deletions WHERE project=${id} AND expires<=${now}`)
-  // Only a watch leaving the training set changes the model input.
+  // Only an interaction leaving the training set changes the model input.
   db.run(sql`UPDATE projects SET revision=revision+1 WHERE id=${id}
     AND EXISTS(SELECT 1 FROM events WHERE project=${id} AND watched<=${cutoff})`)
   db.run(sql`DELETE FROM events WHERE project=${id} AND received<=${cutoff}`)

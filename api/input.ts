@@ -1,5 +1,5 @@
 import type { HonoRequest } from 'hono'
-import { ApiError, type Query, type WatchEvent } from './store.ts'
+import { ApiError, type Query, type InteractionEvent } from './store.ts'
 
 const encoder = new TextEncoder()
 
@@ -52,17 +52,21 @@ export function timestamp(value: unknown) {
   return time
 }
 
-export async function watch(req: HonoRequest): Promise<WatchEvent> {
-  return parseWatch(await body(req, ['eventId', 'userId', 'itemId', 'watchedAt']))
+export async function interaction(req: HonoRequest): Promise<InteractionEvent> {
+  return parseInteraction(
+    await body(req, ['eventId', 'userId', 'itemId', 'occurredAt', 'watchedAt']),
+  )
 }
 
-export function parseWatch(event: unknown): WatchEvent {
+export function parseInteraction(event: unknown): InteractionEvent {
   if (!isObject(event)) invalid()
+  const current = Object.hasOwn(event, 'occurredAt')
+  if (current === Object.hasOwn(event, 'watchedAt')) invalid()
   return {
     eventId: identifier(event['eventId']),
     userId: identifier(event['userId']),
     itemId: identifier(event['itemId']),
-    watchedAt: timestamp(event['watchedAt']),
+    occurredAt: timestamp(event[current ? 'occurredAt' : 'watchedAt']),
   }
 }
 

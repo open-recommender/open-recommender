@@ -33,13 +33,13 @@ def exercise(port: int, api_key: str, admin_key: str) -> None:
 
     client = OpenRecommender(base_url=base_url, api_key=api_key)
     event_id = str(uuid4())
-    watched_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-    watched_at = watched_at.removesuffix("+00:00") + "Z"
-    assert client.track("user", "item-a", event_id=event_id, watched_at=watched_at) == {  # noqa: S101
+    occurred_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    occurred_at = occurred_at.removesuffix("+00:00") + "Z"
+    assert client.track("user", "item-a", event_id=event_id, occurred_at=occurred_at) == {  # noqa: S101
         "eventId": event_id,
         "duplicate": False,
     }
-    assert client.track("user", "item-a", event_id=event_id, watched_at=watched_at) == {  # noqa: S101
+    assert client.track("user", "item-a", event_id=event_id, watched_at=occurred_at) == {  # noqa: S101
         "eventId": event_id,
         "duplicate": True,
     }

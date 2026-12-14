@@ -32,7 +32,7 @@ export class Recommender {
     this.#model = model
   }
 
-  /** Each inner list is one viewer's watches, oldest first. */
+  /** Each inner list is one user's interactions, oldest first. */
   static async fit(histories: readonly (readonly string[])[], profile: Profile = 'ml1m') {
     const input = JSON.stringify({ histories, profile })
     ready ??= initialize()

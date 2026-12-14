@@ -14,9 +14,9 @@ import { loadEngine } from '../runtime/engine.ts'
 
 const script = fileURLToPath(new URL('../scripts/import.ts', import.meta.url))
 const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)))
-const watchedAt = new Date(Date.now() - 5000).toISOString()
-function row(eventId: string, itemId = eventId, time = watchedAt) {
-  return JSON.stringify({ eventId, itemId, watchedAt: time, userId: 'private-viewer' })
+const occurredAt = new Date(Date.now() - 5000).toISOString()
+function row(eventId: string, itemId = eventId, time = occurredAt) {
+  return JSON.stringify({ eventId, itemId, occurredAt: time, userId: 'private-viewer' })
 }
 const a = row('a')
 const b = row('b')
@@ -29,11 +29,14 @@ async function setup(t: TestContext, source: 'file' | 'stdin' = 'file', loseResp
   const adminKey = crypto.randomUUID()
   const app = createApp({ store, apiKey, adminKey })
   const calls: string[] = []
+  const events: unknown[] = []
   const server = serve({
     hostname: '127.0.0.1',
     port: 0,
     fetch: async (request) => {
-      calls.push(new URL(request.url).pathname)
+      const path = new URL(request.url).pathname
+      calls.push(path)
+      if (path === '/v1/events') events.push(await request.clone().json())
       const response = await app.fetch(request)
       if (source === 'file' && loseResponses && calls.length === 1)
         writeFileSync(file, row('changed'))
@@ -67,7 +70,7 @@ async function setup(t: TestContext, source: 'file' | 'stdin' = 'file', loseResp
       if (source === 'stdin') child.stdin?.end(input)
     })
   }
-  return { run, calls, store, adminKey }
+  return { run, calls, events, store, adminKey }
 }
 
 await test('invalid input, conflicts across the resume line and missing training keys send nothing', async (t) => {
@@ -85,6 +88,30 @@ await test('invalid input, conflicts across the resume line and missing training
   ]
   for (const result of results) {
     assert.ok(result.failed)
+    assert.doesNotMatch(result.stderr + result.stdout, /private-/u)
+  }
+  assert.deepEqual(calls, [])
+})
+
+await test('import accepts either timestamp field and sends only occurredAt', async (t) => {
+  const { run, events } = await setup(t)
+  const legacy = a.replace('"occurredAt"', '"watchedAt"')
+  const result = await run([legacy, a, b])
+  assert.equal(result.failed, false, result.stderr)
+  assert.match(result.stdout, /2 new events, 1 duplicates/u)
+  assert.deepEqual(events, [JSON.parse(a), JSON.parse(b)])
+})
+
+await test('a missing or ambiguous timestamp aborts import before upload', async (t) => {
+  const { run, calls } = await setup(t)
+  const results = [
+    await run([a, b.replace(/,"occurredAt":"[^"]*"/u, '')]),
+    await run([a, b.slice(0, -1) + `,"watchedAt":"${occurredAt}"}`]),
+    await run([a, b.slice(0, -1) + ',"watchedAt":null}']),
+  ]
+  for (const result of results) {
+    assert.ok(result.failed)
+    assert.match(result.stderr, /line 2/u)
     assert.doesNotMatch(result.stderr + result.stdout, /private-/u)
   }
   assert.deepEqual(calls, [])

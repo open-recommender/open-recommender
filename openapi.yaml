@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: OpenRecommender
-  version: 0.4.0
+  version: 0.6.0
   description: |
     Each server-side bearer token identifies one project and one access scope.
     Use HTTPS outside localhost. Keep both keys out of browsers.
@@ -17,31 +17,31 @@ paths:
   /v1/events:
     post:
       operationId: track
-      summary: Record a qualified watch
+      summary: Record an interaction
       description: |
-        Send a fresh eventId for every playback. Retry with the same ID, viewer,
-        item and instant for 28 days. Replace the example time with the watch time.
+        Send a fresh eventId for every interaction. Retry with the same ID, user,
+        item and instant for 28 days. Replace the example time with the time of the action.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/Watch' }
+            schema: { $ref: '#/components/schemas/Interaction' }
             example:
-              eventId: playback-42
-              userId: viewer-1
-              itemId: film-A
-              watchedAt: '2026-12-13T00:00:00Z'
+              eventId: interaction-42
+              userId: user-1
+              itemId: dripper
+              occurredAt: '2026-12-13T00:00:00Z'
       responses:
         '201':
-          description: Committed a new watch. The next recommendation excludes it.
+          description: Committed a new interaction. The next recommendation excludes this item.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WatchReceipt' }
+              schema: { $ref: '#/components/schemas/EventReceipt' }
         '200':
           description: Already recorded. The duplicate flag is true and usage is unchanged.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WatchReceipt' }
+              schema: { $ref: '#/components/schemas/EventReceipt' }
         '400': { $ref: '#/components/responses/Invalid' }
         '415': { $ref: '#/components/responses/UnsupportedMedia' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -55,9 +55,9 @@ paths:
       operationId: recommend
       summary: Return ranked, unique IDs for unseen, active items
       description: |
-        With an active model and prior watches, score the complete training catalogue
-        using PCTM with the MovieLens 1M settings. Use up to 200 recent watches for
-        scoring. Exclude blocked items and all watches retained over 28 days.
+        With an active model and prior interactions, score the complete training catalogue
+        using PCTM with the MovieLens 1M settings. Use up to 200 recent interactions for
+        scoring. Exclude blocked items and items the user interacted with in the last 28 days.
         Without history or an active model, use seven-day popularity and the starter list.
         A corrupt active model returns 503.
       parameters:
@@ -74,7 +74,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/Query' }
-            example: { userId: viewer-1, limit: 10 }
+            example: { userId: user-1, limit: 10 }
       responses:
         '200':
           description: Fewer than limit items, including zero, is a valid result.
@@ -108,7 +108,7 @@ paths:
                   maxItems: 1000
                   uniqueItems: true
                   items: { $ref: '#/components/schemas/Id' }
-            example: { items: [film-A, film-B] }
+            example: { items: [dripper, filters] }
       responses:
         '200': { $ref: '#/components/responses/Done' }
         '400': { $ref: '#/components/responses/Invalid' }
@@ -121,7 +121,7 @@ paths:
   /admin/items/block:
     post:
       operationId: blockItem
-      summary: Exclude an item immediately and reject new watches for it
+      summary: Exclude an item immediately and reject new interactions for it
       security: [{ AdminKey: [] }]
       requestBody:
         required: true
@@ -133,7 +133,7 @@ paths:
               required: [itemId]
               properties:
                 itemId: { $ref: '#/components/schemas/Id' }
-            example: { itemId: film-B }
+            example: { itemId: filters }
       responses:
         '200': { $ref: '#/components/responses/Done' }
         '400': { $ref: '#/components/responses/Invalid' }
@@ -146,9 +146,9 @@ paths:
   /admin/users/delete:
     post:
       operationId: deleteUser
-      summary: Delete a viewer's history and invalidate affected rankings
+      summary: Delete a user's history and invalidate affected rankings
       description: |
-        Reject new watches and recommendations for this viewer during the
+        Reject new interactions and recommendations for this user during the
         replay protection window. Previously charged usage remains unchanged.
       security: [{ AdminKey: [] }]
       requestBody:
@@ -161,7 +161,7 @@ paths:
               required: [userId]
               properties:
                 userId: { $ref: '#/components/schemas/Id' }
-            example: { userId: viewer-1 }
+            example: { userId: user-1 }
       responses:
         '200': { $ref: '#/components/responses/Done' }
         '400': { $ref: '#/components/responses/Invalid' }
@@ -173,7 +173,7 @@ paths:
   /admin/train:
     post:
       operationId: train
-      summary: Enable personalization and rebuild the model from retained watches
+      summary: Enable personalization and rebuild the model from retained interactions
       security: [{ AdminKey: [] }]
       responses:
         '200':
@@ -194,7 +194,7 @@ paths:
   /admin/model:
     delete:
       operationId: disableModel
-      summary: Disable personalization while keeping watches and fallback lists
+      summary: Disable personalization while keeping interactions and fallback lists
       security: [{ AdminKey: [] }]
       responses:
         '200': { $ref: '#/components/responses/Done' }
@@ -239,10 +239,14 @@ components:
     Version:
       type: [string, 'null']
       description: The active model version. Recommendation responses use null when a model was not used.
-    Watch:
+    Interaction:
       type: object
       additionalProperties: false
-      required: [eventId, userId, itemId, watchedAt]
+      description: Use one action per project, such as purchases or reads. Supply exactly one timestamp.
+      required: [eventId, userId, itemId]
+      oneOf:
+        - required: [occurredAt]
+        - required: [watchedAt]
       properties:
         eventId: { $ref: '#/components/schemas/Id' }
         userId: { $ref: '#/components/schemas/Id' }
@@ -250,8 +254,13 @@ components:
         watchedAt:
           type: string
           format: date-time
+          deprecated: true
+          description: Legacy alias for occurredAt. Omit when sending occurredAt.
+        occurredAt:
+          type: string
+          format: date-time
           description: |
-            RFC 3339 timestamp with a time zone, compared at millisecond precision.
+            Time of the action in RFC 3339 with a time zone, compared at millisecond precision.
             New events must be newer than 28 days and at most 5 minutes ahead.
             For an accepted future timestamp, ordering and the 28-day exclusion
             window use the receipt time. Retries still compare the original instant.
@@ -262,7 +271,7 @@ components:
       properties:
         userId: { $ref: '#/components/schemas/Id' }
         limit: { type: integer, minimum: 1, maximum: 50, default: 10 }
-    WatchReceipt:
+    EventReceipt:
       type: object
       additionalProperties: false
       required: [requestId, duplicate]
@@ -360,7 +369,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
-      description: Wrong key scope, deleted viewer or blocked item
+      description: Wrong key scope, deleted user or blocked item
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

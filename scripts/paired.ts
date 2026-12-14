@@ -1,6 +1,6 @@
-// One observation per eligible viewer. Keep the two predictions paired.
+// One observation per eligible user. Keep the two predictions paired.
 interface Pair {
-  watches: number
+  eventCount: number
   popular: number
   pctm: number
 }
@@ -30,7 +30,7 @@ function interval(deltas: number[]) {
         state ^= state << 5
       } while (state >>> 0 > ceiling)
       const delta = deltas[((state >>> 0) - 1) % size]
-      if (delta === undefined) throw new Error('Missing viewer pair')
+      if (delta === undefined) throw new Error('Missing user pair')
       sum += delta
     }
     draws.push(sum / size)
@@ -56,9 +56,9 @@ export function paired(pairs: Pair[]) {
 }
 
 export function byHistory(pairs: Pair[]) {
-  const groups = Object.groupBy(pairs, ({ watches }) => {
-    if (watches <= 5) return '1-5'
-    return watches <= 20 ? '6-20' : '21+'
+  const groups = Object.groupBy(pairs, ({ eventCount }) => {
+    if (eventCount <= 5) return '1-5'
+    return eventCount <= 20 ? '6-20' : '21+'
   })
   return Object.fromEntries(
     Object.entries(groups).map(([key, group]) => [

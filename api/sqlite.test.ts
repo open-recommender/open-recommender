@@ -21,8 +21,8 @@ import { DAY } from './store.ts'
 const NOW = Date.parse('2026-12-13T00:00:00Z')
 const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)))
 const query = { userId: 'U', limit: 3, key: undefined }
-function watch(itemId: string, offset = 0, userId = 'U') {
-  return { userId, itemId, eventId: `${itemId}-${offset}`, watchedAt: NOW - offset }
+function interaction(itemId: string, offset = 0, userId = 'U') {
+  return { userId, itemId, eventId: `${itemId}-${offset}`, occurredAt: NOW - offset }
 }
 
 function database(t: TestContext) {
@@ -45,27 +45,27 @@ await test('file restart preserves receipts and project-scoped identities', (t) 
   const { path, open } = database(t)
   const first = openSqlite({ path, projectId: 'P', engine })
   first.seed(['A', 'B'])
-  first.track(watch('A'), NOW)
+  first.track(interaction('A'), NOW)
   first.recommend({ ...query, key: 'retry' }, NOW)
   first.close()
   const p = open('P')
   const q = open('Q')
-  assert.equal(p.track(watch('A'), NOW).duplicate, true)
+  assert.equal(p.track(interaction('A'), NOW).duplicate, true)
   assert.deepEqual(p.recommend({ ...query, key: 'retry' }, NOW).items, ['B'])
-  assert.equal(q.track(watch('A'), NOW).duplicate, false)
+  assert.equal(q.track(interaction('A'), NOW).duplicate, false)
   assert.deepEqual(q.recommend({ ...query, key: 'retry' }, NOW).items, [])
   assert.deepEqual(p.status(NOW).usage, { events: 1, recommendations: 1, items: 2 })
   q.deleteUser('U', NOW)
   assert.deepEqual(p.recommend(query, NOW).items, ['B'])
 })
 
-await test('all retained watches are excluded beyond the scoring window; late receipts survive cleanup', (t) => {
+await test('all retained interactions are excluded beyond the scoring window; late receipts survive cleanup', (t) => {
   const { open } = database(t)
   const store = open('P')
   store.seed(['old'])
-  const old = watch('old', 27 * DAY)
+  const old = interaction('old', 27 * DAY)
   store.track(old, NOW)
-  for (let i = 0; i < 20; i++) store.track(watch(`new-${i}`, i), NOW)
+  for (let i = 0; i < 20; i++) store.track(interaction(`new-${i}`, i), NOW)
   assert.deepEqual(store.recommend(query, NOW).items, [])
   store.maintain(NOW + 8 * DAY)
   assert.deepEqual(store.recommend(query, NOW + 8 * DAY).items, ['old'])
@@ -74,13 +74,13 @@ await test('all retained watches are excluded beyond the scoring window; late re
   assert.deepEqual(store.recommend(query, NOW + 8 * DAY).items, [])
 })
 
-await test('expiring a late watch retrains once, expiring its receipt never retrains', (t) => {
+await test('expiring a late event retrains once, expiring its receipt never retrains', (t) => {
   const { open } = database(t)
   const store = open('P')
-  const late = watch('old', 22 * DAY)
+  const late = interaction('old', 22 * DAY)
   store.track(late, NOW)
-  store.track(watch('A', -DAY), NOW + DAY)
-  store.track(watch('B', -DAY, 'other'), NOW + DAY)
+  store.track(interaction('A', -DAY), NOW + DAY)
+  store.track(interaction('B', -DAY, 'other'), NOW + DAY)
   store.train(NOW + DAY)
 
   const refresh = NOW + 8 * DAY
@@ -104,10 +104,10 @@ await test('expiring a late watch retrains once, expiring its receipt never retr
 await test('weekly changes train only after opt-in; corrupted rows fail without charging', (t) => {
   const { path, open } = database(t)
   const store = open('P')
-  store.track(watch('A', 2000, 'other'), NOW)
-  store.track(watch('B', 1000, 'other'), NOW)
+  store.track(interaction('A', 2000, 'other'), NOW)
+  store.track(interaction('B', 1000, 'other'), NOW)
   store.train(NOW)
-  store.track(watch('A'), NOW)
+  store.track(interaction('A'), NOW)
   store.maintain(NOW + DAY)
   assert.equal(store.status(NOW + DAY).modelVersion, 'v1')
   assert.equal(store.recommend(query, NOW + DAY).strategy, 'personalized')
@@ -125,7 +125,7 @@ await test('weekly changes train only after opt-in; corrupted rows fail without 
 await test('invalid active catalog cannot bill a new viewer or consume their retry key', (t) => {
   const { path, open } = database(t)
   const store = open('P')
-  store.track(watch('A'), NOW)
+  store.track(interaction('A'), NOW)
   store.train(NOW)
   using db = new DatabaseSync(path)
   db.exec("UPDATE model_catalog SET payload='[]'")
@@ -140,8 +140,8 @@ await test('invalid active catalog cannot bill a new viewer or consume their ret
 await test('deletion during training cannot republish a stale version', (t) => {
   const { open } = database(t)
   const writer = open('P')
-  writer.track(watch('A', 100), NOW)
-  writer.track(watch('B'), NOW)
+  writer.track(interaction('A', 100), NOW)
+  writer.track(interaction('B'), NOW)
   writer.train(NOW)
   const concurrent = open('P', {
     ...engine,
@@ -169,10 +169,10 @@ await test('invalid engine output fails closed without quota or receipt side eff
 await test('singleton histories train a prior, frozen across later watches and restarts', (t) => {
   const { path, open } = database(t)
   const first = openSqlite({ path, engine, projectId: 'P' })
-  first.track(watch('A'), NOW)
-  first.track(watch('B', 1, 'viewer1'), NOW)
-  first.track(watch('B', 2, 'viewer2'), NOW)
-  first.track(watch('C', 1, 'viewer3'), NOW)
+  first.track(interaction('A'), NOW)
+  first.track(interaction('B', 1, 'viewer1'), NOW)
+  first.track(interaction('B', 2, 'viewer2'), NOW)
+  first.track(interaction('C', 1, 'viewer3'), NOW)
   assert.deepEqual(first.train(NOW), { modelVersion: 'v1' })
   first.close()
   const store = open('P')
@@ -182,9 +182,9 @@ await test('singleton histories train a prior, frozen across later watches and r
     strategy: 'personalized',
     modelVersion: 'v1',
   })
-  store.track(watch('C', 2, 'viewer3'), NOW)
-  store.track(watch('C', 3, 'viewer3'), NOW)
-  store.track(watch('new', 0, 'another'), NOW)
+  store.track(interaction('C', 2, 'viewer3'), NOW)
+  store.track(interaction('C', 3, 'viewer3'), NOW)
+  store.track(interaction('new', 0, 'another'), NOW)
   assert.deepEqual(store.recommend(query, NOW).items, ['C', 'B'])
   assert.equal(store.recommend({ ...query, userId: 'another' }, NOW).strategy, 'personalized')
   store.train(NOW)
@@ -206,21 +206,21 @@ await test('use 200 chronological watches, but exclude the entire retained histo
       return engine.rank(input)
     },
   })
-  store.track(watch('old', 300), NOW)
-  store.track(watch('signal', 250), NOW)
-  store.track(watch('blocked', 5, 'mentor'), NOW)
-  store.track(watch('allowed', 4, 'mentor'), NOW)
+  store.track(interaction('old', 300), NOW)
+  store.track(interaction('signal', 250), NOW)
+  store.track(interaction('blocked', 5, 'mentor'), NOW)
+  store.track(interaction('allowed', 4, 'mentor'), NOW)
   store.train(NOW)
   store.block('blocked')
-  for (let i = 0; i < 199; i++) store.track(watch('unknown', i), NOW)
+  for (let i = 0; i < 199; i++) store.track(interaction('unknown', i), NOW)
   assert.deepEqual(store.recommend(query, NOW).items, ['allowed'])
 })
 
 await test('failed replacement and corrupted frequencies cannot publish or bill a partial model', (t) => {
   const { open, path } = database(t)
   const store = open('P')
-  store.track(watch('A'), NOW)
-  store.track(watch('B', 3, 'another'), NOW)
+  store.track(interaction('A'), NOW)
+  store.track(interaction('B', 3, 'another'), NOW)
   store.train(NOW)
   const db = new DatabaseSync(path)
   t.after(() => {
@@ -228,7 +228,7 @@ await test('failed replacement and corrupted frequencies cannot publish or bill 
   })
   db.exec(`CREATE TRIGGER reject_publish BEFORE INSERT ON model
     BEGIN SELECT RAISE(ABORT,'reject publish'); END;`)
-  store.track(watch('C', 2, 'another'), NOW)
+  store.track(interaction('C', 2, 'another'), NOW)
   assert.throws(() => store.train(NOW))
   assert.deepEqual(store.recommend(query, NOW), {
     items: ['B'],
@@ -259,7 +259,7 @@ function snapshot(mode: 'backup' | 'restore', path: string, file: string) {
 await test('a single read-only snapshot restores without its source directory being writable', async (t) => {
   const { path, open } = database(t)
   const store = open('P')
-  store.track(watch('A'), NOW)
+  store.track(interaction('A'), NOW)
   const directory = path + '.archive'
   mkdirSync(directory)
   const file = join(directory, 'snapshot.sqlite')
@@ -274,7 +274,7 @@ await test('a single read-only snapshot restores without its source directory be
     using saved = new DatabaseSync(file, { readOnly: true })
     assert.equal(saved.prepare('PRAGMA journal_mode').get()?.['journal_mode'], 'delete')
   }
-  store.track(watch('B'), NOW)
+  store.track(interaction('B'), NOW)
   const bytes = readFileSync(file)
   assert.throws(() => {
     snapshot('backup', path, file)
@@ -296,7 +296,7 @@ await test('a single read-only snapshot restores without its source directory be
   for (const copy of [restored, restored + '.legacy']) {
     const recovered = openSqlite({ path: copy, projectId: 'P', engine })
     t.after(recovered.close)
-    assert.equal(recovered.track(watch('A'), NOW).duplicate, true)
+    assert.equal(recovered.track(interaction('A'), NOW).duplicate, true)
     assert.equal(recovered.status(NOW).usage.events, 1)
   }
   assert.equal(store.status(NOW).usage.events, 2)
@@ -305,8 +305,8 @@ await test('a single read-only snapshot restores without its source directory be
 await test('restore a v1 backup into a fresh file, invalidate truncated rows and retrain on opt-in', (t) => {
   const { path } = database(t)
   const start = openSqlite({ path, engine })
-  start.track(watch('A'), NOW)
-  start.track(watch('B', 1, 'other'), NOW)
+  start.track(interaction('A'), NOW)
+  start.track(interaction('B', 1, 'other'), NOW)
   start.train(NOW)
   start.close()
   // Only the model storage differs between versions.
@@ -329,7 +329,7 @@ await test('restore a v1 backup into a fresh file, invalidate truncated rows and
   t.after(store.close)
   assert.equal(store.status(NOW).modelVersion, null)
   assert.equal(store.status(NOW).personalized, true)
-  assert.equal(store.track(watch('A'), NOW).duplicate, true)
+  assert.equal(store.track(interaction('A'), NOW).duplicate, true)
   assert.equal(store.status(NOW).usage.events, 2)
   store.maintain(NOW)
   const response = { items: ['B'], strategy: 'personalized', modelVersion: 'v2' }

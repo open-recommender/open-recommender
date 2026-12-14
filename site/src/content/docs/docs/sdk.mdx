@@ -1,15 +1,17 @@
 ---
 title: TypeScript SDK
-description: Install the server-side client in a separate Node.js app, track a watch and retry a request safely.
+description: Install the server-side client in a separate Node.js app, track an item interaction and retry a request safely.
 ---
 
 import LocalServer from './_LocalServer.astro'
 
-Use the OpenRecommender TypeScript client in your backend to record a watch with `track()` and get two video IDs with `recommend()`. Keep `API_KEY` on the server.
+Use the OpenRecommender TypeScript client in your backend to record item interactions with `track()` and get ranked item IDs with `recommend()`. This walkthrough records a video watch and returns two video IDs. Keep `API_KEY` on the server.
 
 ## Install the SDK
 
-Use Git, Node.js 26.15, and pnpm 12.29. SDK v0.4.0 is unpublished on npm. Run these commands in Bash or Zsh to create a practice folder and package the SDK from source.
+Upgrade the server before upgrading the TypeScript SDK, Python client or import CLI. They send `occurredAt` even when you supply the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`.
+
+Use Git, Node.js 26.15, and pnpm 12.29. SDK v0.6.0 is unpublished on npm. Run these commands in Bash or Zsh to create a practice folder and package the SDK from source.
 
 ```sh
 WORK_DIR=$(mktemp -d)
@@ -71,14 +73,16 @@ On the fresh server, expect `['film-B', 'film-C']`. The starter list contains A,
 
 Use an HTTPS `baseUrl` for remote servers. HTTP is allowed on loopback. The constructor also accepts `timeoutMs` (5,000 per attempt by default) and an optional `fetch` implementation.
 
-| Method                           | Options                                                          | Returns                  |
-| -------------------------------- | ---------------------------------------------------------------- | ------------------------ |
-| `track(userId, itemId, options)` | `eventId` and `watchedAt` default to a UUID and the current time | `{ eventId, duplicate }` |
-| `recommend(userId, options)`     | `limit` defaults to 10. `idempotencyKey` defaults to a UUID      | `string[]`               |
+| Method                           | Options                                                           | Returns                  |
+| -------------------------------- | ----------------------------------------------------------------- | ------------------------ |
+| `track(userId, itemId, options)` | `eventId` and `occurredAt` default to a UUID and the current time | `{ eventId, duplicate }` |
+| `recommend(userId, options)`     | `limit` defaults to 10. `idempotencyKey` defaults to a UUID       | `string[]`               |
 
 Both methods accept calls without options. The SDK retries a transient network failure or HTTP 502, 503 or 504 once. If a job queue can retry your work later, persist the original inputs before the first attempt.
 
-To retry a watch, send the original `userId`, `itemId`, `eventId` and `watchedAt`. The server counts an identical event once for 28 days after receipt. Changing the payload for the same ID returns HTTP 409. Give a new playback its own event ID.
+The deprecated `watchedAt` option works in place of `occurredAt`. Passing both options throws a `TypeError`.
+
+To retry an interaction, send the original `userId`, `itemId`, `eventId` and `occurredAt`. The server counts an identical event once for 28 days after receipt. Changing the payload for the same ID returns HTTP 409. Give each new interaction its own event ID.
 
 For recommendations, reuse `userId`, `limit` and `idempotencyKey` to count the request once in 24 hours. New watches can still change the list. The [HTTP API](../api/#recommend-videos) also returns the ranking strategy and model version.
 

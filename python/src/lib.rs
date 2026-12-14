@@ -31,9 +31,9 @@ impl Recommender {
         excluded: Vec<String>,
     ) -> PyResult<Vec<(String, f32)>> {
         py.detach(move || {
-            let watched: Vec<_> = history.iter().map(String::as_str).collect();
+            let history: Vec<_> = history.iter().map(String::as_str).collect();
             let blocked: Vec<_> = excluded.iter().map(String::as_str).collect();
-            self.0.recommend(&watched, &blocked, limit).map(|items| {
+            self.0.recommend(&history, &blocked, limit).map(|items| {
                 items
                     .into_iter()
                     .map(|item| (item.id.to_owned(), item.score))

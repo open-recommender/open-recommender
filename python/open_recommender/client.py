@@ -82,16 +82,22 @@ class OpenRecommender:
         item_id: str,
         *,
         event_id: str | None = None,
+        occurred_at: str | None = None,
         watched_at: str | None = None,
     ) -> TrackResult:
+        """Record an interaction. The deprecated watched_at aliases occurred_at."""
+        if occurred_at is not None and watched_at is not None:
+            raise ValueError("Pass only one of occurred_at or watched_at")
         if event_id is None:
             event_id = str(uuid4())
-        if watched_at is None:
-            watched_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
-            watched_at = watched_at.removesuffix("+00:00") + "Z"
+        if occurred_at is None:
+            occurred_at = watched_at
+        if occurred_at is None:
+            occurred_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+            occurred_at = occurred_at.removesuffix("+00:00") + "Z"
         result = self._send(
             "events",
-            {"eventId": event_id, "watchedAt": watched_at, "userId": user_id, "itemId": item_id},
+            {"eventId": event_id, "occurredAt": occurred_at, "userId": user_id, "itemId": item_id},
         )
         duplicate = result.get("duplicate")
         if not isinstance(duplicate, bool):
