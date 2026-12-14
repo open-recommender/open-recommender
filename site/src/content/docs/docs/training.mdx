@@ -20,6 +20,8 @@ import Flow from './_Flow.astro'
   B and C have equal view counts. This exercise shows how order changes their ranking.
 </Flow>
 
+[Already running a server? Jump to daily updates.](#train-on-a-daily-stream-of-data)
+
 ## Set up a test server
 
 Start Docker and have Git and curl ready. Expand the setup below, start a fresh temporary server and set its starter list. Run every command in the same Bash or Zsh terminal. Keep the exercise away from production because it replaces the starter list and enables personalization.
@@ -92,8 +94,37 @@ Run `docker stop open-recommender` to stop the temporary server you created abov
 docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < history.jsonl
 ```
 
-- **During use**, each [event](../api/) updates that user’s history immediately. Relationships between items change at the next training run. Once enabled, the server checks hourly and retrains a changed dataset when the previous fit is at least seven days old. Call `POST /admin/train` again to refresh sooner.
-- **To turn personalization off**, use [the admin API](../api/#admin-operations) to call `DELETE /admin/model`. The history stays in place.
+## Train on a daily stream of data
+
+**Send only new interactions.** The server keeps the earlier records. Each training run recomputes relationships from all eligible interactions in the preceding 28 days. Older patterns do not accumulate indefinitely.
+
+<Flow
+  steps={[
+    ['Monday', 'Initial training → v1'],
+    ['Tuesday daytime', 'New events → still v1'],
+    ['Tuesday night', 'Retrain → v2'],
+  ]}
+>
+  This example uses your own nightly job. Tuesday night’s run includes both Monday and Tuesday.
+  Events older than 28 days drop out of the next fit.
+</Flow>
+
+### Choose how to send updates
+
+- **In real time**, call the [events API](../api/) from your backend after each purchase. The purchased item disappears on the next request. If the model already knows the item, its relationships can change the order of other suggestions immediately. Your nightly job only needs to call `POST /admin/train` with the admin key.
+- **In daily batches**, write events since the last successful import to `daily.jsonl`. Run this command against the same server to append the events and train once. For daily automation, schedule it after the file is ready.
+
+```sh
+docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < daily.jsonl
+```
+
+On retries, reuse the original payload including `eventId` and `occurredAt`. Assigning a new ID to the same action counts it twice. Check `trainedAt` and `modelVersion` with `GET /admin/status` after the job finishes.
+
+### Do you need daily training?
+
+After the first fit, the server checks hourly. It retrains when data has changed and either seven days have passed since training or no usable model remains. To make a new product eligible for personalized ranking sooner, record purchases of that product and trigger a new fit.
+
+More frequent training alone does not guarantee better results. Compare a model trained through yesterday with one trained a week ago on the same next purchases. Count how often each model includes the purchase in its top ten. [Review the model age experiment](../results/). To disable personalization and keep the history, call `DELETE /admin/model`.
 
 ## Train inside your app
 
