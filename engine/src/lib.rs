@@ -6,25 +6,27 @@ mod eligibility;
 mod evidence;
 mod pctm;
 mod profile;
+#[cfg(feature = "adapters")]
 mod ranking;
 mod selection;
 mod training;
 
 pub use pctm::{Pctm, PctmError, Recommendation};
 pub use profile::Profile;
-use serde::{Deserialize, Serialize};
+
 use sha2::{Digest, Sha256};
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "adapters", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::wasm_bindgen;
 
 const WINDOW: usize = 20;
 
 type Row<I> = (I, Vec<(I, f64)>);
 
-#[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "adapters", derive(serde::Serialize))]
 struct Model<I> {
     rows: Vec<Row<I>>,
+    frequencies: Vec<u32>,
 }
 
 fn tie_key(id: &str) -> [u8; 32] {
@@ -39,22 +41,24 @@ fn validate_id(id: &str) -> Result<(), String> {
     }
 }
 
+#[cfg(feature = "adapters")]
 /// Build one sparse model from chronologically ordered histories.
 ///
 /// # Errors
 /// Rejects invalid training input or an unsupported catalog size.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(feature = "adapters", target_arch = "wasm32"), wasm_bindgen)]
 pub fn train(json: &str) -> Result<String, String> {
     let request = serde_json::from_str(json).map_err(|_| "invalid training request")?;
     let model = training::train(&request)?;
     serde_json::to_string(&model).map_err(|error| error.to_string())
 }
 
+#[cfg(feature = "adapters")]
 /// Rank the full PCTM catalogue or select from a separate fallback or demo list.
 ///
 /// # Errors
 /// Rejects invalid IDs, limits and malformed model rows.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+#[cfg_attr(all(feature = "adapters", target_arch = "wasm32"), wasm_bindgen)]
 pub fn rank(json: &str) -> Result<String, String> {
     let request = serde_json::from_str(json).map_err(|_| "invalid ranking request")?;
     let result = ranking::rank(&request)?;

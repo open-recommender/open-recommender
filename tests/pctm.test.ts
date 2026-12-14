@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createApp } from '../api/app.ts'
+import { fit } from '../api/ranking.ts'
 import { openSqlite } from '../api/sqlite.ts'
 import { Pctm } from '../engine/dist/engine.js'
 import { loadEngine } from '../runtime/engine.ts'
@@ -22,7 +23,11 @@ void test('all published PCTM profiles reproduce the reference through the servi
       JSON.parse(scored),
       expected[profile].map((id, i) => [id, fixture.scores[profile][i]]),
     )
-    const { rows } = engine.train({ histories, minSupport: 1, width: 0, profile })
+    const { rows, frequencies } = engine.train({ histories, minSupport: 1, width: 0, profile })
+    assert.deepEqual(
+      frequencies,
+      rows.map(([id]) => counts.get(id)),
+    )
     const query: Parameters<typeof engine.rank>[0] = {
       history,
       rows: rows.filter(([source]) => history.includes(source)),
@@ -93,4 +98,31 @@ void test('the HTTP API matches the reference on the same synthetic watches', as
     strategy: 'personalized',
     modelVersion: 'v1',
   })
+})
+
+void test('training rejects a missing source or a wrong event total before publication', () => {
+  const events = ['a', 'b', 'a'].map((item) => ({ userId: 'u', item }))
+  for (const [second, count] of [
+    ['outside', 1],
+    ['b', 2],
+    ['a', 1],
+  ] as const) {
+    assert.throws(
+      () =>
+        fit(
+          {
+            ...engine,
+            train: () => ({
+              rows: [
+                ['a', []],
+                [second, []],
+              ],
+              frequencies: [2, count],
+            }),
+          },
+          events,
+        ),
+      { code: 'unavailable' },
+    )
+  }
 })

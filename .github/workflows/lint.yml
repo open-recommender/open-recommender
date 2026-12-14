@@ -55,6 +55,7 @@ jobs:
           install_tool wasm-bindgen https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: rustup target add wasm32-unknown-unknown
+      - run: cargo test --locked --no-default-features
       - run: cargo test --workspace --locked
       - run: pnpm build
       - run: pnpm build:docs

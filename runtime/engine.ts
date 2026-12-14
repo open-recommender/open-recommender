@@ -7,6 +7,7 @@ export interface Engine {
   prepare?(catalog: [string, number][]): Pick<PreparedCatalog, 'rank' | 'free'>
   train(input: { histories: string[][]; minSupport: number; width: number; profile?: Profile }): {
     rows: Row[]
+    frequencies: number[]
   }
   rank(
     input: {
@@ -61,9 +62,15 @@ const engine: Engine = {
       result !== null &&
       'rows' in result &&
       Array.isArray(result.rows) &&
-      result.rows.every(validRow)
+      result.rows.every(validRow) &&
+      'frequencies' in result &&
+      Array.isArray(result.frequencies) &&
+      result.frequencies.length === result.rows.length &&
+      result.frequencies.every(
+        (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0,
+      )
     ) {
-      return { rows: result.rows }
+      return { rows: result.rows, frequencies: result.frequencies }
     }
     throw new Error('Engine returned an invalid model')
   },

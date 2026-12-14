@@ -1,10 +1,12 @@
 //! Frozen PCTM settings from Spotify Research's configs/table1.json.
 
-use serde::Deserialize;
-
 /// A published PCTM parameter set.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(
+    feature = "adapters",
+    derive(serde::Deserialize),
+    serde(try_from = "String")
+)]
 pub enum Profile {
     /// `MovieLens` 1M.
     Ml1m,
@@ -16,6 +18,30 @@ pub enum Profile {
     Sports,
     /// Amazon Toys and Games.
     Toys,
+}
+
+impl std::str::FromStr for Profile {
+    type Err = &'static str;
+
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        match name {
+            "ml1m" => Ok(Self::Ml1m),
+            "ml20m" => Ok(Self::Ml20m),
+            "beauty" => Ok(Self::Beauty),
+            "sports" => Ok(Self::Sports),
+            "toys" => Ok(Self::Toys),
+            _ => Err("unknown PCTM profile"),
+        }
+    }
+}
+
+#[cfg(feature = "adapters")]
+impl TryFrom<String> for Profile {
+    type Error = &'static str;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        name.parse()
+    }
 }
 
 impl Profile {

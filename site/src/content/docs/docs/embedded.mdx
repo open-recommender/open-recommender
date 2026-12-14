@@ -29,7 +29,7 @@ pnpm build:core
 mkdir "$WORK_DIR/app"
 npm pack ./core --ignore-scripts --pack-destination "$WORK_DIR/app"
 cd "$WORK_DIR/app"
-npm install ./open-recommender-core-0.4.0.tgz
+npm install ./open-recommender-core-0.5.0.tgz
 ```
 
 ### Fit and rank
@@ -99,12 +99,14 @@ We trained on synthetic groups of ten videos on an Apple M4 Pro running Node 26.
 
 ## Rust
 
+Rust and [Python](../python/) run the same core natively. Node.js runs it through WebAssembly. The `--no-default-features` flag below omits the JSON adapters and CLI. Training, ranking and portable snapshots still work.
+
 Use Git and Rust 1.100.1 or later. The crate is unpublished on crates.io. Create a practice app and add the Git dependency.
 
 ```sh
 cargo new recommender-demo
 cd recommender-demo
-cargo add recommender-engine --git https://github.com/open-recommender/open-recommender.git --branch main
+cargo add recommender-engine --no-default-features --git https://github.com/open-recommender/open-recommender.git --branch main
 ```
 
 Replace the contents of `src/main.rs` with the example and run `cargo run`. Commit your app’s `Cargo.lock` to keep using the Git revision Cargo resolved.
@@ -128,7 +130,7 @@ This prints `C` and then `B`, each with its score. The results borrow their IDs 
 
 Replace `src/main.rs` with this example and run `cargo run` again. It writes `model.bin`, restores it, and prints the ranked results.
 
-The same portable, versioned binary works in Rust and Node.js. It is limited to 64 MiB and has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+The same portable, versioned binary works in Rust, Python and Node.js. It is limited to 64 MiB and has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
 
 ```rust
 use recommender_engine::{Pctm, Profile};

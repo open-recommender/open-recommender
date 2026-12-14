@@ -9,7 +9,7 @@ Use Rust 1.100.1 or later. Add the engine from crates.io after the crate is publ
 
 ```toml
 [dependencies]
-recommender-engine = "0.4.0"
+recommender-engine = { version = "0.5.0", default-features = false }
 ```
 
 ```rust
@@ -23,13 +23,15 @@ fn main() -> Result<(), PctmError> {
 }
 ```
 
+The native Rust API and Python extension can run without Serde, JSON or WebAssembly. Keep the default `adapters` feature for the CLI, JSON methods and WebAssembly bindings.
+
 Pass one oldest-first history per user when fitting. The fitted model owns its
 catalogue and can serve many queries. Pass an oldest-first query history, any
 additional exclusions, and a limit from 1 to 50. The returned recommendations
 contain IDs borrowed from the model and scores for that query. The entire query
 history is excluded, and the result can have fewer items than requested.
 
-To use the local release archive, extract `recommender-engine-0.4.0.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.4.0" }`.
+To use the local release archive, extract `recommender-engine-0.5.0.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.5.0" }`.
 
 Run the embedded example from this repository with
 `cargo run -p recommender-engine --example embedded`.
@@ -84,19 +86,22 @@ The Wasm API takes the same JSON strings. Call `Pctm.fit(training)` once, reuse 
 
 The HTTP API and the fictional browser demo use `ml1m`. Training counts forward transitions up to 20 positions apart, weighted by inverse distance. For each candidate, combine smoothed log evidence from the latest 200 watches and subtract 0.4 times its smoothed log frequency. All training items compete, including those with no direct transition. Exclude the entire supplied watch history.
 
-For persisted models, `train` takes `profile: "ml1m"`, `width: 0` and `minSupport: 1`. Store complete rows and the training frequencies together. Supply `rank` with `pctm: { profile, catalog }`, where `catalog` holds all ID–frequency pairs, plus one complete row for every known item in the scoring window. The API also blocks all watches in the retained 28 days and unavailable items. Only requests without history or an active model use the separate popularity and starter lists. Profile-free training remains available for the earlier KuaiRand experiment.
+For persisted models, `train` takes `profile: "ml1m"`, `width: 0` and `minSupport: 1`. Store complete rows and the training frequencies together. Pair each `rows[i][0]` with `frequencies[i]` before reordering. Repeated events count individually. Supply `rank` with `pctm: { profile, catalog }`, where `catalog` holds all ID–frequency pairs, plus one complete row for every known item in the scoring window. The API also blocks all watches in the retained 28 days and unavailable items. Only requests without history or an active model use the separate popularity and starter lists. Profile-free training remains available for the earlier KuaiRand experiment.
 
 ## Verification scope
 
 ```sh
 z3 -T:10 proofs/pctm.smt2
 z3 -T:10 proofs/embedded.smt2
+z3 -T:10 proofs/frequencies.smt2
 kani proofs/ranking.rs --exact --harness ranking_contract
 cargo anneal setup
 cargo anneal verify --request engine/proof-request.json --receipt-out target/eligibility-receipt.json
 bash scripts/check-receipt.sh target/eligibility-receipt.json
 bash scripts/test-receipt.sh target/eligibility-receipt.json
 ```
+
+The [frequency check](../proofs/frequencies.smt2) models one append to an item’s position list. It checks the counting invariant and the u32 boundary. Tests exercise the actual index and row order.
 
 For PCTM, Z3 must print `sat` then `unsat` twice. Each pair checks that the assumptions are satisfiable and that a counterexample is impossible. The [first proof](../proofs/pctm.smt2) factors the posterior in equation 2 into a positive source-only factor and a candidate-dependent factor. Applying the logarithm product rule turns the common factor into an additive term. The second proof verifies the induction step for dropping this term from each history contribution while preserving order and ties. It uses exact real arithmetic. [Numerical comparisons](../benchmarks/README.md#why-the-reference-platform-matters) exercise the actual float32 implementation.
 
