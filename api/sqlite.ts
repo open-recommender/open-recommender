@@ -156,12 +156,14 @@ export function openSqlite(options: Options) {
       }, immediate)
     },
     deleteUser: (user, now) => {
+      project.cache.clear()
       db.transaction(() => {
         deleteUser(project, user, now)
       }, immediate)
     },
     train: (now) => train(project, now),
     disableModel: () => {
+      project.cache.clear()
       db.transaction(() => {
         db.run(
           sql`UPDATE projects SET revision=revision+1, personalized=0, trained_at=NULL, trained_revision=NULL WHERE id=${id}`,

@@ -71,7 +71,7 @@ async function exerciseRanking(store: Database) {
 await test('PCTM matches SQLite through the 200-event boundary and exact UTF-8 IDs', async (t) => {
   const checkedEngine: Engine = {
     ...engine,
-    rank(input) {
+    rank(input, prepared) {
       assert.equal(input.pctm?.profile, 'ml1m')
       assert.deepEqual(input.history, [
         'A ',
@@ -85,7 +85,8 @@ await test('PCTM matches SQLite through the 200-event boundary and exact UTF-8 I
         new Set(input.excluded),
         new Set(['A', 'A ', 'a', 'é', '\uE000', '𐀀', 'blocked', 'new']),
       )
-      return engine.rank(input)
+      assert.ok(prepared)
+      return engine.rank(input, prepared)
     },
   }
   const sqlite = openSqlite({ path: ':memory:', engine: checkedEngine })

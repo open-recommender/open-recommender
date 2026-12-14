@@ -1,5 +1,11 @@
 # Predicting the next watch
 
+## HTTP response time
+
+Run `pnpm build:engine` and `node benchmarks/http.ts` from the repository root. To reproduce the baseline, copy the same script to a checkout of `b7cfa5d` and build its own engine. Run each version three times in alternating order. Compare the median of each metric across runs. The [recorded measurements](http.json) include the Wasm digest and the digest of all ordered top-ten lists in user request order. Check that all six result digests match.
+
+Each run seeds a temporary SQLite file in a separate process. User i chooses 20 consecutive IDs beginning at 10i, wrapping at 10,000. This creates 20,000 interactions for 1,000 users with overlapping histories. A separate client sends 100 sequential warmups and then 1,000 requests across four concurrent lanes on loopback. Timing includes HTTP, authentication, database transactions, ranking and JSON decoding. Peak server RSS includes startup and warmup, excluding the client and training. The synthetic sequences have few distinct transitions per item. Remote databases, dense histories and cold starts can change the result.
+
 ## Embedded recommendation latency
 
 The [embedded benchmark](embedded.ts) compares a resident `Recommender` with the existing JSON-based `engine.rank` on identical synthetic ML1M workloads. Each catalog has one 20-item cyclic history per item. Every item appears 20 times. Both paths train once with full rows, then rank the same histories with a limit of ten. The benchmark checks that all 3,300 ordered lists match, contain ten distinct IDs, and exclude watched IDs.

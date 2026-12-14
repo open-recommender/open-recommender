@@ -1,0 +1,121 @@
+{
+  "baselineCommit": "b7cfa5d2cdc215c505385dd4a7d2c8141b578b2b",
+  "before": [
+    {
+      "cpu": "Apple M4 Pro",
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v26.15.0",
+      "wasmSha256": "3c5311e9213d9f676d9678f858056d8e2d919919640b16aed28246596673b45e",
+      "users": 1000,
+      "concurrency": 4,
+      "warmup": 100,
+      "serverPeakRssKiB": 213344,
+      "result": {
+        "samples": 1000,
+        "p50Ms": 23.21058399999947,
+        "p95Ms": 27.122958999999923,
+        "p99Ms": 30.244249999999965,
+        "requestsPerSecond": 172.7686216346753,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    },
+    {
+      "cpu": "Apple M4 Pro",
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v26.15.0",
+      "wasmSha256": "3c5311e9213d9f676d9678f858056d8e2d919919640b16aed28246596673b45e",
+      "users": 1000,
+      "concurrency": 4,
+      "warmup": 100,
+      "serverPeakRssKiB": 211328,
+      "result": {
+        "samples": 1000,
+        "p50Ms": 23.628875000000335,
+        "p95Ms": 28.990167000000383,
+        "p99Ms": 38.310457999999926,
+        "requestsPerSecond": 164.96734717906293,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    },
+    {
+      "cpu": "Apple M4 Pro",
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v26.15.0",
+      "wasmSha256": "3c5311e9213d9f676d9678f858056d8e2d919919640b16aed28246596673b45e",
+      "users": 1000,
+      "concurrency": 4,
+      "warmup": 100,
+      "serverPeakRssKiB": 223328,
+      "result": {
+        "samples": 1000,
+        "p50Ms": 23.736374999999953,
+        "p95Ms": 27.09829200000013,
+        "p99Ms": 31.520999999999958,
+        "requestsPerSecond": 167.98991742255365,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    }
+  ],
+  "after": [
+    {
+      "cpu": "Apple M4 Pro",
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v26.15.0",
+      "wasmSha256": "1033505a16f581ad2b9035f794bd35bf9e65e767b10e84a8fe2819dc2b9578da",
+      "users": 1000,
+      "concurrency": 4,
+      "warmup": 100,
+      "serverPeakRssKiB": 152288,
+      "result": {
+        "samples": 1000,
+        "p50Ms": 4.566500000000133,
+        "p95Ms": 6.966499999999996,
+        "p99Ms": 8.795374999999979,
+        "requestsPerSecond": 762.6870609186757,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    },
+    {
+      "cpu": "Apple M4 Pro",
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v26.15.0",
+      "wasmSha256": "1033505a16f581ad2b9035f794bd35bf9e65e767b10e84a8fe2819dc2b9578da",
+      "users": 1000,
+      "concurrency": 4,
+      "warmup": 100,
+      "serverPeakRssKiB": 159392,
+      "result": {
+        "samples": 1000,
+        "p50Ms": 4.540624999999977,
+        "p95Ms": 7.124417000000221,
+        "p99Ms": 8.526083000000028,
+        "requestsPerSecond": 832.2052617634033,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    },
+    {
+      "cpu": "Apple M4 Pro",
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v26.15.0",
+      "wasmSha256": "1033505a16f581ad2b9035f794bd35bf9e65e767b10e84a8fe2819dc2b9578da",
+      "users": 1000,
+      "concurrency": 4,
+      "warmup": 100,
+      "serverPeakRssKiB": 153232,
+      "result": {
+        "samples": 1000,
+        "p50Ms": 4.309374999999818,
+        "p95Ms": 5.468917000000033,
+        "p99Ms": 6.172874999999976,
+        "requestsPerSecond": 917.6293812440773,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    }
+  ]
+}

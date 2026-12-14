@@ -1,3 +1,4 @@
+import { CatalogCache } from './ranking.ts'
 import { sql } from 'drizzle-orm'
 import type { Engine } from '../runtime/engine.ts'
 import { connectNetwork } from './network-db.ts'
@@ -139,13 +140,14 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
   validateOptions(projectId, limits)
   const { db, id, hash, close, pg } = await connectNetwork(url, projectId)
 
+  const cache = new CatalogCache()
   // The project row serializes decisions across processes. A failed check rolls back
   // the whole write, including catalog registration, usage and retry receipts.
   function locked<T>(now: number, run: (project: Project, current: State) => Promise<T>) {
     // A client waiting for the lock must see the previous commit, even if the
     // database default uses a transaction-wide snapshot.
     return db.transaction(
-      async (tx) => run({ tx, id, hash, engine, pg }, await state(tx, id, now, true)),
+      async (tx) => run({ tx, id, hash, engine, pg, cache }, await state(tx, id, now, true)),
       { isolationLevel: 'read committed' },
     )
   }
@@ -153,10 +155,11 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
   async function train(now: number, scheduled = false) {
     const before = await state(db, id, now, false)
     if (scheduled && !before.due) return { modelVersion: before.modelVersion }
-    const snapshot = await trainSnapshot({ tx: db, id, hash, engine, pg }, now)
+    const snapshot = await trainSnapshot({ tx: db, id, hash, engine, pg, cache }, now)
     return locked(now, async (project, current) => {
       if (before.revision !== current.revision || before.version !== current.version)
         throw new ApiError('unavailable')
+      cache.clear()
       const result = await publish(project, current.version + 1, now, snapshot)
       await refresh(project, now)
       return result
@@ -237,6 +240,7 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
         VALUES(${id},${userHash},${now + RETENTION + CLOCK_SKEW})`)
         await tx.execute(sql`DELETE FROM reco_events WHERE project=${id} AND viewer=${userHash}`)
         await tx.execute(sql`DELETE FROM reco_receipts WHERE project=${id} AND viewer=${userHash}`)
+        cache.clear()
         await tx.execute(sql`DELETE FROM reco_catalog WHERE project=${id}`)
         await tx.execute(
           sql`UPDATE reco_items SET popular=NULL WHERE project=${id} AND popular IS NOT NULL`,
@@ -251,6 +255,7 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
         await tx.execute(
           sql`UPDATE reco_projects SET revision=revision+1,personalized=0,trained_at=NULL,trained_revision=NULL WHERE id=${id}`,
         )
+        cache.clear()
         await tx.execute(sql`DELETE FROM reco_catalog WHERE project=${id}`)
       }),
     status: (now) =>
@@ -270,7 +275,10 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
   } satisfies Store
   return {
     ...store,
-    close,
+    close: async () => {
+      await close()
+      cache.clear()
+    },
     async maintain(now: number) {
       const due = await locked(now, async (project) => {
         await cleanup(project, now)

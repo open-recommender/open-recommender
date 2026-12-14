@@ -2,10 +2,11 @@ import { sql } from 'drizzle-orm'
 import type { Engine } from '../runtime/engine.ts'
 import type { Session } from './network-db.ts'
 import { integer, text, type signWith } from './policy.ts'
-import { fit, modelState, rankModel, readCatalog, trainingSet, WEEK } from './ranking.ts'
+import { fit, modelState, rankModel, type CatalogCache, trainingSet, WEEK } from './ranking.ts'
 import { ApiError, RETENTION, type Recommendation } from './store.ts'
 
 export interface Project {
+  cache: CatalogCache
   tx: Session
   pg: boolean
   id: string
@@ -125,13 +126,13 @@ export function ids(items: string[]) {
   )
 }
 
-async function activeCatalog({ tx, id, hash }: Project, version: number) {
+async function activeCatalog({ tx, id, hash, engine, cache }: Project, version: number) {
   const [catalog] = await tx.execute(
     sql`SELECT payload,checksum FROM reco_catalog WHERE project=${id} AND version=${version}`,
     'objects',
   )
   if (!catalog) throw new ApiError('unavailable')
-  return readCatalog(hash, version, {
+  return cache.read(engine, hash, version, {
     payload: utf8(catalog['payload']),
     checksum: text(catalog['checksum']),
   })
@@ -140,7 +141,7 @@ async function activeCatalog({ tx, id, hash }: Project, version: number) {
 async function ranked(
   { tx, id, engine, hash }: Project,
   version: number,
-  verified: ReturnType<typeof readCatalog>,
+  verified: ReturnType<CatalogCache['read']>,
   history: string[],
   { userHash, limit, cutoff }: { userHash: string; limit: number; cutoff: number },
 ) {
@@ -176,6 +177,7 @@ export async function recommend(
 ): Promise<Recommendation> {
   const { tx, id, engine } = project
   const cutoff = now - RETENTION
+  if (!model.modelVersion) project.cache.clear()
   const verified = model.modelVersion ? await activeCatalog(project, model.version) : null
   const recent = verified
     ? await tx.execute(

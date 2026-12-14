@@ -1,3 +1,4 @@
+import { CatalogCache } from './ranking.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-sqlite'
@@ -116,7 +117,9 @@ export function connect({ path, engine, projectId: id = 'default', limits = {} }
       tx.run(sql`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`)
       return text(tx.get(sql`SELECT secret FROM projects WHERE id=${id}`)?.['secret'])
     }, immediate)
+    const cache = new CatalogCache()
     return {
+      cache,
       id,
       engine,
       limits,
@@ -124,6 +127,7 @@ export function connect({ path, engine, projectId: id = 'default', limits = {} }
       queries: prepare(db, id),
       hash: signWith(secret),
       close: () => {
+        cache.clear()
         client.close()
       },
     }

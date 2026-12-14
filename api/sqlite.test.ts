@@ -17,6 +17,8 @@ import { test, type TestContext } from 'node:test'
 import { loadEngine, type Engine } from '../runtime/engine.ts'
 import { openSqlite } from './sqlite.ts'
 import { DAY } from './store.ts'
+import { CatalogCache } from './ranking.ts'
+import { signWith } from './policy.ts'
 
 const NOW = Date.parse('2026-12-13T00:00:00Z')
 const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)))
@@ -195,7 +197,7 @@ await test('use 200 chronological watches, but exclude the entire retained histo
   const { open } = database(t)
   const store = open('P', {
     ...engine,
-    rank(input) {
+    rank(input, prepared) {
       assert.equal(input.pctm?.profile, 'ml1m')
       assert.equal(input.history.length, 200)
       assert.equal(input.history[0], 'signal')
@@ -203,7 +205,8 @@ await test('use 200 chronological watches, but exclude the entire retained histo
       assert.deepEqual(new Set(input.excluded), new Set(['old', 'signal', 'unknown', 'blocked']))
       assert.deepEqual(input.popular, [])
       assert.deepEqual(input.seed, [])
-      return engine.rank(input)
+      assert.ok(prepared)
+      return engine.rank(input, prepared)
     },
   })
   store.track(interaction('old', 300), NOW)
@@ -342,4 +345,95 @@ await test('restore a v1 backup into a fresh file, invalidate truncated rows and
   const copy = openSqlite({ path: path + '.copy', engine })
   t.after(copy.close)
   assert.deepEqual(copy.recommend(query, NOW), response)
+})
+
+await test('reuse only the signed catalogue, across users but never versions or projects', (t) => {
+  const { open } = database(t)
+  let built = 0
+  let freed = 0
+  const observed: Engine = {
+    ...engine,
+    prepare(catalog) {
+      assert.ok(typeof engine.prepare === 'function')
+      const handle = engine.prepare(catalog)
+      built++
+      return {
+        rank: (json) => handle.rank(json),
+        free: () => {
+          freed++
+          handle.free()
+        },
+      }
+    },
+  }
+  const a = open('A', observed)
+  const b = open('B', observed)
+  for (const store of [a, b]) {
+    store.track(interaction('seen'), NOW)
+    store.track(interaction(store === a ? 'one' : 'two', 1, 'other'), NOW)
+    store.train(NOW)
+  }
+  assert.deepEqual(a.recommend(query, NOW).items, ['one'])
+  assert.deepEqual(a.recommend({ ...query, userId: 'other' }, NOW).items, ['seen'])
+  assert.deepEqual(b.recommend(query, NOW).items, ['two'])
+  assert.equal(built, 2)
+  const writer = open('A')
+  writer.track(interaction('three', 2, 'other'), NOW)
+  writer.train(NOW)
+  assert.equal(a.recommend(query, NOW).modelVersion, 'v2')
+  assert.equal(built, 3)
+  assert.equal(freed, 1)
+  a.block('one')
+  assert.deepEqual(a.recommend(query, NOW).items, ['three'])
+  a.deleteUser('other', NOW)
+  b.disableModel()
+  assert.equal(freed, 3)
+})
+
+await test('prepared and stateless ranking agree for changing histories, ties and exclusions', () => {
+  assert.ok(typeof engine.prepare === 'function')
+  const catalog: [string, number][] = Array.from({ length: 500 }, (_, i) => [
+    String(i),
+    1 + (i % 7),
+  ])
+  const prepared = engine.prepare(catalog)
+  try {
+    for (const width of [0, 2, 150]) {
+      for (let i = 0; i < 60; i++) {
+        const history = [String(i), 'unknown', String(i + 1)]
+        const input: Parameters<Engine['rank']>[0] = {
+          pctm: { profile: 'ml1m', catalog },
+          history,
+          rows: [String(i), String(i + 1)].map((source) => [
+            source,
+            Array.from({ length: width }, (_, j) => [String((j + i + 2) % 500), 1 + (j % 4)]),
+          ]),
+          excluded: [...history, '25', '26', '27', '25'],
+          limit: 1 + (i % 50),
+          seed: [],
+          popular: [],
+        }
+        assert.deepEqual(engine.rank(input, prepared), engine.rank(input))
+      }
+    }
+  } finally {
+    prepared.free()
+  }
+})
+
+await test('oversized catalogues take the stateless path and release a previous entry', () => {
+  const cache = new CatalogCache()
+  const hash = signWith('test')
+  function read(count: number, prefix = '') {
+    const payload = JSON.stringify(Array.from({ length: count }, (_, i) => [prefix + String(i), 1]))
+    return cache.read(engine, hash, 1, { payload, checksum: hash('ml1m-catalog', 1, payload) })
+  }
+  try {
+    assert.ok(read(2).prepared)
+    assert.equal(read(50001).prepared, undefined)
+    assert.equal(read(20000, 'a'.repeat(110)).prepared, undefined)
+    assert.ok(read(2).prepared)
+  } finally {
+    cache.clear()
+  }
 })

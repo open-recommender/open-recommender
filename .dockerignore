@@ -44,4 +44,4 @@ engine/src/*
 !LICENSE
 !engine/src/pctm/
 engine/src/pctm/*
-!engine/src/pctm/snapshot.rs
+!engine/src/pctm/*.rs

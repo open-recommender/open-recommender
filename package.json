@@ -70,6 +70,7 @@
           "benchmarks/scale.ts",
           "examples/*.mjs",
           "benchmarks/latency.ts",
+          "benchmarks/http.ts",
           "benchmarks/movielens.ts",
           "benchmarks/pctm.ts",
           "benchmarks/replay.ts",
