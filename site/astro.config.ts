@@ -46,6 +46,7 @@ export default defineConfig({
           translations: { ko: '시작하기' },
           items: [
             guide('', 'Quickstart', '빠른 시작'),
+            guide('training', 'Train a model', '모델 학습하기'),
             guide('embedded', 'Node.js and Rust', 'Node.js와 Rust'),
             guide('python', 'Python', 'Python'),
             guide('ranking', 'How it works', '추천 원리'),

@@ -10,6 +10,8 @@ import Flow from './_Flow.astro'
 
 **Filters and mugs sold equally well. Which should come first for someone who bought a dripper?** PCTM (Probabilistic Collaborative Transition Model) learns which products people actually chose after a dripper and how closely those choices followed it. Other people’s recommendation lists are never inputs to this calculation.
 
+[Train a model and verify the recommendations](../training/)
+
 If someone bought a dripper and then coffee beans, each purchase contributes its own evidence. The more recent purchase gets more weight. Scores order the candidates. A score of 0.7 does not mean a 70% chance of purchase. [Run the store example](../python/#try-product-recommendations)
 
 ## See what happens when only the order changes
