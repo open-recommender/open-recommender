@@ -1,0 +1,83 @@
+{
+  "commit": "93c2b5a",
+  "date": "2026-12-14",
+  "cpu": "Apple M4 Pro",
+  "os": "Darwin",
+  "osRelease": "27.2.0",
+  "node": "26.15.0",
+  "wasmSha256": "1033505a16f581ad2b9035f794bd35bf9e65e767b10e84a8fe2819dc2b9578da",
+  "samples": 100,
+  "warmups": 20,
+  "runs": [
+    {
+      "size": 100000,
+      "trainingHistories": 12500,
+      "fitMs": 164.327667,
+      "serving": [
+        {
+          "length": 0,
+          "p50Us": 3.208000000000766,
+          "p95Us": 5.791999999985364
+        },
+        {
+          "length": 5,
+          "p50Us": 9.000000000014552,
+          "p95Us": 11.083999999982552
+        },
+        {
+          "length": 20,
+          "p50Us": 17.709000000024844,
+          "p95Us": 23.833999999993694
+        },
+        {
+          "length": 200,
+          "p50Us": 92.66600000000835,
+          "p95Us": 103.62499999999386
+        }
+      ],
+      "rankedScoresSha256": "fcc4893ed9e532e5061d0bd4eaf1a67ba763fdd29dd9f32b0f67622a0a4dc2ee",
+      "snapshot": {
+        "bytes": 4988937,
+        "serializeMs": 16.264624999999995,
+        "restoreMs": 37.18483399999997
+      },
+      "servingPeakRssKiB": 138064,
+      "peakRssKiB": 143376
+    },
+    {
+      "size": 1000000,
+      "trainingHistories": 125000,
+      "fitMs": 3236.396834,
+      "serving": [
+        {
+          "length": 0,
+          "p50Us": 2.8750000001309672,
+          "p95Us": 6.3329999998131825
+        },
+        {
+          "length": 5,
+          "p50Us": 9.708999999929802,
+          "p95Us": 12.624999999843567
+        },
+        {
+          "length": 20,
+          "p50Us": 19.54200000000128,
+          "p95Us": 24.208000000271568
+        },
+        {
+          "length": 200,
+          "p50Us": 128.75000000030923,
+          "p95Us": 147.49999999958163
+        }
+      ],
+      "rankedScoresSha256": "06dfd17cf5545fabf07ef8feb18849a7d45916d138e214addf3b4e69de45c2a5",
+      "snapshot": {
+        "bytes": 50888938,
+        "serializeMs": 159.60545900000034,
+        "restoreMs": 441.85133399999995
+      },
+      "servingPeakRssKiB": 537616,
+      "peakRssKiB": 589936
+    }
+  ]
+}
