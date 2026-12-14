@@ -42,6 +42,15 @@ Both use Node HTTP/1.1 with no application retries. The fresh run disables pooli
 
 In [one run per configuration](connections.json), Linux Docker completed both bursts. Native macOS completed the reused burst but reset 103 fresh connections. All complete runs returned the same ordered recommendations. The server requests a backlog of 2,048 pending connections. The OS can cap that queue. The exact cause of the Mac resets remains unconfirmed. For clients sending frequent requests, keep a shared connection pool and test the actual deployment.
 
+We repeated the test three times per configuration using the same seeded SQLite dataset. The [comparison](connections.json) uses the median of three p95 values per column. The only query change was to index blocked items and use the matching SQL predicate. All 12 Linux runs returned the same ordered results.
+
+| Linux Docker arm64, 1,000 simultaneous requests |   Before | With index |
+| ----------------------------------------------- | -------: | ---------: |
+| Fresh connections                               | 1,705 ms |   1,209 ms |
+| Reused connections                              | 1,400 ms |     885 ms |
+
+On native macOS with the index, fresh bursts completed 918, 905 and 949 requests. Reusing 1,000 connections completed all three runs. Limiting fresh connections to 100 at a time also completed all 3,000 requests. These are local HTTP measurements on synthetic data, including queue time.
+
 ## Embedded recommendation latency
 
 The [embedded benchmark](embedded.ts) compares a resident `Recommender` with the existing JSON-based `engine.rank` on identical synthetic ML1M workloads. Each catalog has one 20-item cyclic history per item. Every item appears 20 times. Both paths train once with full rows, then rank the same histories with a limit of ten. The benchmark checks that all 3,300 ordered lists match, contain ten distinct IDs, and exclude watched IDs.

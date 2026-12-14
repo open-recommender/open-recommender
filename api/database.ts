@@ -114,6 +114,7 @@ export function connect({ path, engine, projectId: id = 'default', limits = {} }
           WHERE personalized=1`)
       }
       if (version < 2) client.exec(pctm)
+      client.exec('CREATE INDEX IF NOT EXISTS blocked_items ON items(project,id) WHERE blocked=1')
       tx.run(sql`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`)
       return text(tx.get(sql`SELECT secret FROM projects WHERE id=${id}`)?.['secret'])
     }, immediate)

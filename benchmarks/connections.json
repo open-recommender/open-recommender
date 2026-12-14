@@ -100,5 +100,261 @@
       },
       "memory": [181501952, 242548736]
     }
+  },
+  "comparison": {
+    "baseline": "3f76b10",
+    "change": "SQLite partial index for blocked items",
+    "method": "Same pre-seeded SQLite fixture, new server and client processes per run. Linux Docker order AB, BA, AB. Mac runs use the index. mac-100 uses 100 concurrent fresh connections. Three rounds per condition.",
+    "before-fresh": [
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 1018.6213759999999,
+        "p95Ms": 1705.2404180000003,
+        "p99Ms": 1786.271584,
+        "requestsPerSecond": 539.7093391468118,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 983.3765840000001,
+        "p95Ms": 1641.2985840000001,
+        "p99Ms": 1705.636334,
+        "requestsPerSecond": 568.630368031881,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 951.614417,
+        "p95Ms": 1771.424959,
+        "p99Ms": 1835.041084,
+        "requestsPerSecond": 528.8959781612166,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    ],
+    "after-fresh": [
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 729.141709,
+        "p95Ms": 1209.071168,
+        "p99Ms": 1242.7536260000002,
+        "requestsPerSecond": 773.2155301121717,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 726.3797500000001,
+        "p95Ms": 1126.909459,
+        "p99Ms": 1161.220417,
+        "requestsPerSecond": 826.9971280589555,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 920.8262500000001,
+        "p95Ms": 1469.946792,
+        "p99Ms": 1515.750334,
+        "requestsPerSecond": 633.8350163897851,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    ],
+    "before-reuse": [
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 794.4127509999998,
+        "p95Ms": 1400.3729589999998,
+        "p99Ms": 1453.916667,
+        "requestsPerSecond": 673.015351037986,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 745.7577919999999,
+        "p95Ms": 1341.9647089999999,
+        "p99Ms": 1394.896209,
+        "requestsPerSecond": 701.8808264711024,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 888.137459,
+        "p95Ms": 1811.2196669999998,
+        "p99Ms": 1883.8760429999998,
+        "requestsPerSecond": 520.1995206117965,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    ],
+    "after-reuse": [
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 506.0135419999999,
+        "p95Ms": 879.258626,
+        "p99Ms": 921.1413339999999,
+        "requestsPerSecond": 1055.9577524988438,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 514.0054999999998,
+        "p95Ms": 885.488709,
+        "p99Ms": 917.3624179999999,
+        "requestsPerSecond": 1060.9220324430507,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 694.172458,
+        "p95Ms": 1200.6901670000002,
+        "p99Ms": 1239.4716670000003,
+        "requestsPerSecond": 787.4866270792834,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    ],
+    "mac-fresh": [
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 918,
+        "errors": {
+          "read ECONNRESET": 82
+        },
+        "p50Ms": 378.695875,
+        "p95Ms": 658.5427500000001,
+        "p99Ms": 675.4542920000001,
+        "requestsPerSecond": 1307.1440966718435,
+        "orderedResultsSha256": null
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 905,
+        "errors": {
+          "read ECONNRESET": 95
+        },
+        "p50Ms": 272.90604099999996,
+        "p95Ms": 443.603167,
+        "p99Ms": 472.65837500000004,
+        "requestsPerSecond": 1813.3360850624938,
+        "orderedResultsSha256": null
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 949,
+        "errors": {
+          "read ECONNRESET": 51
+        },
+        "p50Ms": 302.73437500000006,
+        "p95Ms": 485.237583,
+        "p99Ms": 499.62420800000007,
+        "requestsPerSecond": 1805.3974081010915,
+        "orderedResultsSha256": null
+      }
+    ],
+    "mac-reuse": [
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 223.09237499999995,
+        "p95Ms": 392.78920800000003,
+        "p99Ms": 407.568584,
+        "requestsPerSecond": 2349.509278672645,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 216.45925,
+        "p95Ms": 382.998875,
+        "p99Ms": 397.3985839999999,
+        "requestsPerSecond": 2409.872764814996,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "reuse",
+        "reused": 1000,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 221.10629099999994,
+        "p95Ms": 406.18891599999995,
+        "p99Ms": 420.5149580000001,
+        "requestsPerSecond": 2283.759173840618,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    ],
+    "mac-100": [
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 39.07574999999997,
+        "p95Ms": 51.81374999999997,
+        "p99Ms": 63.75233399999996,
+        "requestsPerSecond": 2354.851376498936,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 39.46995900000002,
+        "p95Ms": 47.53325000000001,
+        "p99Ms": 48.83695800000004,
+        "requestsPerSecond": 2349.0486646539234,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      },
+      {
+        "connections": "fresh",
+        "reused": 0,
+        "samples": 1000,
+        "errors": {},
+        "p50Ms": 41.34858300000002,
+        "p95Ms": 47.461333000000025,
+        "p99Ms": 47.957875,
+        "requestsPerSecond": 2341.7832679585504,
+        "orderedResultsSha256": "f0d696c6be2f4bbcf0c6de86caf8864052ccdaf51204d91ca989fc12c8c4bf45"
+      }
+    ]
   }
 }

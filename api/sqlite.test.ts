@@ -43,6 +43,27 @@ function database(t: TestContext) {
   return { path, open }
 }
 
+await test('existing SQLite stores index only blocked items on reopen', (t) => {
+  const { path, open } = database(t)
+  const first = openSqlite({ path, engine })
+  first.seed(['A', 'B'])
+  first.block('B')
+  first.close()
+  const old = new DatabaseSync(path)
+  old.exec('DROP INDEX blocked_items')
+  old.close()
+  const store = open('default')
+  const db = new DatabaseSync(path, { readOnly: true })
+  t.after(() => {
+    db.close()
+  })
+  const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM items WHERE project=? AND blocked=1')
+  assert.match(String(plan.get('default')?.['detail']), /blocked_items/u)
+  assert.deepEqual(store.recommend(query, NOW).items, ['A'])
+  store.block('A')
+  assert.deepEqual(store.recommend(query, NOW).items, [])
+})
+
 await test('file restart preserves receipts and project-scoped identities', (t) => {
   const { path, open } = database(t)
   const first = openSqlite({ path, projectId: 'P', engine })
