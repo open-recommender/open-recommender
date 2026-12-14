@@ -4,7 +4,7 @@ OpenRecommender ranks **what someone might choose next**. Give the PCTM engine a
 
 The embedded engine accepts ordered IDs directly. The self-hosted HTTP server records item interactions such as purchases, reads and plays. Your app looks up display details for the returned IDs.
 
-**[Try it in your browser](https://open-recommender.github.io/open-recommender/)** · [Copy the AI coding prompt](https://open-recommender.github.io/open-recommender/#start-with-an-ai-coding-assistant) · [한국어로 시작하기](https://open-recommender.github.io/open-recommender/ko/)
+**[Try it in your browser](https://open-recommender.github.io/open-recommender/)** · [Train a model](https://open-recommender.github.io/open-recommender/training/) · [Copy the AI coding prompt](https://open-recommender.github.io/open-recommender/#start-with-an-ai-coding-assistant) · [한국어로 시작하기](https://open-recommender.github.io/open-recommender/ko/)
 
 Select **City garden** in the demo. The watched video disappears and **Seedlings** moves up to first place. Reset to try a different history.
 

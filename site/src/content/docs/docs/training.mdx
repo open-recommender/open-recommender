@@ -1,0 +1,170 @@
+---
+title: Train a model
+description: Train PCTM on four interactions and check how the recommendations change for the same user.
+---
+
+import LocalServer from './_LocalServer.astro'
+import Flow from './_Flow.astro'
+
+**Already sent events to the server?** Call `POST /admin/train` with the admin key. The server orders the last 28 days of interactions by user, calculates which items followed each other and stores the model. Once training finishes, the next request can use it.
+
+**Using the embedded engine?** Skip to [Python, Node.js and Rust](#train-inside-your-app). Your app supplies the histories and calls the training function.
+
+<Flow
+  steps={[
+    ['Collect', 'u7 saw A, u9 saw A → C → B'],
+    ['Train', 'C followed A more closely'],
+    ['Recommend', 'C → B for u7'],
+  ]}
+>
+  B and C have equal view counts. This exercise shows how order changes their ranking.
+</Flow>
+
+[Already running a server? Jump to daily updates.](#train-on-a-daily-stream-of-data)
+
+## Set up a test server
+
+Start Docker and have Git and curl ready. Expand the setup below, start a fresh temporary server and set its starter list. Run every command in the same Bash or Zsh terminal. Keep the exercise away from production because it replaces the starter list and enables personalization.
+
+<LocalServer />
+
+If you have already loaded your own data, jump to [train and verify](#train-and-verify).
+
+## Load four interactions
+
+JSONL stores one interaction per line. This command sends four lines directly to the importer. The server breaks timestamp ties by `eventId`, so u9’s history is A → C → B.
+
+```sh
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+docker exec -i open-recommender node scripts/import.ts - <<JSON
+{"eventId":"e1","userId":"u7","itemId":"film-A","occurredAt":"$NOW"}
+{"eventId":"e2","userId":"u9","itemId":"film-A","occurredAt":"$NOW"}
+{"eventId":"e3","userId":"u9","itemId":"film-C","occurredAt":"$NOW"}
+{"eventId":"e4","userId":"u9","itemId":"film-B","occurredAt":"$NOW"}
+JSON
+```
+
+Expect `4 new events, 0 duplicates.`. The starter list is A → B → C. Since u7 saw A, the remaining items are B → C. Define a function so you can repeat exactly the same request after training.
+
+```sh
+recommend_for_u7() {
+  curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
+    -H "Authorization: Bearer $API_KEY" \
+    -H 'Content-Type: application/json' -d '{"userId":"u7","limit":2}'
+}
+recommend_for_u7
+```
+
+Look for `"strategy":"seed"` and `"items":["film-B","film-C"]`.
+
+## Train and verify
+
+Keep the admin key on the server. This command trains on the project’s retained interactions on the local server. The training request needs no body or file.
+
+```sh
+curl -fsS -w '\n' -X POST http://127.0.0.1:8787/admin/train \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+The first model on a fresh server returns `"modelVersion":"v1"`. To check it again later, run this command.
+
+```sh
+curl -fsS -w '\n' http://127.0.0.1:8787/admin/status \
+  -H "Authorization: Bearer $ADMIN_KEY"
+```
+
+`personalized` tells you whether personalization is enabled. `trainedAt` gives the training time. **Check `modelVersion` for an available model.** If it is `null`, check for interactions with unblocked items in the last 28 days.
+
+In the walkthrough, repeat the request for u7.
+
+```sh
+recommend_for_u7
+```
+
+Now expect `"strategy":"personalized"` with `"items":["film-C","film-B"]`. Nothing changed in u7’s history. C moved ahead because u9 watched it immediately after A. A new user with no history can still receive popular items or the starter list.
+
+Run `docker stop open-recommender` to stop the temporary server you created above and discard its temporary data.
+
+## Retrain on your data
+
+- **Choose the action to predict.** For purchases, give each order event a unique `eventId`, a pseudonymous `userId`, a product `itemId` and the actual purchase time in `occurredAt`. [Prepare your file and compare with popularity](../data/) before enabling personalization.
+- **Start from a file.** On a separate fresh test server, import `history.jsonl` and train in one command. Keep the four sample interactions out of this project.
+
+```sh
+docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < history.jsonl
+```
+
+## Train on a daily stream of data
+
+**Send only new interactions.** The server keeps the earlier records. Each training run recomputes relationships from all eligible interactions in the preceding 28 days. Older patterns do not accumulate indefinitely.
+
+<Flow
+  steps={[
+    ['Monday', 'Initial training → v1'],
+    ['Tuesday daytime', 'New events → still v1'],
+    ['Tuesday night', 'Retrain → v2'],
+  ]}
+>
+  This example uses your own nightly job. Tuesday night’s run includes both Monday and Tuesday.
+  Events older than 28 days drop out of the next fit.
+</Flow>
+
+### Choose how to send updates
+
+- **In real time**, call the [events API](../api/) from your backend after each purchase. The purchased item disappears on the next request. If the model already knows the item, its relationships can change the order of other suggestions immediately. Your nightly job only needs to call `POST /admin/train` with the admin key.
+- **In daily batches**, write events since the last successful import to `daily.jsonl`. Run this command against the same server to append the events and train once. For daily automation, schedule it after the file is ready.
+
+```sh
+docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < daily.jsonl
+```
+
+On retries, reuse the original payload including `eventId` and `occurredAt`. Assigning a new ID to the same action counts it twice. Check `trainedAt` and `modelVersion` with `GET /admin/status` after the job finishes.
+
+### Do you need daily training?
+
+After the first fit, the server checks hourly. It retrains when data has changed and either seven days have passed since training or no usable model remains. To make a new product eligible for personalized ranking sooner, record purchases of that product and trigger a new fit.
+
+More frequent training alone does not guarantee better results. Compare a model trained through yesterday with one trained a week ago on the same next purchases. Count how often each model includes the purchase in its top ten. [Review the model age experiment](../results/). To disable personalization and keep the history, call `DELETE /admin/model`.
+
+## Train inside your app
+
+Supply one list per person, oldest ID first. All three examples fit the same four interactions. The server’s 28-day window and training schedule do not apply to the embedded engine. Fit again with the full updated histories and replace the model in your app.
+
+Run this after [installing Python support](../python/).
+
+```python
+from open_recommender import Recommender
+
+model = Recommender.fit([['film-A'], ['film-A', 'film-C', 'film-B']])
+print(model.recommend(['film-A'], limit=2))
+```
+
+[Node.js setup](../embedded/#nodejs) · `train.mjs`
+
+```js
+import { Recommender } from '@open-recommender/core'
+
+const model = await Recommender.fit([['film-A'], ['film-A', 'film-C', 'film-B']])
+try {
+  console.log(model.recommend(['film-A'], { limit: 2 }))
+} finally {
+  model.dispose()
+}
+```
+
+[Rust setup](../embedded/#rust) · `src/main.rs`
+
+```rust
+use recommender_engine::{Pctm, Profile};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let histories = [&["film-A"][..], &["film-A", "film-C", "film-B"][..]];
+    let model = Pctm::fit_histories(Profile::Ml1m, &histories)?;
+    for item in model.recommend(&["film-A"], &[], 2)? {
+        println!("{}", item.id);
+    }
+    Ok(())
+}
+```
+
+All three print `film-C` followed by `film-B`. [Explore how ranking works](../ranking/).
