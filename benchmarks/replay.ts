@@ -32,16 +32,16 @@ try {
   // The input is chronological. Never make a watch visible to its own prediction.
   for await (const line of createInterface({ input: process.stdin })) {
     const [time, userId, itemId] = line.split(',')
-    const watchedAt = Number(time)
-    assert.ok(userId && itemId && watchedAt >= now && watchedAt < start + DAY)
-    now = watchedAt
+    const occurredAt = Number(time)
+    assert.ok(userId && itemId && occurredAt >= now && occurredAt < start + DAY)
+    now = occurredAt
     const eventId = String(++count)
     if (!trained && now >= fit) {
       assert.equal(store.train(fit - 1).modelVersion, 'v1')
       trained = true
     }
     if (now < start) {
-      assert.equal(store.track({ eventId, userId, itemId, watchedAt }, now).duplicate, false)
+      assert.equal(store.track({ eventId, userId, itemId, occurredAt }, now).duplicate, false)
       continue
     }
     const tick = Math.floor(now / hour) * hour
@@ -53,7 +53,7 @@ try {
     process.stdout.write(ranking + '\n')
     await post(
       '/v1/events',
-      { eventId, userId, itemId, watchedAt: new Date(now).toISOString() },
+      { eventId, userId, itemId, occurredAt: new Date(now).toISOString() },
       201,
     )
   }

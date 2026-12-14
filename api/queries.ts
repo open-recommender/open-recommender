@@ -29,7 +29,8 @@ const events = sqliteTable('events', {
   event: text(),
   user: text(),
   item: text(),
-  watched: integer(),
+  // Preserve the existing timestamp column and its indexes across upgrades.
+  occurredAt: integer('watched'),
 })
 
 const usage = sqliteTable('usage', {
@@ -148,7 +149,7 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
         event: param('eventId'),
         user: param('user'),
         item: param('item'),
-        watched: param('watched'),
+        occurredAt: param('occurredAt'),
       })
       .prepare(),
     changed: db
@@ -227,10 +228,10 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
         and(
           eq(events.project, id),
           eq(events.user, param('user')),
-          gt(events.watched, param('cutoff')),
+          gt(events.occurredAt, param('cutoff')),
         ),
       )
-      .orderBy(desc(events.watched), desc(events.event))
+      .orderBy(desc(events.occurredAt), desc(events.event))
       .limit(200)
       .prepare(),
     excluded: db
@@ -240,7 +241,7 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
         and(
           eq(events.project, id),
           eq(events.user, param('user')),
-          gt(events.watched, param('cutoff')),
+          gt(events.occurredAt, param('cutoff')),
         ),
       )
       .union(

@@ -46,8 +46,9 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(result, {"eventId": body["eventId"], "duplicate": True})
         self.assertEqual(UUID(body["eventId"]).version, 4)
         self.assertIsNotNone(
-            datetime.fromisoformat(body["watchedAt"].replace("Z", "+00:00")).tzinfo
+            datetime.fromisoformat(body["occurredAt"].replace("Z", "+00:00")).tzinfo
         )
+        self.assertNotIn("watchedAt", body)
         self.assertEqual((body["userId"], body["itemId"]), ("user", "item"))
         self.assertEqual(request.full_url, "https://example.test/app/v1/events")
         self.assertEqual(request.method, "POST")
@@ -55,6 +56,36 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(request.get_header("Content-type"), "application/json")
         self.assertEqual(first.kwargs, {"timeout": 5.0})
         sleep.assert_called_once_with(0.1)
+
+    def test_track_accepts_either_timestamp_option_and_always_sends_occurred_at(self) -> None:
+        occurred_at = "2026-12-12T00:00:00.000Z"
+        with patch.object(
+            self.client._opener,
+            "open",
+            side_effect=[BytesIO(b'{"duplicate":false}'), BytesIO(b'{"duplicate":false}')],
+        ) as send:
+            self.client.track("user", "item", event_id="current", occurred_at=occurred_at)
+            self.client.track("user", "item", event_id="legacy", watched_at=occurred_at)
+            with self.assertRaisesRegex(ValueError, "Pass only one of occurred_at or watched_at"):
+                self.client.track("user", "item", occurred_at=occurred_at, watched_at=occurred_at)
+
+        self.assertEqual(
+            [json.loads(call.args[0].data) for call in send.call_args_list],
+            [
+                {
+                    "eventId": "current",
+                    "occurredAt": occurred_at,
+                    "userId": "user",
+                    "itemId": "item",
+                },
+                {
+                    "eventId": "legacy",
+                    "occurredAt": occurred_at,
+                    "userId": "user",
+                    "itemId": "item",
+                },
+            ],
+        )
 
     def test_recommend_preserves_request_key_on_network_error(self) -> None:
         with (
@@ -113,9 +144,9 @@ class ClientTest(unittest.TestCase):
         ):
             self.assertEqual(
                 self.client.track(
-                    "u", "i", event_id="watch", watched_at="2026-12-12T00:00:00.000Z"
+                    "u", "i", event_id="interaction", occurred_at="2026-12-12T00:00:00.000Z"
                 ),
-                {"eventId": "watch", "duplicate": False},
+                {"eventId": "interaction", "duplicate": False},
             )
         self.assertEqual(send.call_count, 2)
 

@@ -76,12 +76,12 @@ curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
 [추천 결과가 비어 있을 때](#추천-결과가-비어-있을-때)에서 준비한 테스트 서버에 `viewer`가 `film-A`를 본 기록을 저장하세요. 이어서 `peer`가 `film-A` → `film-C` → `film-B` 순서로 본 기록을 저장하세요. 시청 시각이 같으면 이벤트 ID로 순서를 정합니다. 한 번 학습한 뒤 같은 조건으로 추천을 다시 요청합니다.
 
 ```sh
-WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 record_watch() {
   curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/events" \
     -H "Authorization: Bearer $TEST_API_KEY" \
     -H "Content-Type: application/json" --data @- <<JSON
-{"eventId":"$1","userId":"$2","itemId":"$3","watchedAt":"$WATCHED_AT"}
+{"eventId":"$1","userId":"$2","itemId":"$3","occurredAt":"$OCCURRED_AT"}
 JSON
 }
 record_watch play-1 viewer film-A
@@ -104,7 +104,7 @@ curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
 
 ## 요청이 거부될 때
 
-- **400** — `invalid_timestamp`가 반환되면 `watchedAt`에 시간대를 포함하고 서버 시계를 확인하세요. 서버 시각을 기준으로 28일 이상 지난 시청 기록이나 5분 넘게 앞선 시청 기록은 거부됩니다. `invalid_request`가 반환되면 `Content-Type: application/json` 헤더를 지정하고 지원하지 않는 필드를 제거하세요. `limit`은 1 이상 50 이하의 정수여야 합니다.
+- **400** — `invalid_timestamp`가 반환되면 `occurredAt`에 시간대를 포함하고 서버 시계를 확인하세요. 서버 시각을 기준으로 28일 이상 지난 시청 기록이나 5분 넘게 앞선 시청 기록은 거부됩니다. `invalid_request`가 반환되면 `Content-Type: application/json` 헤더를 지정하고 지원하지 않는 필드를 제거하세요. `limit`은 1 이상 50 이하의 정수여야 합니다.
 - **401** — `Authorization: Bearer` 헤더를 확인하고 현재 셸에 기존 키를 다시 불러오세요.
 - **403** — `forbidden`이 반환되면 `API_KEY`는 `/v1` 요청에, `ADMIN_KEY`는 `/admin` 요청에 사용했는지 확인하세요. `user_deleted` 또는 `item_blocked`가 반환되면 해당 ID로 요청을 보내지 마세요.
 - **413** — 요청 본문은 `/v1`에서 8 KiB, `/admin`에서 1 MiB를 넘지 않도록 줄이세요.
@@ -116,7 +116,7 @@ curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/recommendations" \
 
 HTTP 409 응답에 `idempotency_conflict`가 표시되면 같은 ID로 서로 다른 입력값을 보냈다는 뜻입니다. 새 작업에만 새 ID를 사용하세요.
 
-- **시청 기록** — 처음 보낸 `eventId`, `userId`, `itemId`, `watchedAt`을 그대로 보내세요. 위 테스트에서는 `WATCHED_AT`을 바꾸지 않고 `record_watch play-1 viewer film-A`만 다시 실행하세요. 서버가 처음 수신한 시점부터 28일 이내에 같은 요청을 보내면 HTTP 200과 `duplicate: true`가 반환됩니다.
+- **시청 기록** — 처음 보낸 `eventId`, `userId`, `itemId`, `occurredAt`을 그대로 보내세요. 위 테스트에서는 `OCCURRED_AT`을 바꾸지 않고 `record_watch play-1 viewer film-A`만 다시 실행하세요. 서버가 처음 수신한 시점부터 28일 이내에 같은 요청을 보내면 HTTP 200과 `duplicate: true`가 반환됩니다.
 - **추천** — `Idempotency-Key`, `userId`, `limit`을 그대로 유지하세요. 24시간 이내에 같은 요청을 다시 보내면 HTTP 200이 반환되고 사용량은 늘지 않습니다. 새 시청 기록이나 차단 내역에 따라 추천 결과는 달라질 수 있습니다.
 
 ## Docker 컨테이너가 시작되지 않을 때

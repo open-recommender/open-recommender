@@ -58,8 +58,8 @@ export async function refresh({ tx, id, pg }: Project, now: number) {
   }
 }
 
-function* watches(events: Record<string, unknown>[]) {
-  for (const event of events) yield { viewer: text(event['viewer']), item: utf8(event['item']) }
+function* interactions(events: Record<string, unknown>[]) {
+  for (const event of events) yield { userId: text(event['viewer']), item: utf8(event['item']) }
 }
 
 export async function trainSnapshot({ tx, id, engine }: Project, now: number) {
@@ -70,7 +70,7 @@ export async function trainSnapshot({ tx, id, engine }: Project, now: number) {
     ORDER BY e.viewer,e.watched,e.event_id`,
     'objects',
   )
-  return fit(engine, trainingSet(watches(events)))
+  return fit(engine, trainingSet(interactions(events)))
 }
 
 export async function publish(
@@ -142,10 +142,10 @@ async function ranked(
   version: number,
   verified: ReturnType<typeof readCatalog>,
   history: string[],
-  { viewer, limit, cutoff }: { viewer: string; limit: number; cutoff: number },
+  { userHash, limit, cutoff }: { userHash: string; limit: number; cutoff: number },
 ) {
   const excluded = await tx.execute(
-    sql`SELECT item FROM reco_events WHERE project=${id} AND viewer=${viewer} AND watched>${cutoff}
+    sql`SELECT item FROM reco_events WHERE project=${id} AND viewer=${userHash} AND watched>${cutoff}
     UNION SELECT id FROM reco_items WHERE project=${id} AND blocked=1`,
     'objects',
   )
@@ -169,7 +169,7 @@ async function ranked(
 
 export async function recommend(
   project: Project,
-  viewer: string,
+  userHash: string,
   limit: number,
   now: number,
   model: ReturnType<typeof modelState>,
@@ -180,13 +180,13 @@ export async function recommend(
   const recent = verified
     ? await tx.execute(
         sql`SELECT item FROM reco_events
-    WHERE project=${id} AND viewer=${viewer} AND watched>${cutoff} ORDER BY watched DESC,event_id DESC LIMIT 200`,
+    WHERE project=${id} AND viewer=${userHash} AND watched>${cutoff} ORDER BY watched DESC,event_id DESC LIMIT 200`,
         'objects',
       )
     : []
   const history = recent.map((row) => utf8(row['item'])).toReversed()
   const eligible = sql`project=${id} AND blocked=0 AND NOT EXISTS(SELECT 1 FROM reco_events
-    WHERE project=${id} AND viewer=${viewer} AND item=reco_items.id AND watched>${cutoff})`
+    WHERE project=${id} AND viewer=${userHash} AND item=reco_items.id AND watched>${cutoff})`
   async function fallback(order: 'seed' | 'popular') {
     const column = sql.identifier(order)
     const sort = order === 'popular' ? sql`popular DESC,tie,id` : column
@@ -199,7 +199,7 @@ export async function recommend(
   }
   const result =
     verified && history.length
-      ? await ranked(project, model.version, verified, history, { viewer, limit, cutoff })
+      ? await ranked(project, model.version, verified, history, { userHash, limit, cutoff })
       : engine.rank({
           history: [],
           rows: [],

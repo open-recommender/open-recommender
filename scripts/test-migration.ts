@@ -15,22 +15,22 @@ const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', 
 const now = Date.parse('2026-12-13T00:00:00Z')
 const old = now - 20 * DAY
 const query = { userId: 'viewer', limit: 10, key: 'retry' }
-const saved = { eventId: 'saved', userId: 'viewer', itemId: 'A', watchedAt: now + 1 }
-const late = { eventId: 'late', userId: 'late', itemId: 'A', watchedAt: now - RETENTION }
+const saved = { eventId: 'saved', userId: 'viewer', itemId: 'A', occurredAt: now + 1 }
+const late = { eventId: 'late', userId: 'late', itemId: 'A', occurredAt: now - RETENTION }
 
 function snapshot(path: string, file: string) {
   const source = openSqlite({ engine, path })
   try {
     source.seed(['A', 'A ', 'a', '🍎'.repeat(32), '김치'])
     source.track(late, old)
-    source.track({ ...saved, userId: 'deleted', eventId: 'gone', watchedAt: old }, old)
+    source.track({ ...saved, userId: 'deleted', eventId: 'gone', occurredAt: old }, old)
     source.deleteUser('deleted', old)
     source.block('blocked')
     source.maintain(now)
     for (let i = 0; i < 520; i++) {
       const itemId = ['A', 'A ', 'a', '🍎'.repeat(32)][i % 4]
       assert.ok(itemId)
-      source.track({ eventId: String(i), itemId, userId: 'guide', watchedAt: now - 520 + i }, now)
+      source.track({ eventId: String(i), itemId, userId: 'guide', occurredAt: now - 520 + i }, now)
     }
     source.train(now)
     source.track(saved, now)

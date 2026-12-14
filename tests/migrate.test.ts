@@ -38,7 +38,7 @@ function fixture(t: TestContext) {
   const store = openSqlite({ path: live, engine })
   try {
     for (const itemId of ['private-first-item', 'private-second-item']) {
-      store.track({ userId: 'private-viewer', itemId, eventId: itemId, watchedAt: now }, now)
+      store.track({ userId: 'private-viewer', itemId, eventId: itemId, occurredAt: now }, now)
     }
     assert.deepEqual(store.train(now), { modelVersion: 'v1' })
   } finally {

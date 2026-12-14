@@ -35,7 +35,7 @@ import { Steps } from '@astrojs/starlight/components'
 
 ## 내 앱에 넣으려면?
 
-상품·기사·강의처럼 앱에 이미 기록이 있다면 **내장 엔진**에 사람별 ID 목록을 오래된 순서부터 전달하세요. 아래 **HTTP 서버** 실습은 영상 시청을 기준으로 합니다. 현재 서버는 시청 시각을 `watchedAt`으로 받으며 클릭과 구매를 별도 유형으로 구분하지 않습니다.
+앱에 사용자별 이력이 이미 있다면 **내장 엔진**에 항목 ID를 오래된 순서대로 전달하세요. **HTTP 서버**는 구매·열람·시청 등의 이벤트를 저장하고 추천할 항목 ID를 순서대로 반환합니다. 아래 실습은 영상 시청을 예로 듭니다. API 안내에서 [상품 구매 예제](./api/#상품-구매-예제)도 볼 수 있습니다.
 
 - **AI와 함께 앱을 만들고 있다면** [요청문을 복사하세요](#ai-코딩-도구로-시작하기).
 - **직접 서버를 실행하려면** [로컬 실습](#로컬에서-실행하기)에서 가짜 기록으로 추천 순위를 바꿔 보세요. [TypeScript](./sdk/)와 [HTTP API](./api/)로 연결할 수 있습니다.
@@ -110,11 +110,11 @@ Git, Docker, curl이 필요합니다. Docker를 실행한 뒤 터미널(Bash 또
    `u7`이 `film-A`를 시청한 기록을 저장한 뒤 영상 두 편을 추천받습니다.
 
    ```sh
-   WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
    curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
      -H "Authorization: Bearer $API_KEY" \
      -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"play-1","userId":"u7","itemId":"film-A","watchedAt":"$WATCHED_AT"}
+   {"eventId":"play-1","userId":"u7","itemId":"film-A","occurredAt":"$OCCURRED_AT"}
    JSON
 
    curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
@@ -138,7 +138,7 @@ Git, Docker, curl이 필요합니다. Docker를 실행한 뒤 터미널(Bash 또
      curl -fsS -w '\n' http://127.0.0.1:8787/v1/events \
        -H "Authorization: Bearer $API_KEY" \
        -H "Content-Type: application/json" --data @- <<JSON
-   {"eventId":"demo-$step","userId":"u9","itemId":"$item","watchedAt":"$WATCHED_AT"}
+   {"eventId":"demo-$step","userId":"u9","itemId":"$item","occurredAt":"$OCCURRED_AT"}
    JSON
    done
 

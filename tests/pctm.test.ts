@@ -76,7 +76,7 @@ void test('the HTTP API matches the reference on the same synthetic watches', as
         eventId: user + '-' + i,
         userId: String(user),
         itemId,
-        watchedAt: new Date(now - 1000 + i).toISOString(),
+        occurredAt: new Date(now - 1000 + i).toISOString(),
       }),
     ),
   )

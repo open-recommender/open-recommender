@@ -20,7 +20,7 @@ import {
   month,
   text,
   validateOptions,
-  watchIdentity,
+  eventIdentity,
 } from './policy.ts'
 import { ApiError, DAY, RETENTION, type Limits, type Store } from './store.ts'
 
@@ -108,10 +108,10 @@ async function seed(project: Project, items: string[], cap: number | undefined) 
     WHERE project=${id} AND id IN (${keys})`)
 }
 
-async function active({ tx, id }: Project, viewer: string, now: number) {
+async function active({ tx, id }: Project, userHash: string, now: number) {
   const [deleted] = await tx.execute(
     sql`SELECT expires FROM reco_deletions
-    WHERE project=${id} AND viewer=${viewer} AND expires>${now}`,
+    WHERE project=${id} AND viewer=${userHash} AND expires>${now}`,
     'objects',
   )
   if (deleted) throw new ApiError('user_deleted')
@@ -167,29 +167,31 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
     track: (event, now) =>
       locked(now, async (project) => {
         const { tx } = project
-        const { key, user, fingerprint } = watchIdentity(hash, event)
+        const { key, user, fingerprint } = eventIdentity(hash, event)
         await active(project, user, now)
         const [previous] = await tx.execute(
           sql`SELECT fingerprint FROM reco_events WHERE project=${id}
         AND event_key=${key} AND received>${now - RETENTION}`,
           'objects',
         )
-        if (duplicate(previous && text(previous['fingerprint']), fingerprint, event.watchedAt, now))
+        if (
+          duplicate(previous && text(previous['fingerprint']), fingerprint, event.occurredAt, now)
+        )
           return { duplicate: true }
         await register(project, event.itemId, limits.items)
         await charge(project, 'events', now, limits.events)
         await tx.execute(sql`DELETE FROM reco_events WHERE project=${id} AND event_key=${key}`)
         await tx.execute(sql`INSERT INTO reco_events(project,event_key,fingerprint,received,event_id,viewer,item,watched)
         VALUES(${id},${key},${fingerprint},${now},${Buffer.from(event.eventId)},${user},
-          ${Buffer.from(event.itemId)},${Math.min(now, event.watchedAt)})`)
+          ${Buffer.from(event.itemId)},${Math.min(now, event.occurredAt)})`)
         await tx.execute(sql`UPDATE reco_projects SET revision=revision+1 WHERE id=${id}`)
         return { duplicate: false }
       }),
     recommend: (query, now) =>
       locked(now, async (project, current) => {
         const { tx } = project
-        const viewer = hash('user', query.userId)
-        await active(project, viewer, now)
+        const userHash = hash('user', query.userId)
+        await active(project, userHash, now)
         const key = query.key === undefined ? null : hash('request', query.key)
         const receipt =
           key &&
@@ -201,7 +203,7 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
             )
           )[0]
         if (receipt) {
-          if (receipt['viewer'] !== viewer || number(receipt['requested']) !== query.limit)
+          if (receipt['viewer'] !== userHash || number(receipt['requested']) !== query.limit)
             throw new ApiError('idempotency_conflict')
         } else {
           await charge(project, 'recommendations', now, limits.recommendations)
@@ -210,10 +212,10 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
               sql`DELETE FROM reco_receipts WHERE project=${id} AND request_key=${key}`,
             )
             await tx.execute(sql`INSERT INTO reco_receipts(project,request_key,viewer,requested,received)
-            VALUES(${id},${key},${viewer},${query.limit},${now})`)
+            VALUES(${id},${key},${userHash},${query.limit},${now})`)
           }
         }
-        return recommend(project, viewer, query.limit, now, current)
+        return recommend(project, userHash, query.limit, now, current)
       }),
     seed: (items, now) =>
       locked(now, async (project) => {
@@ -229,12 +231,12 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
       }),
     deleteUser: (user, now) =>
       locked(now, async ({ tx }) => {
-        const viewer = hash('user', user)
-        await tx.execute(sql`DELETE FROM reco_deletions WHERE project=${id} AND viewer=${viewer}`)
+        const userHash = hash('user', user)
+        await tx.execute(sql`DELETE FROM reco_deletions WHERE project=${id} AND viewer=${userHash}`)
         await tx.execute(sql`INSERT INTO reco_deletions(project,viewer,expires)
-        VALUES(${id},${viewer},${now + RETENTION + CLOCK_SKEW})`)
-        await tx.execute(sql`DELETE FROM reco_events WHERE project=${id} AND viewer=${viewer}`)
-        await tx.execute(sql`DELETE FROM reco_receipts WHERE project=${id} AND viewer=${viewer}`)
+        VALUES(${id},${userHash},${now + RETENTION + CLOCK_SKEW})`)
+        await tx.execute(sql`DELETE FROM reco_events WHERE project=${id} AND viewer=${userHash}`)
+        await tx.execute(sql`DELETE FROM reco_receipts WHERE project=${id} AND viewer=${userHash}`)
         await tx.execute(sql`DELETE FROM reco_catalog WHERE project=${id}`)
         await tx.execute(
           sql`UPDATE reco_items SET popular=NULL WHERE project=${id} AND popular IS NOT NULL`,

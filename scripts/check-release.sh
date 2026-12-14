@@ -10,7 +10,7 @@ if [[ -n "$worktree" || ! -d "$release" ]]; then
   exit 1
 fi
 
-version=$(node -p 'require("./sdk/package.json").version')
+version=$(node -p 'require("./core/package.json").version')
 # Recompute the complete manifest. Checking only the supplied entries allows omissions.
 (
   cd "$release"

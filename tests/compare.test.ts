@@ -40,7 +40,7 @@ function line(user: string, item: string, days: number, eventId = `${user}:${ite
     userId: 'private-' + user,
     itemId: 'private-' + item,
     eventId: 'private-' + eventId,
-    watchedAt: new Date(Date.parse(cutoff) + days * 86400000).toISOString(),
+    occurredAt: new Date(Date.parse(cutoff) + days * 86400000).toISOString(),
   })
 }
 
@@ -95,7 +95,7 @@ void test('offline comparison has a fixed candidate pool, one target per user an
     },
     history: { '1-5': { eligible: 1, popularNdcgAt10: 0, pctmNdcgAt10: 1 } },
     paired: { better: 1, same: 0, worse: 0, ndcgDelta: 1, relativeGain: null, difference95: null },
-    // The cold viewer hits the popular source in both runs. Unknown and repeat targets miss.
+    // The cold user hits the popular source in both runs. Unknown and repeat targets miss.
     allRequests: {
       users: 4,
       popular: {
@@ -123,6 +123,32 @@ void test('offline comparison has a fixed candidate pool, one target per user an
   assert.equal(stdin.stdout, first.stdout)
   const later = Array.from({ length: 20 }, (_, n) => line('new', 'target', n + 1))
   assert.equal(run([...later, ...input.toReversed()]).stdout, first.stdout)
+})
+
+void test('comparison reports are identical for canonical and legacy timestamps', () => {
+  const training = line('user', 'source', -1)
+  const target = line('user', 'target', 0)
+  const legacy = training.replace('"occurredAt"', '"watchedAt"')
+  const canonical = run([training, training, target])
+  const mixed = run([legacy, training, target], cutoff, 'stdin')
+  assert.equal(canonical.status, 0, canonical.stderr)
+  assert.equal(mixed.status, 0, mixed.stderr)
+  assert.equal(mixed.stdout, canonical.stdout)
+})
+
+void test('comparison rejects a missing or ambiguous timestamp without printing a report', () => {
+  const training = line('user', 'source', -1)
+  const target = line('user', 'target', 0)
+  for (const invalid of [
+    target.replace(/,"occurredAt":"[^"]*"/u, ''),
+    target.slice(0, -1) + `,"watchedAt":"${new Date(cutoff).toISOString()}"}`,
+    target.slice(0, -1) + ',"watchedAt":null}',
+  ]) {
+    const result = run([training, invalid])
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, '')
+    assert.match(result.stderr, /line 2/u)
+  }
 })
 
 void test('no eligible users produces null metrics', () => {
@@ -222,7 +248,7 @@ void test('validation selects on earlier data and refits the winner at the test 
   })
 })
 
-void test('last-watch transitions skip seen successors and fill from seven-day popularity', () => {
+void test('last-interaction transitions skip seen successors and fill from seven-day popularity', () => {
   const input = [
     line('guide', 'A', -14, '1'),
     line('guide', 'B', -14, '2'),
@@ -233,7 +259,7 @@ void test('last-watch transitions skip seen successors and fill from seven-day p
     line('other', 'C', -1),
     line('test', 'C', 0),
   ]
-  // B is outside both popularity windows at validation. At test time the viewer
+  // B is outside both popularity windows at validation. At test time the user
   // already knows B, so the weekly fallback supplies C.
   const result = run(input.toReversed(), cutoff, 'stdin', '--validate-from', '2026-12-08T00:00:00Z')
   assert.equal(result.status, 0, result.stderr)
@@ -272,17 +298,17 @@ void test('the validation decision needs both a relative gain and a positive pai
     eventId: String(i),
     userId: String(i),
     itemId: 'A',
-    watchedAt: from - day,
+    occurredAt: from - day,
   }))
   const history = [
     ...rows,
-    { eventId: 'a', userId: 'guide', itemId: 'B', watchedAt: from - day },
-    { eventId: 'b', userId: '0', itemId: 'B', watchedAt: from },
+    { eventId: 'a', userId: 'guide', itemId: 'B', occurredAt: from - day },
+    { eventId: 'b', userId: '0', itemId: 'B', occurredAt: from },
     ...['c', 'd', 'e'].map((eventId) => ({
       eventId,
       userId: 'guide',
       itemId: 'C',
-      watchedAt: from,
+      occurredAt: from,
     })),
   ]
   // All validation methods tie on B. At test time C outranks B in weekly popularity.
@@ -292,7 +318,7 @@ void test('the validation decision needs both a relative gain and a positive pai
         .slice(1)
         .map(
           ({ userId }, i) =>
-            [userId, { target: 'B', watches: 1, score: i < 14 ? win : loss }] as const,
+            [userId, { target: 'B', eventCount: 1, score: i < 14 ? win : loss }] as const,
         ),
     )
     const result = validate(history, from, end, scores)
@@ -322,10 +348,10 @@ void test('invalid timestamps, malformed rows and conflicting IDs never echo the
 
 void test('history bands count events, retain first targets and omit empty groups', () => {
   const input = [line('guide', 'B', -1)]
-  for (const watches of [1, 5, 6, 20, 21, 201]) {
-    const viewer = 'viewer-' + watches
-    for (let i = 0; i < watches; i++) input.push(line(viewer, 'A', -1, viewer + '-' + i))
-    input.push(line(viewer, 'B', 0, viewer + '-a'), line(viewer, 'A', 0, viewer + '-b'))
+  for (const eventCount of [1, 5, 6, 20, 21, 201]) {
+    const user = 'user-' + eventCount
+    for (let i = 0; i < eventCount; i++) input.push(line(user, 'A', -1, user + '-' + i))
+    input.push(line(user, 'B', 0, user + '-a'), line(user, 'A', 0, user + '-b'))
   }
   const result = run(input)
   assert.equal(result.status, 0, result.stderr)
@@ -350,10 +376,10 @@ void test('an exhausted catalog is empty even with a trained model', () => {
   })
 })
 
-void test('pairing preserves viewer-level differences even when both averages match', () => {
-  const loss = { watches: 2, popular: 1, pctm: 0 }
-  const win = { watches: 3, popular: 0, pctm: 1 }
-  // With two viewers the only bootstrap means are -1, 0 and 1.
+void test('pairing preserves user-level differences even when both averages match', () => {
+  const loss = { eventCount: 2, popular: 1, pctm: 0 }
+  const win = { eventCount: 3, popular: 0, pctm: 1 }
+  // With two users the only bootstrap means are -1, 0 and 1.
   assert.deepEqual(paired([loss, win]), {
     worse: 1,
     better: 1,
@@ -374,7 +400,7 @@ void test('pairing preserves viewer-level differences even when both averages ma
 
 void test('resampling is repeatable across uneven groups of wins, ties and losses', () => {
   const pairs = Array.from({ length: 31 }, (_, i) => ({
-    watches: 5,
+    eventCount: 5,
     popular: i % 4 === 1 ? 1 : 0,
     pctm: i % 3 === 0 ? 0.5 : 0,
   }))
@@ -390,7 +416,7 @@ void test('resampling is repeatable across uneven groups of wins, ties and losse
 })
 
 await test('invalid UTF-8 cannot silently change a comparison target', () => {
-  const input = Buffer.from(line('viewer', 'video', -1) + '\n' + line('viewer', 'target', 0))
+  const input = Buffer.from(line('user', 'source', -1) + '\n' + line('viewer', 'target', 0))
   input[input.indexOf('target')] = 0xff
   const result = spawnSync(process.execPath, [script, '-', cutoff], { input, encoding: 'utf8' })
   assert.equal(result.status, 1)

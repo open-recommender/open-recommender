@@ -5,19 +5,25 @@ description: OpenRecommender의 버전 안내, 라이선스와 기여 방법을 
 
 OpenRecommender는 사용자의 다음 선택을 예측하는 오픈 소스 소프트웨어입니다. Spotify Research가 발표한 PCTM이라는 방식으로 구매·열람·시청 순서에서 추천에 쓸 단서를 찾습니다. 직접 운영하는 서버와 내 앱 안에서 실행하는 추천 엔진을 제공합니다. [추천 원리](../ranking/)
 
+## v0.6.0
+
+서버, TypeScript SDK, Python 패키지는 구매·열람·시청 등의 상호작용이 발생한 시각을 `occurredAt`으로 받습니다. Python 코드에서는 `occurred_at`을 사용합니다. 기존 클라이언트와 JSONL 파일은 이전 필드 이름을 계속 사용할 수 있습니다. 이벤트마다 시각 필드를 하나만 사용하세요. 기존 SQLite, PostgreSQL, MySQL, MariaDB 데이터베이스도 계속 사용할 수 있습니다. [서버](../#로컬에서-실행하기) · [TypeScript SDK](../sdk/) · [API](../api/)
+
+TypeScript SDK, Python 클라이언트 또는 가져오기 CLI보다 서버를 먼저 업그레이드하세요. 이 도구는 이전 시각 이름을 입력해도 서버에 `occurredAt`을 보냅니다. v0.6.0 이전 서버는 `watchedAt`을 요구합니다.
+
 ## v0.5.0
 
 Python 패키지로 Python 프로그램 안에서 추천 엔진을 실행하거나, HTTP로 OpenRecommender 서버에 연결할 수 있습니다. CPython 3.10–3.14를 지원합니다. 아직 패키지 저장소에 게시되지 않아 소스에서 설치합니다. [Python 안내](../python/)
 
 ## v0.4.0
 
-v0.4.0은 서버, TypeScript SDK, Node.js·Rust용 내장 엔진의 버전입니다. SDK를 쓰면 애플리케이션에서 실행 중인 서버에 연결할 수 있습니다. 내장 엔진은 애플리케이션 안에서 직접 실행합니다. 아래 안내에 따라 소스에서 빌드하세요. [서버](../#로컬에서-실행하기) · [TypeScript SDK](../sdk/) · [내장 엔진](../embedded/)
+Node.js·Rust용 내장 엔진은 v0.4.0을 소스에서 빌드해 사용할 수 있습니다. [내장 엔진](../embedded/)
 
 ## v0.1.0
 
 첫 릴리스에는 직접 운영하는 추천 서버, TypeScript SDK와 Rust 추천 엔진이 포함됩니다. GitHub에서 Docker 이미지 및 SDK 압축 파일과 소스, 내려받은 파일을 검증할 체크섬을 받을 수 있습니다. [v0.1.0 릴리스](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0)
 
-서버는 사람들이 어떤 영상을 봤는지 기록합니다. 시청 기록 수집, 인기순 추천과 선택적으로 활성화하는 개인화 추천을 지원합니다. 저장소로 SQLite, PostgreSQL, MySQL, MariaDB를 사용할 수 있습니다. 실행 방법은 [빠른 시작](../), 저장소와 복구 방법은 [서버 운영](../operations/)을 참고하세요.
+첫 버전의 서버는 사람들이 어떤 영상을 봤는지 기록했습니다. 시청 기록 수집, 인기순 추천과 선택적으로 활성화하는 개인화 추천을 지원합니다. 저장소로 SQLite, PostgreSQL, MySQL, MariaDB를 사용할 수 있습니다. 실행 방법은 [빠른 시작](../), 저장소와 복구 방법은 [서버 운영](../operations/)을 참고하세요.
 
 ## 라이선스
 

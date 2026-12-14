@@ -76,12 +76,12 @@ Compare `GET /admin/status` with the recommendation response. `strategy` describ
 On the fresh test server from [Empty results](#empty-results), record `film-A` for `viewer`. Have `peer` watch `film-A` → `film-C` → `film-B`. The event IDs order the watches with equal timestamps. Train once and repeat the recommendation.
 
 ```sh
-WATCHED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+OCCURRED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 record_watch() {
   curl -sS -w '\nHTTP %{http_code}\n' "$TEST_URL/v1/events" \
     -H "Authorization: Bearer $TEST_API_KEY" \
     -H "Content-Type: application/json" --data @- <<JSON
-{"eventId":"$1","userId":"$2","itemId":"$3","watchedAt":"$WATCHED_AT"}
+{"eventId":"$1","userId":"$2","itemId":"$3","occurredAt":"$OCCURRED_AT"}
 JSON
 }
 record_watch play-1 viewer film-A
@@ -104,7 +104,7 @@ For `viewer`, expect `"items":["film-C","film-B"]` and `"strategy":"personalized
 
 ## Rejected requests
 
-- **400** — For `invalid_timestamp`, include a time zone in `watchedAt` and check the server clock. Watches must be less than 28 days old and no more than five minutes ahead. For `invalid_request`, send `Content-Type: application/json`, remove unknown fields and check that `limit` is an integer from 1 to 50.
+- **400** — For `invalid_timestamp`, include a time zone in `occurredAt` and check the server clock. Watches must be less than 28 days old and no more than five minutes ahead. For `invalid_request`, send `Content-Type: application/json`, remove unknown fields and check that `limit` is an integer from 1 to 50.
 - **401** — Check the `Authorization: Bearer` header and reload the original key in this shell.
 - **403** — For `forbidden`, use `API_KEY` for `/v1` and `ADMIN_KEY` for `/admin`. For `user_deleted` or `item_blocked`, stop sending requests for that ID.
 - **413** — Keep request bodies within 8 KiB for `/v1` and 1 MiB for `/admin`.
@@ -116,7 +116,7 @@ A new watch returns HTTP 201 with `duplicate: false`. Recommendations and admin 
 
 HTTP 409 with `idempotency_conflict` means you reused an ID with different inputs. Reserve new IDs for new operations.
 
-- **Watch** — Resend the original `eventId`, `userId`, `itemId` and `watchedAt`. In the test above, rerun `record_watch play-1 viewer film-A` without resetting `WATCHED_AT`. An identical retry within 28 days of receipt returns HTTP 200 with `duplicate: true`.
+- **Watch** — Resend the original `eventId`, `userId`, `itemId` and `occurredAt`. In the test above, rerun `record_watch play-1 viewer film-A` without resetting `OCCURRED_AT`. An identical retry within 28 days of receipt returns HTTP 200 with `duplicate: true`.
 - **Recommendation** — Keep `Idempotency-Key`, `userId` and `limit` unchanged. Within 24 hours, an identical retry returns HTTP 200 without counting another request. New watches or blocks can change the results.
 
 ## Docker will not start

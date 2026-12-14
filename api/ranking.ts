@@ -34,14 +34,14 @@ export function modelState(
   }
 }
 
-export function trainingSet(events: Iterable<{ viewer: string; item: string }>) {
+export function trainingSet(events: Iterable<{ userId: string; item: string }>) {
   const histories: string[][] = []
   const catalog = new Map<string, number>()
   let history: string[] = []
   let user: string | undefined
-  for (const { viewer, item } of events) {
-    if (user !== viewer) {
-      user = viewer
+  for (const { userId, item } of events) {
+    if (user !== userId) {
+      user = userId
       history = []
       histories.push(history)
     }
@@ -137,7 +137,7 @@ export function readEdges(
 export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {
   const { version, history, limit, excluded, verified, records } = input
   const { catalog, frequencies } = verified
-  // A watch recorded after fitting may have no row. Every trained source must have one, even with no transitions.
+  // An interaction recorded after fitting may have no row. Every trained source must have one, even with no transitions.
   const expected = new Set(history.filter((item) => frequencies.has(item)))
   const rows: Row[] = []
   for (const record of records) {

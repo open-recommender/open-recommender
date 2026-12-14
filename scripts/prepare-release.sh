@@ -13,9 +13,9 @@ if [[ -e "$destination" ]]; then
 fi
 
 version=$(node -p 'require("./sdk/package.json").version')
-test "$version" = "$(node -p 'require("./core/package.json").version')"
-crate="recommender-engine-$version.crate"
-core="open-recommender-core-$version.tgz"
+core_version=$(node -p 'require("./core/package.json").version')
+crate="recommender-engine-$core_version.crate"
+core="open-recommender-core-$core_version.tgz"
 mkdir -p dist/releases
 stage=$(mktemp -d "$PWD/dist/releases/.stage.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT

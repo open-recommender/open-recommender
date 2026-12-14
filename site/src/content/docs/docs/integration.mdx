@@ -41,12 +41,12 @@ const watch = {
   userId: 'viewer-demo-17',
   itemId: 'film-A',
   eventId: crypto.randomUUID(),
-  watchedAt: new Date().toISOString(),
+  occurredAt: new Date().toISOString(),
 }
 
 await client.track(watch.userId, watch.itemId, {
   eventId: watch.eventId,
-  watchedAt: watch.watchedAt,
+  occurredAt: watch.occurredAt,
 })
 
 const request = { limit: 10, idempotencyKey: crypto.randomUUID() }

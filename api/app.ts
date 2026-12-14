@@ -86,7 +86,7 @@ export function createApp(options: Options) {
   })
 
   app.post('/v1/events', async (c) => {
-    const { duplicate } = await c.var.store.track(await input.watch(c.req), now())
+    const { duplicate } = await c.var.store.track(await input.interaction(c.req), now())
     return c.json({ requestId: c.var.requestId, duplicate }, duplicate ? 200 : 201)
   })
   app.post('/v1/recommendations', async (c) => {

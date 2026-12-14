@@ -62,10 +62,10 @@ done
 past=$(node -p 'new Date(Date.now() - 5000).toISOString()')
 cutoff=$(node -p 'new Date().toISOString()')
 cat >"$consumer/history.jsonl" <<JSON
-{"eventId":"1","userId":"guide","itemId":"A","watchedAt":"$past"}
+{"eventId":"1","userId":"guide","itemId":"A","occurredAt":"$past"}
 {"eventId":"2","userId":"guide","itemId":"B","watchedAt":"$past"}
-{"eventId":"3","userId":"viewer","itemId":"A","watchedAt":"$past"}
-{"eventId":"4","userId":"viewer","itemId":"B","watchedAt":"$cutoff"}
+{"eventId":"3","userId":"viewer","itemId":"A","occurredAt":"$past"}
+{"eventId":"4","userId":"viewer","itemId":"B","occurredAt":"$cutoff"}
 JSON
 docker run --pull never --rm -i --network none "$image" node scripts/compare.ts - "$cutoff" \
   <"$consumer/history.jsonl" >"$consumer/report.json"
@@ -75,11 +75,11 @@ node -e 'require("node:assert/strict").partialDeepStrictEqual(require(process.ar
 
 docker run --pull never --rm -i --network none "$image" node scripts/compare.ts - \
   2026-12-08T00:00:00Z --validate-from 2026-12-07T00:00:00Z >"$consumer/validation.json" <<'JSON'
-{"eventId":"p0","userId":"u7","itemId":"film-D","watchedAt":"2026-12-06T07:00:00Z"}
-{"eventId":"p1","userId":"u9","itemId":"film-A","watchedAt":"2026-12-06T10:00:00Z"}
-{"eventId":"p2","userId":"u9","itemId":"film-C","watchedAt":"2026-12-06T10:15:00Z"}
-{"eventId":"p3","userId":"u7","itemId":"film-A","watchedAt":"2026-12-07T10:00:00Z"}
-{"eventId":"p4","userId":"u7","itemId":"film-C","watchedAt":"2026-12-08T10:00:00Z"}
+{"eventId":"p0","userId":"u7","itemId":"film-D","occurredAt":"2026-12-06T07:00:00Z"}
+{"eventId":"p1","userId":"u9","itemId":"film-A","occurredAt":"2026-12-06T10:00:00Z"}
+{"eventId":"p2","userId":"u9","itemId":"film-C","occurredAt":"2026-12-06T10:15:00Z"}
+{"eventId":"p3","userId":"u7","itemId":"film-A","occurredAt":"2026-12-07T10:00:00Z"}
+{"eventId":"p4","userId":"u7","itemId":"film-C","occurredAt":"2026-12-08T10:00:00Z"}
 JSON
 node -e 'require("node:assert/strict").partialDeepStrictEqual(require(process.argv[1]), {
   validation: {eligible: 1, selected: "week", test: {hits: 1, passes: null}}

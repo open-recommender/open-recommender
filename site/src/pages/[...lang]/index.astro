@@ -12,8 +12,8 @@ const ko = Astro.currentLocale === 'ko'
 const prefix = ko ? '/ko' : ''
 const viewers = pctm.evaluated.toLocaleString(ko ? 'ko-KR' : 'en-US')
 const rate = (hit: number) => (hit * 100).toFixed(2) + '%'
-const title = ko ? '시청 기록으로 다음 영상을 추천하세요' : 'Recommend what to watch next.'
-const description = ko ? 'OpenRecommender는 시청 기록만으로 다음 영상의 ID를 추천하는 오픈소스 엔진입니다. 방금 본 영상은 다음 추천에서 바로 빠집니다.' : 'An open-source recommendation engine for video apps. Send watch history and get a ranked list of video IDs. Each new watch shapes the next request.'
+const title = ko ? '사용자의 다음 선택을 추천하세요' : 'Recommend what someone might choose next.'
+const description = ko ? 'OpenRecommender는 구매·열람·시청 순서를 학습해 추천할 항목의 ID를 반환하는 오픈소스 엔진입니다.' : 'OpenRecommender learns from the order of purchases, reads and plays to return a ranked list of item IDs.'
 ---
 <Layout title={title} description={description}>
   <section class="hero">

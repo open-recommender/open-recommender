@@ -3,11 +3,11 @@ import type { Engine } from '../runtime/engine.ts'
 export const DAY = 86_400_000
 export const RETENTION = 28 * DAY
 
-export interface WatchEvent {
+export interface InteractionEvent {
   userId: string
   eventId: string
   itemId: string
-  watchedAt: number
+  occurredAt: number
 }
 
 export interface Query {
@@ -37,7 +37,7 @@ type Result<T> = T | Promise<T>
 
 // A store is always bound to exactly one authenticated project.
 export interface Store {
-  track(event: WatchEvent, now: number): Result<{ duplicate: boolean }>
+  track(event: InteractionEvent, now: number): Result<{ duplicate: boolean }>
   recommend(query: Query, now: number): Result<Recommendation>
   seed(items: string[], now: number): Result<void>
   block(itemId: string, now: number): Result<void>

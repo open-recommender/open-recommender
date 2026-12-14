@@ -2,19 +2,19 @@
 
 OpenRecommender ranks **what someone might choose next**. Give the PCTM engine a sequence of item IDs per person. Purchases predict the next product, article reads predict the next article, and plays predict the next video. [Explore use cases and limits](https://open-recommender.github.io/open-recommender/#where-can-i-use-it).
 
-The embedded engine accepts ordered IDs directly. The self-hosted HTTP server records video watches. Your app looks up titles and posters for the returned IDs.
+The embedded engine accepts ordered IDs directly. The self-hosted HTTP server records item interactions such as purchases, reads and plays. Your app looks up display details for the returned IDs.
 
 **[Try it in your browser](https://open-recommender.github.io/open-recommender/)** · [Copy the AI coding prompt](https://open-recommender.github.io/open-recommender/#start-with-an-ai-coding-assistant) · [한국어로 시작하기](https://open-recommender.github.io/open-recommender/ko/)
 
 Select **City garden** in the demo. The watched video disappears and **Seedlings** moves up to first place. Reset to try a different history.
 
-| What do you have?                  | Start here                                                                                                                                                                                                                                                                                          |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An app that needs to store watches | [Run the server locally](#run-with-docker), then call it from your backend using [TypeScript](https://open-recommender.github.io/open-recommender/sdk/), [Python](https://open-recommender.github.io/open-recommender/python/) or [HTTP](https://open-recommender.github.io/open-recommender/api/). |
-| Your own ordered histories         | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
-| A recommendation list to improve   | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
+| What do you have?                       | Start here                                                                                                                                                                                                                                                                                          |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An app that needs to store interactions | [Run the server locally](#run-with-docker), then call it from your backend using [TypeScript](https://open-recommender.github.io/open-recommender/sdk/), [Python](https://open-recommender.github.io/open-recommender/python/) or [HTTP](https://open-recommender.github.io/open-recommender/api/). |
+| Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
+| A recommendation list to improve        | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
-Use source builds for Python v0.5.0 and the v0.4.0 server, TypeScript SDK and Node.js/Rust engine. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
+Build the v0.6.0 server, TypeScript SDK and Python package from source. The embedded Node.js and Rust packages are at v0.4.0. Upgrade the server before the SDK, Python client or import CLI. These tools send `occurredAt` even when their input uses the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
 
 [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
@@ -59,7 +59,7 @@ See the [embedded engine guide](https://open-recommender.github.io/open-recommen
 
 ### Use Python
 
-Python v0.5.0 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
+Python v0.6.0 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
 
 ```sh
 python -m pip install ./python
@@ -105,9 +105,9 @@ Keep both keys private. Follow the [quickstart](https://open-recommender.github.
 
 Follow the [SDK walkthrough](https://open-recommender.github.io/open-recommender/sdk/) to build the package from source, record a watch and check the returned IDs. Keep both keys out of browser code.
 
-### Compare or import watch history
+### Compare or import interaction history
 
-The [data guide](site/src/content/docs/docs/data.mdx) includes a JSONL example. Compare a historical cutoff offline with no API key. Use a separate file with watches from the last 28 days to import into the running server.
+The [data guide](site/src/content/docs/docs/data.mdx) includes a JSONL example. Compare a historical cutoff offline with no API key. Use a separate file with interactions from the last 28 days to import into the running server. Use `occurredAt` for new events and files. Existing API requests and JSONL records can use the deprecated `watchedAt` field in its place. Each event accepts one timestamp field. Existing SQL databases work with either request format.
 
 ```sh
 docker run --rm -i --network none open-recommender:local node scripts/compare.ts - 2026-12-08T00:00:00Z < history.jsonl
@@ -136,18 +136,18 @@ export ADMIN_KEY=$(openssl rand -hex 32)
 pnpm start
 ```
 
-The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. The [type patch](patches/drizzle-orm@1.0.0-rc.6.patch) restores missing builder declarations for strict TypeScript checks. It leaves runtime code and the SQLite file format unchanged.
+The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. We use the unmodified npm package. Its type declarations reference three missing builder types. `pnpm check` accepts only the [exact three upstream diagnostics](scripts/check-server-types.ts) while checking all other declarations. Running `tsc --noEmit` directly reports those three errors.
 
 By default the development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 
-Each successful watch affects the next request. After opt-in, returning viewers get full-catalogue [PCTM](https://arxiv.org/abs/2608.19833) rankings using the published MovieLens 1M settings. The latest 200 watches contribute to scores. Every watch in the retained 28 days excludes that video. Viewers without history and projects without an active model use seven-day popularity and the starter list. Maintenance refreshes popularity hourly.
+Each successful interaction affects the next request. After opt-in, returning users get full-catalogue [PCTM](https://arxiv.org/abs/2608.19833) rankings using the published MovieLens 1M settings. The latest 200 interactions contribute to scores. Items the user interacted with in the last 28 days are excluded. Users without history and projects without an active model use seven-day popularity and the starter list. Maintenance refreshes popularity hourly.
 
-Back up existing databases before upgrading. Opening a v1 file migrates it to v2, preserves watches, usage and opt-in, and retires the old truncated model. Run `POST /admin/train` or let maintenance rebuild an opted-in project. A viewer who has watched the entire training catalogue can get an empty list.
+Back up existing databases before upgrading. Opening a v1 file migrates it to v2, preserves interactions, usage and opt-in, and retires the old truncated model. Run `POST /admin/train` or let maintenance rebuild an opted-in project. A user who has interacted with every item in the training catalogue can get an empty list.
 
 - `pnpm compare history.jsonl 2026-12-08T00:00:00Z` compares PCTM with seven-day popularity in memory. Check `allRequests` for cold starts and empty lists, then `paired` for how many viewers each method served better. The [data guide](site/src/content/docs/docs/data.mdx) includes a sample file.
-- Add `--validate-from 2026-12-05T00:00:00Z` to choose a baseline on the previous three days. Check `validation.test` to see how PCTM compares with the chosen baseline on later watches.
+- Add `--validate-from 2026-12-05T00:00:00Z` to choose a baseline on the previous three days. Check `validation.test` to see how PCTM compares with the chosen baseline on later interactions.
 - `pnpm run import history.jsonl` sends recent records through the same API. Use stable event IDs and timestamps when resuming.
-- `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing watches.
+- `POST /admin/train` enables personalization. The service refreshes a changed model weekly. `DELETE /admin/model` turns it off without erasing interactions.
 - `pnpm --filter @open-recommender/site dev` serves the demo and docs at `/demo/` and `/docs/`. Korean pages start at `/ko/demo/` and `/ko/docs/`. The default build uses fictional watch histories. See the [experiment guide](benchmarks/README.md) to reproduce the KuaiRand demo.
 - `pnpm build:docs` builds and checks the standalone GitHub Pages site in `dist/docs`. Edit the shared [Markdown sources](site/src/content/docs/docs). Only the guides, their search index, the OpenAPI file and static assets are published after checks on main.
 - `pnpm build:sdk` builds the server-side TypeScript SDK in `sdk/dist`.

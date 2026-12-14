@@ -12,8 +12,8 @@ const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', 
 const now = Date.parse('2026-12-13T00:00:00Z')
 const query = { userId: 'viewer', limit: 20, key: 'retry' }
 
-function watch(itemId: string, eventId = itemId, userId = query.userId, watchedAt = now) {
-  return { itemId, eventId, userId, watchedAt }
+function interaction(itemId: string, eventId = itemId, userId = query.userId, occurredAt = now) {
+  return { itemId, eventId, userId, occurredAt }
 }
 
 type Database = Store & { maintain(now: number): void | Promise<void> }
@@ -42,18 +42,18 @@ async function exerciseRanking(store: Database) {
   const candidates = identities.map((id) => `candidate-${id}`)
   await Promise.all([
     ...identities.flatMap((id) => [
-      store.track(watch(id, id, query.userId, now - 1), now),
-      store.track(watch(id, `guide-${id}`, id, now - 1), now),
-      store.track(watch(`candidate-${id}`, `candidate-${id}`, id), now),
+      store.track(interaction(id, id, query.userId, now - 1), now),
+      store.track(interaction(id, `guide-${id}`, id, now - 1), now),
+      store.track(interaction(`candidate-${id}`, `candidate-${id}`, id), now),
     ]),
-    store.track(watch('blocked', 'blocked', 'mentor'), now),
+    store.track(interaction('blocked', 'blocked', 'mentor'), now),
   ])
   await store.seed(['seed', ...candidates], now)
   assert.deepEqual(await store.train(now), { modelVersion: 'v1' })
   await store.block('blocked', now)
   await Promise.all(
     Array.from({ length: 195 }, (_, i) =>
-      Promise.resolve(store.track(watch('new', `new-${i}`), now)),
+      Promise.resolve(store.track(interaction('new', `new-${i}`), now)),
     ),
   )
   const result = await store.recommend(query, now)
@@ -68,7 +68,7 @@ async function exerciseRanking(store: Database) {
   return result
 }
 
-await test('PCTM matches SQLite through the 200-watch boundary and exact UTF-8 IDs', async (t) => {
+await test('PCTM matches SQLite through the 200-event boundary and exact UTF-8 IDs', async (t) => {
   const checkedEngine: Engine = {
     ...engine,
     rank(input) {
@@ -114,7 +114,7 @@ await test('concurrent connections and reopening preserve quotas, retries, and t
     connect(t, 'quota', { limits }),
   ])
   await first.store.seed(['seed'], now)
-  const same = watch('same')
+  const same = interaction('same')
   const replay = await Promise.all([first.store.track(same, now), second.store.track(same, now)])
   assert.deepEqual(
     replay.map(({ duplicate }) => duplicate).toSorted((a, b) => Number(a) - Number(b)),
@@ -125,8 +125,8 @@ await test('concurrent connections and reopening preserve quotas, retries, and t
   })
 
   const competing = await Promise.allSettled([
-    first.store.track(watch('other-1'), now),
-    second.store.track(watch('other-2'), now),
+    first.store.track(interaction('other-1'), now),
+    second.store.track(interaction('other-2'), now),
   ])
   assert.equal(competing.filter(({ status }) => status === 'fulfilled').length, 1)
   for (const result of competing) {
@@ -198,9 +198,9 @@ await test('failed seed and rank operations roll back; deletion and disabling in
     strategy: 'seed',
     modelVersion: null,
   })
-  const late = watch('seed', 'late', query.userId, now - 22 * DAY)
+  const late = interaction('seed', 'late', query.userId, now - 22 * DAY)
   await store.track(late, now)
-  await store.track(watch('candidate', 'guide', 'guide'), now)
+  await store.track(interaction('candidate', 'guide', 'guide'), now)
   assert.deepEqual(await store.train(now), { modelVersion: 'v1' })
   assert.deepEqual(await store.recommend({ ...query, limit: 1 }, now), {
     items: ['candidate'],
@@ -228,20 +228,20 @@ await test('failed seed and rank operations roll back; deletion and disabling in
   })
   const released = refresh + RETENTION + DAY
   await store.maintain(released)
-  await store.track(watch('seed', 'released', query.userId, released), released)
+  await store.track(interaction('seed', 'released', query.userId, released), released)
 })
 
 async function exercisePopularity(store: Database) {
   const cutoff = now - 7 * DAY
-  const leading = watch('leading', 'leading', 'guide', cutoff + 1)
+  const leading = interaction('leading', 'leading', 'guide', cutoff + 1)
   await Promise.all([
     store.track(leading, now),
-    store.track(watch('leading', 'leading-2', 'guide'), now),
-    store.track(watch('A', 'A', 'guide', cutoff + 1), now),
-    store.track(watch('A ', 'A ', 'guide'), now),
-    store.track(watch('é', 'é', 'guide'), now),
-    store.track(watch('boundary', 'boundary', 'guide', cutoff), now),
-    store.track(watch('seen', 'seen', query.userId), now),
+    store.track(interaction('leading', 'leading-2', 'guide'), now),
+    store.track(interaction('A', 'A', 'guide', cutoff + 1), now),
+    store.track(interaction('A ', 'A ', 'guide'), now),
+    store.track(interaction('é', 'é', 'guide'), now),
+    store.track(interaction('boundary', 'boundary', 'guide', cutoff), now),
+    store.track(interaction('seen', 'seen', query.userId), now),
   ])
   await store.seed(['seed', 'A ', 'seen'], now)
   await store.maintain(now)
@@ -269,11 +269,11 @@ await test('seven-day popularity ties and retries after a block match SQLite', a
 })
 
 async function retentionBoundary(store: Database) {
-  const event = watch('A', 'fast', 'viewer', now + 300_000)
+  const event = interaction('A', 'fast', 'viewer', now + 300_000)
   await store.seed(['A', 'B'], now)
   await store.track(event, now)
   await assert.rejects(
-    async () => store.track(watch('C', 'future', 'viewer', now + 300_001), now),
+    async () => store.track(interaction('C', 'future', 'viewer', now + 300_001), now),
     { code: 'invalid_timestamp' },
   )
   await store.maintain(now + RETENTION - 1)
@@ -304,10 +304,10 @@ async function largeCatalog(store: Database) {
     items
       .slice(0, 105)
       .map((item, i) =>
-        Promise.resolve(store.track(watch(item, item, 'mentor', now - 200 + i), now)),
+        Promise.resolve(store.track(interaction(item, item, 'mentor', now - 200 + i), now)),
       ),
   )
-  await store.track(watch(items[1], 'own'), now)
+  await store.track(interaction(items[1], 'own'), now)
   await store.train(now)
   const ranked = await store.recommend(request, now)
   assert.equal(ranked.items.length, 50)

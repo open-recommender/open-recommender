@@ -5,19 +5,25 @@ description: Release notes, license and ways to contribute to OpenRecommender.
 
 OpenRecommender is open-source software that suggests what someone might choose next. It learns from ordered purchases, reads or plays using PCTM, a ranking method published by Spotify Research. The project provides a server you run yourself and an engine you can run inside your own application. [How recommendations work](../ranking/).
 
+## v0.6.0
+
+The server, TypeScript SDK and Python package use `occurredAt` for purchases, reads, plays and other item interactions. Python callers use `occurred_at`. Existing clients and JSONL files can still use the deprecated timestamp name. Send one timestamp field per event. Existing SQLite, PostgreSQL, MySQL and MariaDB installations can use their current databases. [Server](../#run-locally) · [TypeScript SDK](../sdk/) · [API](../api/)
+
+Upgrade the server before upgrading the TypeScript SDK, Python client or import CLI. They send `occurredAt` even when you supply the deprecated timestamp name. Servers before v0.6.0 require `watchedAt`.
+
 ## v0.5.0
 
 The Python package can run the ranking engine in your Python program or connect to an OpenRecommender server over HTTP. It supports CPython 3.10–3.14. The package is currently unpublished and installs from the source checkout. [Python guide](../python/).
 
 ## v0.4.0
 
-Version 0.4.0 covers the server, TypeScript SDK, and embedded Node.js and Rust packages. The SDK helps another application talk to the running server. The embedded engine runs inside your application. Use the source builds in these guides. [Server](../#run-locally) · [TypeScript SDK](../sdk/) · [Embedded engine](../embedded/)
+The embedded Node.js and Rust packages are available from source at v0.4.0. [Embedded engine](../embedded/)
 
 ## v0.1.0
 
 The first release includes a self-hosted recommendation server, a TypeScript SDK, and a Rust ranking engine. GitHub has Docker image and SDK archives, source code, and checksums to verify the downloads. [v0.1.0 release](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0).
 
-The server records which videos people watch. It supports watch ingestion, popularity and opt-in personalized ranking, and SQLite, PostgreSQL, MySQL and MariaDB storage. See the [quickstart](../) to run it and [operations](../operations/) for storage and recovery.
+The original server recorded which videos people watched. It supports watch ingestion, popularity and opt-in personalized ranking, and SQLite, PostgreSQL, MySQL and MariaDB storage. See the [quickstart](../) to run it and [operations](../operations/) for storage and recovery.
 
 ## License
 
