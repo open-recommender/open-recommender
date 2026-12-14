@@ -3,6 +3,7 @@ import { serve } from '@hono/node-server'
 import { createApp } from './api/app.ts'
 import { openSqlite } from './api/sqlite.ts'
 import { loadEngine } from './runtime/engine.ts'
+import { training } from './api/training.ts'
 
 const {
   API_KEY: apiKey,
@@ -30,10 +31,15 @@ async function openStore() {
   }
 }
 const store = await openStore()
-const app = createApp({ store, apiKey, ...(adminKey === undefined ? {} : { adminKey }) })
+const jobs = url === undefined && path === ':memory:' ? store : training(path, url)
+const app = createApp({
+  store: { ...store, train: (now) => jobs.train(now) },
+  apiKey,
+  ...(adminKey === undefined ? {} : { adminKey }),
+})
 async function maintain() {
   try {
-    await store.maintain(Date.now())
+    await jobs.maintain(Date.now())
   } catch {
     throw new Error('Database maintenance failed')
   }
@@ -59,6 +65,7 @@ function stop() {
   clearInterval(timer)
   server.close(() => {
     void Promise.resolve(refresh)
+      .then(() => (jobs === store ? undefined : jobs.close()))
       .then(() => store.close())
       .catch(() => {
         process.stderr.write('Could not close the database.\n')

@@ -121,6 +121,8 @@ docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < daily.json
 
 On retries, reuse the original payload including `eventId` and `occurredAt`. Assigning a new ID to the same action counts it twice. Check `trainedAt` and `modelVersion` with `GET /admin/status` after the job finishes.
 
+The server runs training in a separate thread so it can continue handling requests. The previous model remains available until the new one is committed. Training requests are serialized within a server process. A concurrent request to train returns HTTP 503 and can be retried. Other processes may also train, in which case a conflicting update can fail and be retried. An in-memory SQLite database runs training in the server thread because it cannot be shared between connections.
+
 ### Do you need daily training?
 
 After the first fit, the server checks hourly. It retrains when data has changed and either seven days have passed since training or no usable model remains. To make a new product eligible for personalized ranking sooner, record purchases of that product and trigger a new fit.
