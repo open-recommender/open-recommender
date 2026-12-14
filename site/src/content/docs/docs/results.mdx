@@ -7,6 +7,10 @@ import Latency from './_Latency.astro'
 import { LinkButton } from 'starlight-theme-black/components'
 import { Aside } from '@astrojs/starlight/components'
 
+**What counts as a correct prediction?** Imagine a shopper buys a dripper, then filters, then a mug. Hide the last purchase and ask for ten suggestions based on the first two. If the mug appears, that is one hit. In the evaluations below, we stop training at a cutoff and check each eligible person’s first choice from that point on.
+
+The two targets are the **next video watched** and the **next movie rated**. For a store, [compare with popularity on your own purchase history](../data/).
+
 We asked two kinds of recommender to guess what each of 19,183 returning viewers would watch next in the KuaiRand-Pure dataset. Popularity uses recent watch counts. PCTM uses patterns in watch order and each viewer’s own history. PCTM put the actual next video in its top ten for **1,397 viewers**, versus **1,150** for seven-day popularity, a difference of 247 viewers.
 
 | Ranking              |  Hits | Hit@10 | NDCG@10 |

@@ -8,7 +8,11 @@ import RankChanges from './_RankChanges.astro'
 import ScoreChanges from './_ScoreChanges.astro'
 import Flow from './_Flow.astro'
 
-**Why might you see a Mars mission after watching a Moon landing?** If other viewers often watched the Mars video shortly after the Moon video, that sequence gives OpenRecommender a reason to suggest it. The server learns from video IDs and watch order.
+**Filters and mugs sold equally well. Which should come first for someone who bought a dripper?** PCTM (Probabilistic Collaborative Transition Model) learns which products people actually chose after a dripper and how closely those choices followed it. Other people’s recommendation lists are never inputs to this calculation.
+
+If someone bought a dripper and then coffee beans, each purchase contributes its own evidence. The more recent purchase gets more weight. Scores order the candidates. A score of 0.7 does not mean a 70% chance of purchase. [Run the store example](../python/#try-product-recommendations)
+
+## See what happens when only the order changes
 
 Imagine a new service with three videos in its starter list. A is a Moon landing, B is a fried rice recipe and C is a Mars mission. Your screen has room for two. Select **Watch A**, then **Train**, and follow the two slots.
 

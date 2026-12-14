@@ -1,6 +1,8 @@
 # OpenRecommender
 
-OpenRecommender turns the order people watch videos into an **Up next** list. Your app gets ranked IDs and looks up titles and posters in its own catalog. No ratings, tags or GPU required.
+OpenRecommender ranks **what someone might choose next**. Give the PCTM engine a sequence of item IDs per person. Purchases predict the next product, article reads predict the next article, and plays predict the next video. [Explore use cases and limits](https://open-recommender.github.io/open-recommender/#where-can-i-use-it).
+
+The embedded engine accepts ordered IDs directly. The self-hosted HTTP server records video watches. Your app looks up titles and posters for the returned IDs.
 
 **[Try it in your browser](https://open-recommender.github.io/open-recommender/)** · [Copy the AI coding prompt](https://open-recommender.github.io/open-recommender/#start-with-an-ai-coding-assistant) · [한국어로 시작하기](https://open-recommender.github.io/open-recommender/ko/)
 

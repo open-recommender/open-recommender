@@ -5,7 +5,7 @@ description: Python에서 추천 엔진을 내장하거나 서버에 연결합�
 
 import LocalServer from '../../docs/_LocalServer.astro'
 
-시청 기록으로 바로 모델을 학습하려면 내장 엔진 예제를 실행하세요. 실행 중인 OpenRecommender 서버에 기록을 보내려면 서버 연결 예제를 사용하세요.
+구매나 시청 기록으로 모델을 학습하려면 내장 엔진 예제를 실행하세요. 실행 중인 OpenRecommender 서버에 기록을 보내려면 서버 연결 예제를 사용하세요.
 
 ## 소스에서 설치하기
 
@@ -50,6 +50,20 @@ path.write_bytes(model.serialize())
 restored = Recommender.deserialize(path.read_bytes())
 print(restored.recommend(['A'], limit=2))
 ```
+
+## 상품 추천 실험
+
+필터와 머그컵이 똑같이 두 번씩 팔렸다면 드리퍼를 산 고객에게 어느 쪽을 먼저 보여 줄까요? 위에서 설치한 환경에서 아래 코드를 `shop.py`로 저장하고 `python shop.py`를 실행하세요. 각 실험에서 두 고객이 같은 순서로 하나씩 구매했습니다.
+
+```python
+from open_recommender import Recommender
+
+for order in [['dripper', 'filters', 'mug'], ['dripper', 'mug', 'filters']]:
+    model = Recommender.fit([order, order])
+    print(model.recommend(['dripper'], limit=2))
+```
+
+첫 번째 결과는 `['filters', 'mug']`, 두 번째는 `['mug', 'filters']`입니다. 판매량을 그대로 두고 구매 순서만 바꾸자 1위가 바뀌었습니다. 실제로는 고객마다 별도의 목록을 만드세요. 한 장바구니에서 동시에 결제한 상품의 나열 순서는 구매 순서로 해석하기 어렵습니다.
 
 ## 서버에 연결하기
 

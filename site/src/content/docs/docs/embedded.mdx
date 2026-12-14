@@ -5,7 +5,7 @@ description: Fit a model from watch histories and rank items inside a Node.js or
 
 import Scale from './_Scale.astro'
 
-Embed the engine when your app already stores watch histories and can rank items in its own process. The engine fits a model in memory. Your app supplies the histories, decides when to train again, and looks up video details by ID.
+The embedded engine takes one ordered history per person and ranks likely next items by ID. Use product IDs for a store or article IDs for a news app. The examples use video IDs. Your app stores histories and decides when to retrain.
 
 Use the [self-hosted server](../#run-locally) and [TypeScript SDK](../sdk/) when you want OpenRecommender to record watches and serve recommendations over HTTP.
 
