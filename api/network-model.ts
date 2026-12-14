@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm'
 import type { Engine } from '../runtime/engine.ts'
 import type { Session } from './network-db.ts'
 import { integer, text, type signWith } from './policy.ts'
-import { fit, modelState, rankModel, type CatalogCache, trainingSet, WEEK } from './ranking.ts'
+import { fit, modelState, rankModel, type CatalogCache, rankFallback, WEEK } from './ranking.ts'
 import { ApiError, RETENTION, type Recommendation } from './store.ts'
 
 export interface Project {
@@ -63,7 +63,7 @@ function* interactions(events: Record<string, unknown>[]) {
   for (const event of events) yield { userId: text(event['viewer']), item: utf8(event['item']) }
 }
 
-export async function trainSnapshot({ tx, id, engine }: Project, now: number) {
+export async function trainSnapshot(tx: Session, id: string, engine: Engine, now: number) {
   const events = await tx.execute(
     sql`SELECT e.viewer,e.item FROM reco_events e
     JOIN reco_items i ON i.project=e.project AND i.id=e.item
@@ -71,7 +71,7 @@ export async function trainSnapshot({ tx, id, engine }: Project, now: number) {
     ORDER BY e.viewer,e.watched,e.event_id`,
     'objects',
   )
-  return fit(engine, trainingSet(interactions(events)))
+  return fit(engine, interactions(events))
 }
 
 export async function publish(
@@ -202,14 +202,7 @@ export async function recommend(
   const result =
     verified && history.length
       ? await ranked(project, model.version, verified, history, { userHash, limit, cutoff })
-      : engine.rank({
-          history: [],
-          rows: [],
-          excluded: [],
-          limit,
-          popular: await fallback('popular'),
-          seed: await fallback('seed'),
-        })
+      : rankFallback(engine, limit, await fallback('popular'), await fallback('seed'))
   const { items } = result
   if (items.length > limit || new Set(items).size !== items.length)
     throw new ApiError('unavailable')

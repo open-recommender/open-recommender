@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { immediate, type Project } from './database.ts'
 import { text } from './policy.ts'
-import { fit, trainingSet, rankModel, modelState, WEEK } from './ranking.ts'
+import { fit, rankFallback, rankModel, modelState, WEEK } from './ranking.ts'
 import { ApiError, RETENTION, type Recommendation } from './store.ts'
 
 export function current({ queries }: Project, now: number) {
@@ -36,11 +36,10 @@ export function train(project: Project, now: number, scheduled = false) {
   const { db, id, engine, hash, queries } = project
   const state = current(project, now)
   if (scheduled && !state.due) return { modelVersion: state.modelVersion }
-  const data = trainingSet(interactions(project, now))
-  const { catalog } = data
-  const snapshot = fit(engine, data)
+  const snapshot = fit(engine, interactions(project, now))
+  const available = snapshot.records.length > 0
   const version = state.version + 1
-  const trainedAt = catalog.size ? now : null
+  const trainedAt = available ? now : null
   // Train without a write lock. Compare both counters before replacing the entire snapshot.
   return db.transaction(() => {
     const update =
@@ -49,7 +48,7 @@ export function train(project: Project, now: number, scheduled = false) {
     project.cache.clear()
     if (!update.changes) throw new ApiError('unavailable')
     db.run(sql`DELETE FROM model_catalog WHERE project=${id}`)
-    if (catalog.size) {
+    if (available) {
       queries.publishCatalog.run({
         version,
         payload: snapshot.payload,
@@ -65,7 +64,7 @@ export function train(project: Project, now: number, scheduled = false) {
       })
     }
     refreshPopularity(project, now)
-    return { modelVersion: catalog.size ? `v${version}` : null }
+    return { modelVersion: available ? `v${version}` : null }
   }, immediate)
 }
 
@@ -101,14 +100,12 @@ export function rank(project: Project, user: string, limit: number, now: number)
             history: JSON.stringify(history),
           }),
         })
-      : engine.rank({
-          history: [],
-          rows: [],
-          excluded: [],
+      : rankFallback(
+          engine,
           limit,
-          popular: queries.popular.all({ user, cutoff, limit }).map((row) => text(row.id)),
-          seed: queries.seedList.all({ user, cutoff, limit }).map((row) => text(row.id)),
-        })
+          queries.popular.all({ user, cutoff, limit }).map((row) => text(row.id)),
+          queries.seedList.all({ user, cutoff, limit }).map((row) => text(row.id)),
+        )
   // Check against the live catalogue before committing usage or retry receipts.
   const { items } = result
   if (

@@ -1,5 +1,4 @@
-import { loadEngine, type Engine, type Row } from '../../../runtime/engine.ts'
-import { readSnapshot } from './snapshot.ts'
+import type { Engine, Row } from '../../../runtime/engine.ts'
 
 export interface Video {
   id: string
@@ -13,23 +12,6 @@ export interface DemoData {
   pctm?: { profile: 'ml1m'; catalog: [string, number][] }
   weights: number[][]
   starters: string[]
-}
-
-export async function loadDemo(snapshot: boolean, engineUrl: string, ko: boolean) {
-  const [wasm, data] = await Promise.all([
-    resource(engineUrl).then((response) => response.arrayBuffer()),
-    snapshot
-      ? resource('/demo.json').then(async (response) => readSnapshot(await response.json(), ko))
-      : undefined,
-  ])
-  const engine = loadEngine(wasm)
-  return { engine, data: data ?? example(engine, ko) }
-}
-
-async function resource(path: string) {
-  const response = await fetch(path)
-  if (!response.ok) throw new Error(`Unable to read ${path}`)
-  return response
 }
 
 // Small fictional catalog for builds that omit the separately licensed aggregate.

@@ -11,19 +11,20 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function body(req: HonoRequest, fields?: string[]) {
+async function readJson(req: HonoRequest): Promise<unknown> {
   if (req.header('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
     throw new ApiError('unsupported_media_type')
   }
   const bytes = await req.arrayBuffer()
-  let value: unknown
   try {
-    value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   } catch {
-    invalid()
+    return invalid()
   }
-  if (!isObject(value) || (fields && Object.keys(value).some((key) => !fields.includes(key))))
-    invalid()
+}
+
+function fields(value: unknown, allowed: string[]) {
+  if (!isObject(value) || Object.keys(value).some((key) => !allowed.includes(key))) invalid()
   return value
 }
 
@@ -54,13 +55,11 @@ export function timestamp(value: unknown) {
 }
 
 export async function interaction(req: HonoRequest): Promise<InteractionEvent> {
-  return parseInteraction(await body(req))
+  return parseInteraction(await readJson(req))
 }
 
-const interactionFields = new Set(['eventId', 'userId', 'itemId', 'occurredAt'])
-
-export function parseInteraction(event: unknown): InteractionEvent {
-  if (!isObject(event) || Object.keys(event).some((key) => !interactionFields.has(key))) invalid()
+export function parseInteraction(value: unknown): InteractionEvent {
+  const event = fields(value, ['eventId', 'userId', 'itemId', 'occurredAt'])
   return {
     eventId: identifier(event['eventId']),
     userId: identifier(event['userId']),
@@ -70,7 +69,7 @@ export function parseInteraction(event: unknown): InteractionEvent {
 }
 
 export async function query(req: HonoRequest): Promise<Query> {
-  const params = await body(req, ['userId', 'limit'])
+  const params = fields(await readJson(req), ['userId', 'limit'])
   const limit = params['limit'] === undefined ? 10 : params['limit']
   if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 50) invalid()
   const key = req.header('Idempotency-Key')
@@ -79,11 +78,11 @@ export async function query(req: HonoRequest): Promise<Query> {
 }
 
 export async function id(req: HonoRequest, field: 'itemId' | 'userId') {
-  return identifier((await body(req, [field]))[field])
+  return identifier(fields(await readJson(req), [field])[field])
 }
 
 export async function seed(req: HonoRequest) {
-  const items = (await body(req, ['items']))['items']
+  const items = fields(await readJson(req), ['items'])['items']
   if (!Array.isArray(items) || items.length > 1000) invalid()
   const ids = items.map(identifier)
   if (new Set(ids).size !== ids.length) invalid()

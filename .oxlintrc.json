@@ -9,6 +9,8 @@
   "rules": {
     "no-console": "error",
     "no-debugger": "error",
+    "no-unused-expressions": "error",
+    "no-useless-assignment": "error",
     "no-var": "error",
     "prefer-const": "error",
     "eqeqeq": "error",
@@ -98,8 +100,7 @@
     "**/.wrangler/**",
     "**/.tools/**",
     "**/target/**",
-    "**/.astro/**",
-    "site/public/demo.json"
+    "**/.astro/**"
   ],
   "overrides": [
     {
@@ -115,24 +116,13 @@
       }
     },
     {
-      "files": ["site/**/*.tsx", "site/**/*.ts", "dashboard/**/*.tsx", "site/**/*.astro"],
+      "files": ["site/**/*.tsx", "site/**/*.ts", "site/**/*.astro"],
       "rules": {
         "react/react-in-jsx-scope": "off",
         "import/no-unassigned-import": [
           "error",
           {
             "allow": ["**/*.css"]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["api/database.ts", "api/model.ts", "api/sqlite.ts"],
-      "rules": {
-        "no-unused-expressions": [
-          "error",
-          {
-            "allowTaggedTemplates": true
           }
         ]
       }
