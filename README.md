@@ -14,9 +14,26 @@ Select **City garden** in the demo. The watched video disappears and **Seedlings
 | Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
 | A recommendation list to improve        | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
-Build the v0.8.0 server and TypeScript SDK and the v0.6.0 Python package from source. The embedded Node.js and Rust packages are at v0.4.0. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
+Build the v0.9.0 server and TypeScript SDK and the v0.6.0 Python package from source. The embedded Node.js and Rust packages are at v0.4.0. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
 
 [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
+
+## Try it in one command
+
+With Git, Bash and Docker running, use a fresh directory. The first build downloads dependencies.
+
+```sh
+git clone --depth 1 https://github.com/open-recommender/open-recommender.git && cd open-recommender && bash scripts/quickstart.sh
+```
+
+Already in the checkout? Run `bash scripts/quickstart.sh`. The [demo](examples/quickstart.ts) starts an isolated HTTP server with an in-memory database and four fictional events. It checks the result and exits without opening a host port.
+
+```text
+Before training: film-B -> film-C
+After training:  film-C -> film-B
+```
+
+For a live app, [start a persistent server](#run-with-docker) and [connect your shop](examples/shop.ts). Coding assistants can use the [integration skill](skills/open-recommender/SKILL.md) and [llms.txt](https://open-recommender.github.io/open-recommender/llms.txt).
 
 ## Embed the engine
 

@@ -41,6 +41,8 @@ Use the **embedded engine** if your app already stores one ordered history per p
 
 ## Start with an AI coding assistant
 
+For agents that read project skills, save [SKILL.md](https://open-recommender.github.io/open-recommender/SKILL.md) as `.agents/skills/open-recommender/SKILL.md`. You can also use the prompt below with the [documentation index](https://open-recommender.github.io/open-recommender/llms.txt).
+
 Open your project and paste this prompt. If you have no app yet, replace the first sentence with “Create a local demo page in an empty folder.” Keep real watch histories and secret keys out of the chat.
 
 ```text
@@ -58,7 +60,13 @@ Read https://open-recommender.github.io/open-recommender/training/ and the API g
 
 ## Run locally
 
-Use Git, Docker and curl to load four interactions. After training, the same user’s recommendations change from B → C to C → B.
+Start Docker and run this in a fresh directory with Git and Bash. The first build downloads dependencies.
+
+```sh
+git clone --depth 1 https://github.com/open-recommender/open-recommender.git && cd open-recommender && bash scripts/quickstart.sh
+```
+
+Already cloned the project? Run `bash scripts/quickstart.sh` from its root. Look for **film-B → film-C** changing to **film-C → film-B** for the same user. The demo trains on four fictional interactions and exits automatically. It discards the temporary data and opens no host port.
 
 <LinkButton href="./training/" icon="right-arrow">
   Train your first model
