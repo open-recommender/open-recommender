@@ -1,30 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useDemo, type Session } from '../../../lib/useDemo.ts'
 import { ArrowUpRight, RotateCcw, Play } from 'lucide-react'
-import engineUrl from '../../../../../engine/dist/engine_bg.wasm?url'
 import { Button } from '../../../components/ui/button.tsx'
-import { exampleCatalog, loadDemo, recommend, video } from '../../../lib/demo.ts'
-
-type Session = Awaited<ReturnType<typeof loadDemo>>
+import { exampleCatalog, recommend, video } from '../../../lib/demo.ts'
 
 export default function PlayDemo({ ko }: { ko: boolean }) {
-  const [session, setSession] = useState<Session>()
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let active = true
-    async function start() {
-      try {
-        const loaded = await loadDemo(false, engineUrl, ko)
-        if (active) setSession(loaded)
-      } catch {
-        if (active) setFailed(true)
-      }
-    }
-    void start()
-    return () => {
-      active = false
-    }
-  }, [ko])
-
+  const { session, failed } = useDemo(false, ko)
   if (failed)
     return (
       <p role="alert">

@@ -155,7 +155,7 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
   async function train(now: number, scheduled = false) {
     const before = await state(db, id, now, false)
     if (scheduled && !before.due) return { modelVersion: before.modelVersion }
-    const snapshot = await trainSnapshot({ tx: db, id, hash, engine, pg, cache }, now)
+    const snapshot = await trainSnapshot(db, id, engine, now)
     return locked(now, async (project, current) => {
       if (before.revision !== current.revision || before.version !== current.version)
         throw new ApiError('unavailable')
@@ -220,10 +220,7 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
         }
         return recommend(project, userHash, query.limit, now, current)
       }),
-    seed: (items, now) =>
-      locked(now, async (project) => {
-        await seed(project, items, limits.items)
-      }),
+    seed: (items, now) => locked(now, (project) => seed(project, items, limits.items)),
     block: (item, now) =>
       locked(now, async (project) => {
         if (!(await register(project, item, limits.items, true))) return

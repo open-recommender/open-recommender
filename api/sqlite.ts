@@ -26,14 +26,16 @@ function itemCount({ queries }: Project) {
 }
 
 function register(project: Project, item: string) {
-  const { queries, limits } = project
-  const known = queries.known.get({ item })
+  const known = project.queries.known.get({ item })
   if (known?.blocked) throw new ApiError('item_blocked')
-  if (known) return
+  if (!known) insertItem(project, item)
+}
+
+function insertItem(project: Project, item: string) {
+  const { queries, limits } = project
   if (limits.items !== undefined && itemCount(project) >= limits.items)
     throw new ApiError('quota_exceeded')
-  const tie = digest(item)
-  queries.register.run({ item, tie })
+  queries.register.run({ item, tie: digest(item) })
 }
 
 function track(project: Project, event: InteractionEvent, now: number) {
@@ -89,8 +91,9 @@ function seed(project: Project, items: string[]) {
 
 function block(project: Project, item: string) {
   const { db, id } = project
-  if (project.queries.known.get({ item })?.blocked) return
-  register(project, item)
+  const known = project.queries.known.get({ item })
+  if (known?.blocked) return
+  if (!known) insertItem(project, item)
   db.run(sql`UPDATE items SET blocked=1,seed=NULL,popular=NULL WHERE project=${id} AND id=${item}`)
   project.queries.changed.run()
 }

@@ -34,7 +34,7 @@ export function modelState(
   }
 }
 
-export function trainingSet(events: Iterable<{ userId: string; item: string }>) {
+export function fit(engine: Engine, events: Iterable<{ userId: string; item: string }>) {
   const histories: string[][] = []
   const catalog = new Map<string, number>()
   let history: string[] = []
@@ -48,19 +48,6 @@ export function trainingSet(events: Iterable<{ userId: string; item: string }>) 
     history.push(item)
     catalog.set(item, (catalog.get(item) ?? 0) + 1)
   }
-  return { histories, catalog }
-}
-
-function validateEdges(edges: [string, number][], catalog: Map<string, number>) {
-  const seen = new Set<string>()
-  for (const [item, score] of edges) {
-    if (!catalog.has(item) || seen.has(item) || !Number.isFinite(score) || score <= 0)
-      throw new ApiError('unavailable')
-    seen.add(item)
-  }
-}
-
-export function fit(engine: Engine, { histories, catalog }: ReturnType<typeof trainingSet>) {
   const rows = catalog.size
     ? engine.train({ histories, minSupport: 1, width: 0, profile: 'ml1m' }).rows
     : []
@@ -75,6 +62,15 @@ export function fit(engine: Engine, { histories, catalog }: ReturnType<typeof tr
   }
   if (frequencies.size !== catalog.size) throw new ApiError('unavailable')
   return { records, payload: JSON.stringify([...frequencies]) }
+}
+
+function validateEdges(edges: [string, number][], catalog: Map<string, number>) {
+  const seen = new Set<string>()
+  for (const [item, score] of edges) {
+    if (!catalog.has(item) || seen.has(item) || !Number.isFinite(score) || score <= 0)
+      throw new ApiError('unavailable')
+    seen.add(item)
+  }
 }
 
 function isPair(pair: unknown): pair is [string, number] {
@@ -98,14 +94,16 @@ function decode(
 
 type RecordData = { payload: string; checksum: string }
 
+type VerifiedCatalog = ReturnType<typeof readCatalog> & {
+  prepared?: ReturnType<NonNullable<Engine['prepare']>>
+}
+
 interface Ranking {
   version: number
   history: string[]
   limit: number
   excluded: string[]
-  verified: ReturnType<typeof readCatalog> & {
-    prepared?: ReturnType<NonNullable<Engine['prepare']>>
-  }
+  verified: VerifiedCatalog
   records: (RecordData & { source: string })[]
 }
 
@@ -127,7 +125,7 @@ export function readCatalog(
 
 // One entry per open store. Never retain histories, exclusions or transition rows.
 export class CatalogCache {
-  #entry: (RecordData & { version: number; verified: Ranking['verified'] }) | undefined
+  #entry: (RecordData & { version: number; verified: VerifiedCatalog }) | undefined
 
   clear() {
     this.#entry?.verified.prepared?.free()
@@ -139,7 +137,7 @@ export class CatalogCache {
     hash: ReturnType<typeof signWith>,
     version: number,
     record: RecordData | undefined,
-  ): Ranking['verified'] {
+  ): VerifiedCatalog {
     const entry = this.#entry
     if (
       entry &&
@@ -173,6 +171,10 @@ export function readEdges(
   const edges = decode(record, (data) => hash('ml1m-row', version, record.source, data))
   validateEdges(edges, frequencies)
   return edges
+}
+
+export function rankFallback(engine: Engine, limit: number, popular: string[], seed: string[]) {
+  return engine.rank({ history: [], rows: [], excluded: [], limit, popular, seed })
 }
 
 export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {

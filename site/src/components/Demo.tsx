@@ -1,7 +1,7 @@
-import engineUrl from '../../../engine/dist/engine_bg.wasm?url'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useDemo, type Session } from '../lib/useDemo.ts'
 import { Plus, RotateCcw, Shuffle, Undo2, X } from 'lucide-react'
-import { loadDemo, picks, recommend, video, type Video } from '../lib/demo.ts'
+import { picks, recommend, video, type Video } from '../lib/demo.ts'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert.tsx'
 import { Button } from './ui/button.tsx'
 import { Badge } from './ui/badge.tsx'
@@ -10,7 +10,6 @@ import { Separator } from './ui/separator.tsx'
 import { Skeleton } from './ui/skeleton.tsx'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table.tsx'
 
-type Session = Awaited<ReturnType<typeof loadDemo>>
 type Ranking = ReturnType<typeof recommend>
 interface Options {
   ko: boolean
@@ -284,23 +283,7 @@ function Playground({ session, snapshot, ko }: Options & { session: Session }) {
 }
 
 export default function Demo({ snapshot, ko }: Options) {
-  const [session, setSession] = useState<Session>()
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let active = true
-    async function start() {
-      try {
-        const data = await loadDemo(snapshot, engineUrl, ko)
-        if (active) setSession(data)
-      } catch {
-        if (active) setFailed(true)
-      }
-    }
-    void start()
-    return () => {
-      active = false
-    }
-  }, [snapshot, ko])
+  const { session, failed } = useDemo(snapshot, ko)
   if (failed)
     return (
       <Alert variant="destructive">
