@@ -5,6 +5,24 @@ description: Release notes, license and ways to contribute to OpenRecommender.
 
 OpenRecommender is open-source software that suggests what someone might choose next. It learns from ordered purchases, reads or plays using PCTM, a ranking method published by Spotify Research. The project provides a server you run yourself and an engine you can run inside your own application. [How recommendations work](../ranking/).
 
+## v1.0.0
+
+**Preparing for release.** Build from source today. [Try Docker](../) · [Train in your app](../embedded/) · [Start with Python](../python/)
+
+The server, TypeScript SDK, Node.js core, Rust crate and Python package share version 1.0.0. They work with item IDs in chronological order, such as purchases, reads or plays.
+
+### Compatibility in v1
+
+- Existing requests, responses, authentication and retry behavior in the [HTTP specification](https://open-recommender.github.io/open-recommender/openapi.yaml) remain supported. Allow extra response fields.
+- Documented public functions and types stay compatible. Changes that require callers to rewrite existing code belong in a new major version.
+- Embedded engines read format 1 snapshots. Store user histories separately. Rankings and scores can change with the data or model.
+
+### Upgrading from v0.23
+
+Keep the same request fields and snapshots. No retraining is required for this upgrade. For a server, restore a backup in isolation first. Compare `GET /admin/status` and a test user's recommendations before switching traffic. [Upgrade and roll back](../operations/#upgrade-and-roll-back)
+
+The server version, SQLite schema number and training counter (`modelVersion`) are independent.
+
 ## v0.23.0
 
 The embedded engine now builds indexed rows directly and keeps only the best K candidates during a full scan. Existing snapshots and API calls still work. [Performance comparison](../results/#v023)

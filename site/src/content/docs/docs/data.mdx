@@ -89,7 +89,7 @@ In the JSON report, `evaluation.eligible` is `1`, `modelAvailable` is `true` and
 
 ## Import recent watches
 
-Update clients and the server together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The old field is rejected.
+When upgrading from before v0.6, rename `watchedAt` to `occurredAt` in requests and JSONL files. The old field is rejected.
 
 Importing saves interactions on a running server. For your first import, expand the setup below and use the sample on a separate test server. The Docker commands assume a container called `open-recommender` running from `open-recommender:local`. The importer uses the container’s keys to connect on port 8787.
 

@@ -1,11 +1,14 @@
 # Release OpenRecommender
 
-Use a clean checkout of the verified upstream main commit with the pinned toolchains, Docker for both Linux platforms, jq and GitHub CLI. Match the HTTP SDK version to OpenAPI and the embedded Core version to the Rust crate. These pairs can advance independently. Review public package names and account ownership before reserving a version.
+Use a clean checkout of the verified upstream main commit with the pinned toolchains, Docker for both Linux platforms, jq and GitHub CLI. Keep OpenAPI, the SDK, Core, Rust and Python versions aligned. Review public package names and account ownership before reserving a version.
 
 ## Build and inspect
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
+pnpm build
+bash scripts/pack-embedded.sh
+bash scripts/pack-python.sh
 pnpm release:prepare
 pnpm release:check
 revision=$(git rev-parse HEAD)
@@ -18,14 +21,20 @@ npm publish "$out/sdk.tgz" --access public --dry-run
 cargo publish --locked -p recommender-engine --dry-run
 ```
 
-Check the package contents, SDK integration, docs, platform tests and both Anneal receipts. Keep the evidence in `dist/verification`. Stop if any step fails. Published package versions are permanent. Use a new version to correct a bad release.
+Check the package contents, SDK integration, docs, platform tests and all three Anneal receipts. Keep the evidence in `dist/verification`. Stop if any step fails. Published package versions are permanent. Use a new version to correct a bad release.
+
+## Rehearse an upgrade
+
+Load the previous archive and the candidate for the same architecture. Set `UPGRADE_FROM_IMAGE` to the previous local image name and run `bash scripts/docker-test.sh "$candidate" "$out/sdk.tgz"`. Repeat with the previous SDK tarball. The test writes a disposable SQLite volume with the previous server, then starts the candidate on both that volume and a restored copy. It checks retries, usage, deletions, blocks and ranking. Remove only the test images you loaded.
+
+For v1.0, compare with commit `417901b`. Keep the verified main revision fixed through the registry and container steps. If main moves, recheck the release target before dispatching the container workflow.
 
 ## Publish after approval
 
 Use an account with release access to this repository, publish access to the npm scope, and a verified crates.io account. Sign in locally. Keep tokens out of the repository and logs. Publish the same archives that passed the checks.
 
 ```sh
-gh release create "v$version" "$out"/* --target "$revision" --title "OpenRecommender v$version" --notes-file /path/to/reviewed-notes.md
+gh release create "v$version" "$out"/* --target "$revision" --title "OpenRecommender v$version" --notes-file RELEASE_NOTES.md
 gh workflow run container.yml --ref main -f manifest="$(shasum -a 256 "$out/SHA256SUMS" | cut -d' ' -f1)"
 npm publish "$out/open-recommender-core-$core_version.tgz" --access public
 npm publish "$out/sdk.tgz" --access public
@@ -49,6 +58,10 @@ done
 
 ## Python packages
 
-The Python distribution has its own version and release schedule. Install uv, Rust, Node and the workspace dependencies, then run `pnpm build` and `bash scripts/pack-python.sh`. The script tests the source distribution and the current platform’s wheel on CPython 3.10–3.14, exercises the HTTP client against a temporary server and exchanges model bytes with Node and Rust. The source install uses 3.10. The wheel runs on all five versions.
+Install uv, Rust, Node and the workspace dependencies, then run `pnpm build` and `bash scripts/pack-python.sh`. The script tests the source distribution and the current platform’s wheel on CPython 3.10–3.14, exercises the HTTP client against a temporary server and exchanges model bytes with Node and Rust. The source install uses 3.10. The wheel runs on all five versions.
 
-The local files are in `dist/python/<commit>/`. On main, GitHub Actions retains the Linux x86-64 build as a separate artifact for 14 days. Keep platform directories separate and run `shasum -a 256 -c SHA256SUMS` inside each. Neither path publishes to PyPI.
+The local files are in `dist/python/<commit>/`. On main, GitHub Actions retains the Linux x86-64 build as a separate artifact for 14 days. The release check verifies the Linux wheel, source archive, revision and manifest in `dist/verification/<commit>/<run>-<attempt>/python-linux-x64/`. Keep platform directories separate and run `shasum -a 256 -c SHA256SUMS` inside each. Neither path publishes to PyPI.
+
+For Python publication, stage one checked source distribution and one wheel per tested platform from the same revision in an empty directory. Run `uvx --from twine==6.2.0 twine check --strict "$python_stage"/*`. Confirm the wheel tags match the target platforms. After separate publishing approval, upload only these files to the verified PyPI project. Test installation in a clean environment and run the [Python example](python/README.md).
+
+Once each registry serves the expected version, replace the corresponding unpublished notices in the package guides and both documentation languages. Keep source instructions available.
