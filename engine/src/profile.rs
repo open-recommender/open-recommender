@@ -80,6 +80,17 @@ impl Profile {
         }
     }
 
+    /// Number of recent events with exponential decay, then equally weighted events.
+    pub(super) fn weight_segments(self, length: usize) -> (usize, usize) {
+        let n = length.min(self.max_history());
+        let head = match self {
+            Self::Beauty => n,
+            Self::Sports => n.min(10),
+            _ => n.min(7),
+        };
+        (head, n - head)
+    }
+
     pub(super) fn max_history(self) -> usize {
         match self {
             Self::Ml1m | Self::Ml20m => 200,

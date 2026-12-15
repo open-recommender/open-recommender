@@ -54,6 +54,16 @@ jobs:
           cargo test --locked --release --lib evidence::exhaustive_log_evidence -- --ignored --exact --nocapture |
             tee "$RUNNER_TEMP/log-evidence.txt"
           grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/log-evidence.txt"
+      - name: Check all kernel lengths, the sampler period and population cutoffs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --release --lib kernel::exhaustive_kernel_bounds -- --exact |
+            tee "$RUNNER_TEMP/kernels.txt"
+          grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/kernels.txt"
+          cargo test --locked --release --lib sampling::exhaustive_cycle_and_cutoffs -- --ignored --exact |
+            tee "$RUNNER_TEMP/sampler.txt"
+          grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/sampler.txt"
       - name: Verify transactional storage contracts
         shell: bash
         run: |
@@ -72,7 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for harness in query_bounds score_bits encode_budget decode_budget profile_contract nonzero_sampler; do
+          for harness in query_bounds score_bits encode_budget decode_budget profile_contract nonzero_sampler sampler_injective sampler_slots row_cleanup; do
             kani proofs/bounds.rs --exact --harness "$harness"
           done
           kani proofs/transitions.rs --exact --harness successor_window

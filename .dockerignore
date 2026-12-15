@@ -39,12 +39,9 @@ scripts/*
 engine/*
 !engine/Cargo.toml
 !engine/src/
-engine/src/*
-!engine/src/*.rs
+engine/src/**
+!engine/src/**/*.rs
 !LICENSE
-!engine/src/pctm/
-engine/src/pctm/*
-!engine/src/pctm/*.rs
 
 !examples/
 examples/*

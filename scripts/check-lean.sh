@@ -26,6 +26,8 @@ check() {
 
 check Selection Selection.topK
 check Training Training.counts
+check Sampling Sampling.slots
+check Retention Retention.rollback
 
 check Sparse Sparse.scores
 check Sparse Sparse.truncate
