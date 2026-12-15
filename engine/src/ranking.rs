@@ -104,7 +104,7 @@ fn score<'a>(history: &[String], rows: &RowIndex<'a>) -> Result<Vec<&'a str>, St
 }
 
 pub(super) fn rank(request: &Request) -> Result<Recommendation, String> {
-    if !(1..=50).contains(&request.limit) {
+    if !crate::bounds::valid_limit(request.limit) {
         return Err("limit must be 1 to 50".to_owned());
     }
     if let Some(catalog) = &request.pctm {

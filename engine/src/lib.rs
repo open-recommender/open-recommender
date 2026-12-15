@@ -2,9 +2,12 @@
 //! [`Pctm::recommend`]. The command line and WebAssembly module also share
 //! JSON adapters for training and ranking.
 
+mod bounds;
 mod eligibility;
 mod evidence;
+mod kernel;
 mod pctm;
+mod prior;
 mod profile;
 #[cfg(feature = "adapters")]
 mod ranking;
@@ -34,7 +37,7 @@ fn tie_key(id: &str) -> [u8; 32] {
 }
 
 fn validate_id(id: &str) -> Result<(), String> {
-    if (1..=128).contains(&id.len()) {
+    if bounds::valid_id_len(id.len()) {
         Ok(())
     } else {
         Err("item ID must contain 1 to 128 UTF-8 bytes".to_owned())

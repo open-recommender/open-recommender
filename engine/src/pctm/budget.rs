@@ -1,0 +1,20 @@
+//! PCTM v1 stores 9 fixed bytes per item and 8 bytes per transition.
+const ITEM_FIELDS_SIZE: usize = 9;
+pub const MIN_ITEM_SIZE: usize = ITEM_FIELDS_SIZE + 1;
+const EDGE_SIZE: usize = 8;
+pub const MAX_SIZE: usize = 64 * 1024 * 1024;
+
+/// Include a complete row in the encoded length, or reject it before allocation.
+pub fn append_row(size: usize, id_bytes: usize, edges: usize) -> Option<usize> {
+    let size = size.checked_add(ITEM_FIELDS_SIZE)?.checked_add(id_bytes)?;
+    let total = size.checked_add(edges.checked_mul(EDGE_SIZE)?)?;
+    (total <= MAX_SIZE).then_some(total)
+}
+
+/// Reserve at least one byte of ID for each following item, even for an empty row.
+pub fn row_fits(bytes: usize, remaining: usize, edges: usize, items: usize) -> bool {
+    if edges > items || remaining > bytes / MIN_ITEM_SIZE {
+        return false;
+    }
+    edges <= (bytes - remaining * MIN_ITEM_SIZE) / EDGE_SIZE
+}

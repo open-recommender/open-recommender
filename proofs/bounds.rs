@@ -1,0 +1,83 @@
+// Import the same functions compiled into the engine. No copied implementations.
+#[path = "../engine/src/bounds.rs"]
+mod bounds;
+#[path = "../engine/src/pctm/budget.rs"]
+mod budget;
+#[path = "../engine/src/prior.rs"]
+mod prior;
+#[path = "../engine/src/profile.rs"]
+mod profile;
+
+#[kani::proof]
+fn query_bounds() {
+    let n: usize = kani::any();
+    assert_eq!(bounds::valid_limit(n), n != 0 && n < 51);
+    assert_eq!(bounds::valid_id_len(n), n != 0 && n < 129);
+}
+
+#[kani::proof]
+fn score_bits() {
+    let bits: u32 = kani::any();
+    let value = f32::from_bits(bits);
+    let items: usize = kani::any();
+    // IEEE-754 binary32 encodings, including negative zero and subnormals.
+    let prior_ok = match items {
+        0 => false,
+        1 => bits == 0 || bits == 0x8000_0000,
+        _ => (0x8000_0001..0xff80_0000).contains(&bits),
+    };
+    assert_eq!(bounds::valid_log_prior(items, value), prior_ok);
+    assert_eq!(
+        bounds::valid_evidence(value),
+        (1..0x7f80_0000).contains(&bits)
+    );
+}
+
+#[kani::proof]
+fn encode_budget() {
+    let size: usize = kani::any();
+    let id: usize = kani::any();
+    let edges: usize = kani::any();
+    let total = size as u128 + 9 + id as u128 + 8 * edges as u128;
+    let result = budget::append_row(size, id, edges);
+    assert_eq!(result.is_some(), total <= 67_108_864);
+    if let Some(bytes) = result {
+        assert_eq!(bytes as u128, total);
+    }
+}
+
+#[kani::proof]
+fn decode_budget() {
+    let bytes: usize = kani::any();
+    let remaining: usize = kani::any();
+    let edges: usize = kani::any();
+    let items: usize = kani::any();
+    let needed = 10 * remaining as u128 + 8 * edges as u128;
+    assert_eq!(
+        budget::row_fits(bytes, remaining, edges, items),
+        edges <= items && needed <= bytes as u128
+    );
+}
+
+#[kani::proof]
+fn profile_contract() {
+    use profile::Profile;
+    let tag: u8 = kani::any();
+    let decoded = Profile::from_tag(tag);
+    let (profile, tau, popularity, history): (Profile, f32, f32, usize) = match tag {
+        0 => (Profile::Ml1m, 150.0, -0.4, 200),
+        1 => (Profile::Ml20m, 225.0, -0.5, 200),
+        2 => (Profile::Beauty, 11250.0, -0.04, 50),
+        3 => (Profile::Sports, 15000.0, 0.0, 50),
+        4 => (Profile::Toys, 15000.0, 0.0, 50),
+        _ => {
+            assert!(decoded.is_none());
+            return;
+        }
+    };
+    assert_eq!(decoded, Some(profile));
+    assert_eq!(profile.tag(), tag);
+    assert_eq!(profile.tau().to_bits(), tau.to_bits());
+    assert_eq!(profile.popularity().to_bits(), popularity.to_bits());
+    assert_eq!(profile.max_history(), history);
+}
