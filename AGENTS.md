@@ -1,5 +1,5 @@
 - Write simple, readable code.
 - Follow each library's official guidance.
 - Prefer structural fixes over workarounds. Enforce with lint first, then tests.
-- Formally verify critical logic.
+- Prove critical Rust changes against production functions. Record proof limits in [proofs/README.md](proofs/README.md).
 - Follow [DESIGN.md](DESIGN.md) for UI changes.

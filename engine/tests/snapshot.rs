@@ -141,3 +141,40 @@ fn rehashed_bit_mutations_are_rejected_or_round_trip() -> Result<(), Box<dyn std
     }
     Ok(())
 }
+
+#[test]
+fn restored_priors_must_match_catalog_size() -> Result<(), Box<dyn std::error::Error>> {
+    for (history, single) in [(vec!["a"], true), (vec!["a", "b"], false)] {
+        let bytes = Pctm::fit_histories(Profile::Ml1m, &[history])?.serialize()?;
+        let mut payload = bytes[..bytes.len() - 32].to_vec();
+        // Header, one length byte and a one-byte ID precede the first prior.
+        for (value, accepted) in [
+            (0.0_f32, single),
+            (-0.0, single),
+            (-1.0, !single),
+            (1.0, false),
+            (f32::NEG_INFINITY, false),
+            (f32::NAN, false),
+        ] {
+            payload[12..16].copy_from_slice(&value.to_le_bytes());
+            assert_eq!(
+                Pctm::deserialize(&with_checksum(payload.clone())).is_ok(),
+                accepted,
+                "single={single}, prior={value}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn empty_row_cannot_spend_the_next_items_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    let bytes = Pctm::fit_histories(Profile::Ml1m, &[["aa"], ["bb"]])?.serialize()?;
+    // The catalog fits two minimum-size items. A two-byte first ID leaves only nine bytes.
+    let truncated = with_checksum(bytes[..30].to_vec());
+    assert_eq!(
+        Pctm::deserialize(&truncated).err().as_deref(),
+        Some("invalid PCTM snapshot row size")
+    );
+    Ok(())
+}
