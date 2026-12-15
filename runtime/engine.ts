@@ -4,7 +4,9 @@ export type Profile = 'ml1m' | 'ml20m' | 'beauty' | 'sports' | 'toys'
 export type Row = [string, [string, number][]]
 export type Strategy = 'personalized' | 'popular' | 'seed' | 'empty'
 export interface Engine {
-  prepare?(catalog: [string, number][]): Pick<PreparedCatalog, 'rank' | 'free'>
+  prepare?(
+    catalog: [string, number][],
+  ): Pick<PreparedCatalog, 'rank' | 'free'> & Partial<Pick<PreparedCatalog, 'reset_rows'>>
   train(input: { histories: string[][]; minSupport: number; width: number; profile?: Profile }): {
     rows: Row[]
     frequencies: number[]

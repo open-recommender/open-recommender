@@ -81,3 +81,13 @@ fn profile_contract() {
     assert_eq!(profile.popularity().to_bits(), popularity.to_bits());
     assert_eq!(profile.max_history(), history);
 }
+
+#[path = "../engine/src/sampling.rs"]
+mod sampling;
+
+#[kani::proof]
+fn nonzero_sampler() {
+    let state: u32 = kani::any();
+    kani::assume(state != 0);
+    assert_ne!(sampling::next_state(state), 0);
+}

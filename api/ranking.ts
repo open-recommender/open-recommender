@@ -104,6 +104,7 @@ function decode(
 type RecordData = { payload: string; checksum: string }
 
 type VerifiedCatalog = ReturnType<typeof readCatalog> & {
+  resident?: ResidentRows
   prepared?: ReturnType<NonNullable<Engine['prepare']>>
 }
 
@@ -132,7 +133,49 @@ export function readCatalog(
   return { catalog, frequencies }
 }
 
-// One entry per open store. Never retain histories, exclusions or transition rows.
+// The Rust handle and its verified row keys have exactly the same lifetime.
+// A hit needs byte-identical DB content, even if the stored signature is unchanged.
+class ResidentRows {
+  readonly entries = new Map<string, RecordData>()
+  bytes = 0
+
+  readonly reset: (retain: boolean) => void
+  constructor(reset: (retain: boolean) => void) {
+    this.reset = reset
+    reset(true)
+  }
+
+  clear() {
+    this.reset(true)
+    this.entries.clear()
+    this.bytes = 0
+  }
+
+  missing(records: Ranking['records']) {
+    const pending = []
+    for (const row of records) {
+      const old = this.entries.get(row.source)
+      if (old && old.payload === row.payload && old.checksum === row.checksum) continue
+      if (old) {
+        this.clear()
+        return records
+      }
+      pending.push(row)
+    }
+    return pending
+  }
+
+  remember(rows: Ranking['records']) {
+    for (const row of rows) {
+      this.bytes += Buffer.byteLength(row.payload)
+      this.entries.set(row.source, { payload: row.payload, checksum: row.checksum })
+    }
+    // Flush whole batches, never evict a row in the middle of a query.
+    if (this.bytes > 4 * 1024 * 1024 || this.entries.size > 16384) this.clear()
+  }
+}
+
+// One entry per open store. Histories and exclusions are always request-local.
 export class CatalogCache {
   #entry: (RecordData & { version: number; verified: VerifiedCatalog }) | undefined
 
@@ -159,13 +202,11 @@ export class CatalogCache {
     if (!record) throw new ApiError('unavailable')
     const data = readCatalog(hash, version, record)
     // Bound retained input even for exceptionally long IDs. Larger models still work uncached.
-    if (
-      !engine.prepare ||
-      data.catalog.length > 50000 ||
-      Buffer.byteLength(record.payload) > 2 * 1024 * 1024
-    )
-      return data
-    const verified = { ...data, prepared: engine.prepare(data.catalog) }
+    if (!engine.prepare || Buffer.byteLength(record.payload) > 2 * 1024 * 1024) return data
+    const prepared = engine.prepare(data.catalog)
+    const verified: VerifiedCatalog = { ...data, prepared }
+    if (prepared.reset_rows)
+      verified.resident = new ResidentRows(prepared.reset_rows.bind(prepared))
     this.#entry = { version, payload: record.payload, checksum: record.checksum, verified }
     return verified
   }
@@ -191,25 +232,36 @@ export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, inp
   const { catalog, frequencies } = verified
   // An interaction recorded after fitting may have no row. Every trained source must have one, even with no transitions.
   const expected = new Set(history.filter((item) => frequencies.has(item)))
-  const rows: Row[] = []
   for (const record of records) {
-    const source = text(record.source)
-    if (!expected.delete(source)) throw new ApiError('unavailable')
-    rows.push([source, readEdges(hash, version, record, frequencies)])
+    if (!expected.delete(text(record.source))) throw new ApiError('unavailable')
   }
   if (expected.size) throw new ApiError('unavailable')
-  const result = engine.rank(
-    {
-      history,
-      rows,
-      excluded,
-      limit,
-      popular: [],
-      seed: [],
-      pctm: { profile: 'ml1m', catalog },
-    },
-    verified.prepared,
-  )
+  const pending = verified.resident?.missing(records) ?? records
+  const rows: Row[] = pending.map((record) => [
+    record.source,
+    readEdges(hash, version, record, frequencies),
+  ])
+  try {
+    const result = engine.rank(
+      { history, rows, excluded, limit, popular: [], seed: [], pctm: { profile: 'ml1m', catalog } },
+      verified.prepared,
+    )
+
+    validateRanking(result, frequencies, excluded, limit)
+    verified.resident?.remember(pending)
+    return result
+  } catch (error) {
+    verified.resident?.clear()
+    throw error
+  }
+}
+
+function validateRanking(
+  result: ReturnType<Engine['rank']>,
+  frequencies: Map<string, number>,
+  excluded: string[],
+  limit: number,
+) {
   const blocked = new Set(excluded)
   let eligible = frequencies.size
   for (const item of blocked) if (frequencies.has(item)) eligible--
@@ -219,5 +271,4 @@ export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, inp
     result.strategy !== (result.items.length ? 'personalized' : 'empty')
   )
     throw new ApiError('unavailable')
-  return result
 }

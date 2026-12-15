@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url'
 import { validate } from '../scripts/baselines.ts'
 import { paired } from '../scripts/paired.ts'
 
+import { initSync } from '../engine/dist/engine.js'
+initSync({ module: readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)) })
+
 const cutoff = '2026-12-13T00:00:00Z'
 const script = fileURLToPath(new URL('../scripts/compare.ts', import.meta.url))
 

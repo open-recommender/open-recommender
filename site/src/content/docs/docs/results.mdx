@@ -47,7 +47,7 @@ The v0.7 server returned ten recommendations from 10,000 items **within 6.97 ms 
 
 One Apple M4 Pro served 1,000 synthetic users with 20,000 interactions. Each run measured 1,000 requests at concurrency four after 100 warmups. Each cell shows the median of three runs per version. Timings include authentication and database reads and writes. Network latency and data distribution can change the results.
 
-Each open store reuses one model’s item index and priors. Catalogs above 50,000 items or 2 MiB are rebuilt per request. [Method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#http-response-time) · [Raw measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/http.json)
+Each open store caches one catalog up to 2 MiB. It reuses a transition row only when its contents and signature still match the database. The row cache resets above 4 MiB of payloads or 16,384 rows. These limits measure input data, not total memory. [Method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#http-response-time) · [Raw measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/http.json)
 
 ## v0.23
 

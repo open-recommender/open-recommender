@@ -6,6 +6,17 @@ Run `pnpm build:engine` and `node benchmarks/http.ts` from the repository root. 
 
 Each run seeds a temporary SQLite file in a separate process. User i chooses 20 consecutive IDs beginning at 10i, wrapping at 10,000. This creates 20,000 interactions for 1,000 users with overlapping histories. A separate client sends 100 sequential warmups and then 1,000 requests across four concurrent lanes on loopback. Timing includes HTTP, authentication, database transactions, ranking and JSON decoding. Peak server RSS includes startup and warmup, excluding the client and training. The synthetic sequences have few distinct transitions per item. Remote databases, dense histories and cold starts can change the result.
 
+### Repeated recommendations
+
+Run `BENCH_REQUESTS=5000 node benchmarks/http.ts` on `1b2dcb3` and this revision, alternating builds for five runs each. In the [raw measurements](resident.json), all ten runs completed without errors and produced the same ordered result digest. Medians on one Apple M4 Pro with Node 26.15.0 follow.
+
+| SQLite on loopback      |      p50 |      p95 |      p99 | Requests/s | Peak server RSS |
+| ----------------------- | -------: | -------: | -------: | ---------: | --------------: |
+| Catalog only            | 1.190 ms | 1.660 ms | 2.178 ms |      3,142 |       203.3 MiB |
+| Catalog and signed rows | 0.745 ms | 1.357 ms | 1.934 ms |      4,651 |       219.8 MiB |
+
+The same users return five times. The server still reads the current rows from SQLite on every request. Reusing verified rows saves signature checks, parsing and transfer to Wasm at the cost of memory. A workload with little overlap may see less benefit. These measurements do not estimate network latency or recommendation quality.
+
 ## Large embedded models
 
 The [large-model measurements](large.json) use the current core and the `--worker` path in `scale.ts`. Each ten-item history is duplicated for one quarter of groups. This creates a sparse model and does not represent the HTTP server or dense real-world histories. Each history length has 20 warmups and 100 timed requests. Fit timing includes the in-process model build. RSS includes the Node process and model.
