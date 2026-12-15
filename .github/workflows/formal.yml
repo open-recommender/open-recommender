@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for harness in query_bounds score_bits encode_budget decode_budget profile_contract nonzero_sampler sampler_injective sampler_slots row_cleanup; do
+          for harness in query_bounds score_bits encode_budget decode_budget profile_contract nonzero_sampler sampler_injective sampler_slots row_cleanup profile_names id_boundary; do
             kani proofs/bounds.rs --exact --harness "$harness"
           done
           kani proofs/transitions.rs --exact --harness successor_window
@@ -91,6 +91,7 @@ jobs:
           kani proofs/order.rs --exact --harness dense_top
           kani proofs/codec.rs --exact --harness word_round_trip
           kani proofs/codec.rs --exact --harness truncated_word
+          kani proofs/codec.rs --exact --harness snapshot_edges
       - name: Verify production predicates with Anneal
         shell: bash
         run: |

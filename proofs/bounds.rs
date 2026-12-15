@@ -158,3 +158,34 @@ fn row_cleanup() {
         }
     }
 }
+
+#[kani::proof]
+#[kani::unwind(10)]
+fn profile_names() {
+    let bytes: [u8; 7] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= bytes.len());
+    for byte in bytes.iter() {
+        kani::assume(*byte < 128);
+    }
+    let name = std::str::from_utf8(&bytes[..len]).unwrap();
+    let actual = name
+        .parse::<profile::Profile>()
+        .ok()
+        .map(profile::Profile::tag);
+    let names = ["ml1m", "ml20m", "beauty", "sports", "toys"];
+    let expected = names.iter().position(|s| *s == name);
+    assert_eq!(actual.map(usize::from), expected);
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+fn id_boundary() {
+    let len: usize = kani::any();
+    kani::assume(len <= 129);
+    let id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    assert_eq!(
+        bounds::validate_id(&id[..len]).is_ok(),
+        len != 0 && len < 129
+    );
+}

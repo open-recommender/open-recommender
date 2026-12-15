@@ -32,3 +32,29 @@ impl<'a> Reader<'a> {
         usize::try_from(u32::from_le_bytes(self.read()?)).map_err(|_| "invalid PCTM snapshot count")
     }
 }
+
+pub(super) fn read_row(
+    reader: &mut Reader<'_>,
+    catalog_size: usize,
+    remaining_items: usize,
+) -> Result<super::Edges, &'static str> {
+    let count = reader.count()?;
+    if !super::budget::row_fits(reader.0.len(), remaining_items, count, catalog_size) {
+        return Err("invalid PCTM snapshot row size");
+    }
+    let mut row = Vec::new();
+    let mut previous = None;
+    for _ in 0..count {
+        let index = u32::from_le_bytes(reader.read()?);
+        let evidence = f32::from_le_bytes(reader.read()?);
+        if index as usize >= catalog_size || previous.is_some_and(|value| value >= index) {
+            return Err("invalid PCTM snapshot edge index");
+        }
+        if !crate::bounds::valid_evidence(evidence) {
+            return Err("invalid PCTM snapshot evidence");
+        }
+        row.push((index, evidence));
+        previous = Some(index);
+    }
+    Ok(row)
+}

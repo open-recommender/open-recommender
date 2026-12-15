@@ -16,6 +16,10 @@
       "bounded",
       "2aa815dec65b77c42eaeaf11e204e8b4c18b86350f4ccad27ba91758b6647f59"
     ],
+    "engine/src/bounds.rs::validate_id": [
+      "bounded",
+      "f724b20444c1d57aa457a0e752998003dad84bfe4a9877cfbc7acd402694035c"
+    ],
     "engine/src/eligibility.rs::eligible": [
       "proved",
       "8fd588387cd2a82f0d3828a299ade3e7f1f3999634ef6700bda97016e74e8bd3"
@@ -63,10 +67,6 @@
     "engine/src/lib.rs::train": [
       "tested",
       "b4297a695bc620f55dfa8414232cf02368fb7a1f7b7edcd317090a044d4960eb"
-    ],
-    "engine/src/lib.rs::validate_id": [
-      "tested",
-      "25887b2b5ec3eba485afed072de5994b3b096c23e350168895a49819f36d792f"
     ],
     "engine/src/main.rs::main": [
       "tested",
@@ -144,6 +144,10 @@
       "bounded",
       "0d6ac19d1427c50d8a80d0505e93b5ae7a4a1960bbbabdfabae0c31ad72500d8"
     ],
+    "engine/src/pctm/codec.rs::read_row": [
+      "bounded",
+      "dd5901180b41cdc85ef7b134400507f57ed7828cb4f8a315294e59cc07b4d7f9"
+    ],
     "engine/src/pctm/codec.rs::take": [
       "bounded",
       "59a425407f4da8df6bb55461370da0cbe8e76a852c54726382f73c00775d1fc1"
@@ -180,10 +184,6 @@
       "tested",
       "66d130fa575d8a5b990099344f4b67bb7a509490681908b3836cff02a7af0bb8"
     ],
-    "engine/src/pctm/snapshot.rs::read_row": [
-      "tested",
-      "760618a530dfdb50eb54fd9ed015e116d13bb0933ce0c0f3d3a549825be27e34"
-    ],
     "engine/src/pctm/snapshot.rs::serialize": [
       "tested",
       "937dc4cb735c49ca2fd1abd48e545c87d593fa235ae64a304976fa059fda2290"
@@ -197,7 +197,7 @@
       "995f41a52a83ebfdd7e6dc45feb262dcb3c58580d5811b76b789d3109e947279"
     ],
     "engine/src/profile.rs::from_str": [
-      "tested",
+      "bounded",
       "c49c64865b1eac876af5f66cc74c38e57826e45f5a414084eac920442fde861d"
     ],
     "engine/src/profile.rs::from_tag": [
@@ -316,13 +316,16 @@
   "harnesses": [
     "proofs/bounds.rs::decode_budget",
     "proofs/bounds.rs::encode_budget",
+    "proofs/bounds.rs::id_boundary",
     "proofs/bounds.rs::nonzero_sampler",
     "proofs/bounds.rs::profile_contract",
+    "proofs/bounds.rs::profile_names",
     "proofs/bounds.rs::query_bounds",
     "proofs/bounds.rs::row_cleanup",
     "proofs/bounds.rs::sampler_injective",
     "proofs/bounds.rs::sampler_slots",
     "proofs/bounds.rs::score_bits",
+    "proofs/codec.rs::snapshot_edges",
     "proofs/codec.rs::truncated_word",
     "proofs/codec.rs::word_round_trip",
     "proofs/order.rs::dense_top",
