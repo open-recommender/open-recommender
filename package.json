@@ -68,6 +68,7 @@
           "benchmarks/compare.ts",
           "benchmarks/embedded.ts",
           "benchmarks/scale.ts",
+          "benchmarks/storage.ts",
           "examples/*.{mjs,ts}",
           "benchmarks/latency.ts",
           "benchmarks/movielens.ts",

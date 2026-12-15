@@ -1,5 +1,24 @@
 # Predicting the next watch
 
+## Training and preparing database rows
+
+Run `pnpm build:engine` and `node benchmarks/storage.ts`. For the baseline, copy the script into a checkout of `fedf09c` and run the same commands there. Compare the SHA-256 of the catalogue and ordered source IDs and row payloads for each case before comparing timings.
+
+Each synthetic viewer contributes 20 events. The stride determines the distance between consecutive item IDs, wrapping at the catalogue size. With 37 strides, viewers take different paths through the same catalogue. The timer covers grouping, ML-1M training, validation and producing JSON rows for storage. It excludes database access, signing, HTTP and recommendation requests.
+
+Apple M4 Pro, Node 26.15.0, three warmups and 21 timed fits per case. Times are milliseconds. All six output hashes matched.
+
+|  Items | Strides | Previous median |  Median | Previous p95 |     p95 |
+| -----: | ------: | --------------: | ------: | -----------: | ------: |
+|    100 |       1 |           0.709 |   0.425 |        0.933 |   0.721 |
+|    100 |      37 |           1.693 |   0.780 |        1.973 |   0.906 |
+|  1,000 |       1 |           6.222 |   3.705 |        6.707 |   4.032 |
+|  1,000 |      37 |          29.527 |  12.071 |       33.814 |  12.504 |
+| 10,000 |       1 |          65.692 |  38.988 |       72.205 |  41.149 |
+| 10,000 |      37 |         314.045 | 128.654 |      346.025 | 131.281 |
+
+The Wasm module grew from 495,606 to 520,490 bytes. It now writes rows directly with JavaScript-compatible number formatting.
+
 ## HTTP response time
 
 Run `pnpm build:engine` and `node benchmarks/http.ts` from the repository root. To reproduce the baseline, copy the same script to a checkout of `b7cfa5d` and build its own engine. Run each version three times in alternating order. Compare the median of each metric across runs. The [recorded measurements](http.json) include the Wasm digest and the digest of all ordered top-ten lists in user request order. Check that all six result digests match.

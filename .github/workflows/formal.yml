@@ -93,6 +93,7 @@ jobs:
           done
           kani proofs/transitions.rs --exact --harness successor_window
           kani proofs/transitions.rs --exact --harness repeat_support
+          kani proofs/transitions.rs --exact --harness storage_target
           kani proofs/order.rs --exact --harness score_order
           kani proofs/order.rs --exact --harness dense_top
           kani proofs/codec.rs --exact --harness word_round_trip

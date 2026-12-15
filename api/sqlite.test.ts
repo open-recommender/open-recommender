@@ -170,9 +170,9 @@ await test('deletion during training cannot republish a stale version', (t) => {
   writer.train(NOW)
   const concurrent = open('P', {
     ...engine,
-    train(input) {
+    trainStorage(input) {
       writer.deleteUser('U', NOW)
-      return engine.train(input)
+      return engine.trainStorage(input)
     },
   })
   assert.throws(() => concurrent.train(NOW), { code: 'unavailable' })

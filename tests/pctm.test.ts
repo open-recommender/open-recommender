@@ -102,26 +102,64 @@ void test('the HTTP API matches the reference on the same synthetic watches', as
 
 void test('training rejects a missing source or a wrong event total before publication', () => {
   const events = ['a', 'b', 'a'].map((item) => ({ userId: 'u', item }))
-  for (const [second, count] of [
-    ['outside', 1],
-    ['b', 2],
-    ['a', 1],
+  for (const [second, firstCount, count] of [
+    ['outside', 2, 1],
+    ['b', 2, 2],
+    ['a', 2, 1],
+    ['b', 1, 2],
   ] as const) {
     assert.throws(
       () =>
         fit(
           {
             ...engine,
-            train: () => ({
-              rows: [
-                ['a', []],
-                [second, []],
-              ],
-              frequencies: [2, count],
-            }),
+            trainStorage: () =>
+              '[]\n[]\n' +
+              JSON.stringify([
+                ['a', firstCount],
+                [second, count],
+              ]),
           },
           events,
         ),
+      { code: 'unavailable' },
+    )
+  }
+})
+
+void test('storage training preserves catalogue and row bytes from the JSON adapter', () => {
+  const varied = Array.from({ length: 100 }, (_, i) =>
+    Array.from({ length: 20 }, (_item, j) => String(((i + j * (1 + (i % 37))) % 100) + 1)),
+  )
+  for (const batch of [histories, varied, [['한글\n"\\', '😀', '😀'], ['solo']], [['a'], ['a']]]) {
+    const { rows, frequencies } = engine.train({
+      histories: batch,
+      minSupport: 1,
+      width: 0,
+      profile: 'ml1m',
+    })
+    const events = batch.flatMap((items, user) =>
+      items.map((item) => ({ userId: String(user), item })),
+    )
+    assert.deepEqual(fit(engine, events), {
+      records: rows.map(([source, edges]) => ({ source, payload: JSON.stringify(edges) })),
+      payload: JSON.stringify(rows.map(([source], i) => [source, frequencies[i]])),
+    })
+  }
+  assert.deepEqual(fit(engine, []), { records: [], payload: '[]' })
+  assert.throws(() => engine.trainStorage([['']]))
+})
+
+void test('storage training rejects incomplete frames before publishing', () => {
+  for (const frame of [
+    '[]',
+    '[]\n[]\n[["a",1]]',
+    '\n[["a",1]]',
+    '[]\n[["a",0]]',
+    '[]\n[["a",1.5]]',
+  ]) {
+    assert.throws(
+      () => fit({ ...engine, trainStorage: () => frame }, [{ userId: 'u', item: 'a' }]),
       { code: 'unavailable' },
     )
   }
