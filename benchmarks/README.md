@@ -410,3 +410,18 @@ From a checkout with the engine built, run `bash scripts/soak.sh > soak.jsonl` w
 The script creates a private temporary SQLite file, fits 20,000 synthetic interactions and starts the actual server on a loopback port. Each round uses a fresh client process with ten persistent connections, ten warmups and 10,000 timed recommendations. Every tenth round starts a background fit. The script checks the result digest, usage count and model version after every round. Each JSON line reports round latency and server RSS sampled between rounds. RSS samples can miss peaks. Round percentiles do not measure the percentile over the full run.
 
 Run `node --test tests/recovery.test.ts` separately to interrupt a server during mixed writes, replay requests and check the recovered SQLite database. This simulates process termination on an intact disk. It cannot establish durability after storage loss.
+
+## v0.23 comparison
+
+[Raw runs and result hashes](scale-v023.json) compare the 7dae168 baseline and v0.23 on the same Apple M4 Pro. Use separate checkouts, copy the new `engine/examples/scale.rs` into the old checkout, and run these commands in each.
+
+```sh
+cargo build --locked --release --example scale
+/usr/bin/time -l target/release/examples/scale
+pnpm build:engine && pnpm build:core
+node benchmarks/scale.ts --worker core 1000000
+```
+
+Alternate native binaries for five runs each, reversing the order each round. Report medians of the per-run measurements. The ml1m model sees 20,000 synthetic histories of 50 uniform draws from 50,000 IDs. Input generation precedes the fit timer. Each history length uses 100 warmups and 1,000 timed top-ten queries. The two hashes cover ordered IDs and little-endian score bits including warmups. macOS reports peak process RSS in bytes, including inputs, fitting and queries.
+
+Run the Node worker three times per build on the sparse dataset described above. Its serving peak includes setup and fit, before serialization. The worker digest covers ordered results with scores for all four history lengths. These synthetic timings exclude HTTP and database access. The dense buffer uses O(K) space with O(NK) worst-case comparisons and shifts for N items and K at most 50. Ascending scores can require many shifts.

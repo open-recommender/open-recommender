@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-    Model, PctmError, Row,
+    PctmError,
     profile::Profile,
     tie_key,
     transitions::{Evidence, WINDOW, successors},
@@ -17,6 +17,9 @@ pub(super) struct Request {
     pub(super) width: usize,
     pub(super) profile: Option<Profile>,
 }
+
+#[cfg(feature = "adapters")]
+use crate::Model;
 
 type Occurrence = (usize, usize);
 
@@ -102,21 +105,51 @@ pub(super) fn train(request: &Request) -> Result<Model<&str>, String> {
     ) {
         return Err("PCTM requires full rows and minSupport 1".to_owned());
     }
-    train_histories(
+    let trained = train_histories(
         &request.histories,
-        request.min_support,
-        request.width,
         request.profile,
+        |catalog, size, mut scores| {
+            scores.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            if request.width != 0 {
+                scores.truncate(request.width);
+            }
+            // The filtered KuaiRand experiment suppresses rare edges *after* the width cutoff.
+            let neighbors = scores
+                .into_iter()
+                .filter(|&(_, _, support)| support >= request.min_support)
+                .map(|(id, count, _)| {
+                    (
+                        catalog[id],
+                        if request.profile.is_some() {
+                            count
+                        } else {
+                            libm::log1p(count * f64::from(size) / 150.0)
+                        },
+                    )
+                })
+                .collect();
+            Ok(neighbors)
+        },
     )
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+    Ok(Model {
+        rows: trained.catalog.into_iter().zip(trained.rows).collect(),
+        frequencies: trained.frequencies,
+    })
 }
 
-pub(super) fn train_histories<'a, S: AsRef<str> + 'a>(
+pub(super) struct Training<'a, R> {
+    pub(super) catalog: Vec<&'a str>,
+    pub(super) frequencies: Vec<u32>,
+    pub(super) rows: Vec<R>,
+}
+
+// Only the JSON adapter needs named, sorted rows. The resident model keeps indices.
+pub(super) fn train_histories<'a, S: AsRef<str> + 'a, R>(
     histories: &'a [impl AsRef<[S]>],
-    min_support: usize,
-    width: usize,
     profile: Option<Profile>,
-) -> Result<Model<&'a str>, PctmError> {
+    mut row: impl FnMut(&[&'a str], u32, Vec<(usize, f64, usize)>) -> Result<R, PctmError>,
+) -> Result<Training<'a, R>, PctmError> {
     let distances = profile.map(Profile::distances);
     let mut unique = HashSet::new();
     for id in histories.iter().flat_map(AsRef::as_ref).map(AsRef::as_ref) {
@@ -130,9 +163,9 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a>(
     let (histories, positions) = index_histories(histories, &catalog);
     // Reuse one scratch row rather than allocating a catalog-sized square matrix.
     let mut evidence = vec![Evidence::default(); catalog.len()];
-    let mut rows: Vec<Row<_>> = Vec::with_capacity(catalog.len());
+    let mut rows = Vec::with_capacity(catalog.len());
     let mut frequencies = Vec::with_capacity(catalog.len());
-    for (&source, occurrences) in catalog.iter().zip(positions) {
+    for occurrences in positions {
         // The position index contains one entry per event, including repeats.
         frequencies
             .push(u32::try_from(occurrences.len()).map_err(|_| PctmError::FrequencyOverflow)?);
@@ -156,26 +189,11 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a>(
                 *count = f64::from(value);
             }
         }
-        scores.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        if width != 0 {
-            scores.truncate(width);
-        }
-        // The filtered KuaiRand experiment suppresses rare edges *after* the width cutoff.
-        let neighbors = scores
-            .into_iter()
-            .filter(|&(_, _, support)| support >= min_support)
-            .map(|(id, count, _)| {
-                (
-                    catalog[id],
-                    if profile.is_some() {
-                        count
-                    } else {
-                        libm::log1p(count * f64::from(size) / 150.0)
-                    },
-                )
-            })
-            .collect();
-        rows.push((source, neighbors));
+        rows.push(row(&catalog, size, scores)?);
     }
-    Ok(Model { rows, frequencies })
+    Ok(Training {
+        catalog,
+        frequencies,
+        rows,
+    })
 }

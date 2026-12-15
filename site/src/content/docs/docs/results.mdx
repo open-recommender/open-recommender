@@ -49,9 +49,21 @@ One Apple M4 Pro served 1,000 synthetic users with 20,000 interactions. Each run
 
 Each open store reuses one model’s item index and priors. Catalogs above 50,000 items or 2 MiB are rebuilt per request. [Method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#http-response-time) · [Raw measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/http.json)
 
-## 100,000 and one million items
+## v0.23
 
-The embedded engine trained a synthetic 100,000-item model in 0.16 seconds and a one-million-item model in 3.24 seconds. With 200 history items, p95 inference was 0.10 ms and 0.15 ms respectively. Peak serving RSS was 135 MiB and 525 MiB. These are single runs of a sparse synthetic dataset on an Apple M4 Pro. They exclude HTTP and database work, and dense data may behave differently. [Method and raw results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#large-embedded-models).
+We measured the **native Rust engine** on an Apple M4 Pro with one million synthetic events. Each of 20,000 users picked 50 times from 50,000 items. These are medians of five runs. Each run used 100 warmups and 1,000 timed top-ten requests per history length.
+
+| Metric           |    v0.22 |    v0.23 |
+| ---------------- | -------: | -------: |
+| Fit              |  1,027ms |    344ms |
+| Peak process RSS | 764.6MiB | 222.8MiB |
+| One event, p50   |   10.6μs |   10.4μs |
+| 50 events, p50   |  613.7μs |   90.8μs |
+| 50 events, p95   |  667.5μs |   96.8μs |
+
+At p95, 95% of requests finished within the reported time. Both builds returned identical rankings and scores. Timings exclude HTTP and database work.
+
+For **Node.js (Wasm)** we used a separate sparse dataset with one million items and three runs per version. Median fit time fell from 2.44s to 1.41s and peak RSS fell from 529MiB to 486MiB. For 200 events, p50 rose slightly from 119μs to 124μs. [Method and raw runs](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#v023-comparison)
 
 ## Concurrent connections
 

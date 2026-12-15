@@ -78,7 +78,7 @@
     ],
     "engine/src/pctm.rs::fit_histories": [
       "tested",
-      "8d3b7294a80a0e065fa55435dbef62dfd23f8cfa6ac169a76e93b9231a468c5e"
+      "9d1219218eca47155de30105e5eba2690d43804a4f70143115bedfb7f1c68c17"
     ],
     "engine/src/pctm.rs::fmt": [
       "tested",
@@ -86,15 +86,15 @@
     ],
     "engine/src/pctm.rs::from_rows": [
       "tested",
-      "a5392c24f3515164a5e35e92e6c36651923081836ef1a55f7c86ed795f3e02f5"
+      "9e65630e906b9844b40a19015206ac579eebbecb380f560969ce03027e0882a6"
     ],
     "engine/src/pctm.rs::from_sorted": [
       "tested",
-      "62eeb3669880f46875667246aa95d7e98ab95677eca1f325d39d6591fff1de16"
+      "b83128bd383751049c551b81b1403d8551bdbbd8a07ac588cdffcdd694438500"
     ],
     "engine/src/pctm.rs::load_rows": [
       "tested",
-      "2fe87b6ff90c35f8bc15adccfe8c1c0794920c37758053cffbc42df8b8d27d4d"
+      "7b97658e1edca1544a1ed12d3f6ec8067e64b2f4d7a519e6879af4d7f498a649"
     ],
     "engine/src/pctm.rs::prior": [
       "tested",
@@ -114,7 +114,7 @@
     ],
     "engine/src/pctm.rs::recommend_items": [
       "tested",
-      "ad0455b6f9dbf849a1982fcadebeb1cef3b6094ef10cf42ef08102d1c5f110e5"
+      "45eef81a19ceeaa55260c586ec2af3f9fb50f20e42c1ab78fc09016408a3b396"
     ],
     "engine/src/pctm.rs::sparse": [
       "tested",
@@ -122,7 +122,7 @@
     ],
     "engine/src/pctm.rs::visit": [
       "tested",
-      "65e30260417bf61116e7afc4e8f2369b350fa6cc28a4c54a8bb414d7bc0d64b0"
+      "9e129a975ec7b6537e5503208d3c2785ce35ecac200d280dac533d27c555e8b6"
     ],
     "engine/src/pctm/budget.rs::append_row": [
       "bounded",
@@ -152,6 +152,10 @@
       "bounded",
       "166f38c58d9c21fd52976b82d0e94130fd28e3b9fee9afdc6e8580593dae068c"
     ],
+    "engine/src/pctm/order.rs::top": [
+      "bounded",
+      "7fb4b4322d661fdb88e90f0472e77c382c0a72a40595666efa02a3d27910108b"
+    ],
     "engine/src/pctm/serving.rs::prepare": [
       "tested",
       "b252b8e33316392df561eb73b343ca05a48ee0483c85e0bd234702dfc47a1f10"
@@ -170,11 +174,11 @@
     ],
     "engine/src/pctm/snapshot.rs::read_row": [
       "tested",
-      "9914fd090c57e8d6ad0c5a12f7bb0b08d20a6c3526eb4db18a717f44da3f7ec0"
+      "760618a530dfdb50eb54fd9ed015e116d13bb0933ce0c0f3d3a549825be27e34"
     ],
     "engine/src/pctm/snapshot.rs::serialize": [
       "tested",
-      "58d1ce0186c27377b9a65dd006b30392d1dcaaf5e39c9315ce4670cacae1f01c"
+      "937dc4cb735c49ca2fd1abd48e545c87d593fa235ae64a304976fa059fda2290"
     ],
     "engine/src/policy.rs::valid_policy": [
       "proved",
@@ -242,11 +246,11 @@
     ],
     "engine/src/training.rs::train": [
       "tested",
-      "efc27e5c56901a2630432ac0a9033d68807a1f712ba3804137565302de232ec8"
+      "a04675921f7837c804dc320e7d360dbed83c35eb414171f102e970e64779967d"
     ],
     "engine/src/training.rs::train_histories": [
       "tested",
-      "fce9f546c0da56377c933ff8ad120961d02b51972be02f03ee88183da02caa39"
+      "434ebf4e15d9c4e684e0a9dec3291ec2b7ccac272516d20ea352e54b8410914e"
     ],
     "engine/src/transitions.rs::add": [
       "bounded",
@@ -289,6 +293,7 @@
     "proofs/bounds.rs::score_bits",
     "proofs/codec.rs::truncated_word",
     "proofs/codec.rs::word_round_trip",
+    "proofs/order.rs::dense_top",
     "proofs/order.rs::score_order",
     "proofs/ranking.rs::ranking_contract",
     "proofs/transitions.rs::repeat_support",
