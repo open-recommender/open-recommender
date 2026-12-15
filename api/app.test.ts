@@ -44,6 +44,7 @@ function setup(t: TestContext, limits: Limits = {}) {
       headers,
       ...(data === undefined ? {} : { body: JSON.stringify(data) }),
     })
+    assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff')
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
     const body: unknown = await response.json()
     assert.ok(
