@@ -21,11 +21,29 @@ pnpm build:engine
 pnpm build:core
 pnpm build:sdk
 npm pack ./core ./sdk --ignore-scripts --pack-destination "$stage"
+tsc="$PWD/node_modules/.bin/tsc"
 cp examples/embedded.mjs "$stage/"
 (
   cd "$stage"
   echo '{"private":true,"type":"module"}' >package.json
   npm install --offline --ignore-scripts --no-fund --no-audit "./$core" "./$sdk"
+  cat >consumer.ts <<'TS'
+import { Recommender, type Profile } from '@open-recommender/core'
+import { OpenRecommender, RecommendationError } from '@open-recommender/sdk'
+
+export async function useBoth(client: OpenRecommender, profile: Profile, error: RecommendationError) {
+  const event: { eventId: string, duplicate: boolean } = await client.track('user', 'A', {
+    occurredAt: '2026-12-01T00:00:00Z', eventId: 'event',
+  })
+  const remote: string[] = await client.recommend('user', { limit: 2, idempotencyKey: 'query' })
+  using model = await Recommender.fit([['A', 'B']], profile)
+  using copy = await Recommender.deserialize(model.serialize())
+  const scored: [string, number][] = copy.recommendWithScores(['A'], { excluded: ['X'] })
+  const local: string[] = copy.recommend(['A'])
+  return { event, remote, scored, local, code: error.code, status: error.status }
+}
+TS
+  "$tsc" --ignoreConfig --strict --noEmit --target esnext --module nodenext consumer.ts
   node embedded.mjs export
   node --input-type=module <<'JS'
 import assert from 'node:assert/strict'

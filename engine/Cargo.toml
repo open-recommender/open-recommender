@@ -1,6 +1,6 @@
 [package]
 name = "recommender-engine"
-version = "0.5.4"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.100.1"
 description = "An embeddable Probabilistic Collaborative Transition Model recommender"

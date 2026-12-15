@@ -137,3 +137,20 @@ await Promise.all(
     ),
   ),
 )
+
+void test('v1 keeps the original HTTP operations', () => {
+  const routes = new Map(
+    declaredRoutes().map((route) => [operationName(route), route.operation['operationId']]),
+  )
+  for (const [route, id] of Object.entries({
+    'POST /v1/events': 'track',
+    'POST /v1/recommendations': 'recommend',
+    'PUT /admin/seed': 'replaceSeed',
+    'POST /admin/items/block': 'blockItem',
+    'POST /admin/users/delete': 'deleteUser',
+    'POST /admin/train': 'train',
+    'DELETE /admin/model': 'disableModel',
+    'GET /admin/status': 'getStatus',
+  }))
+    assert.equal(routes.get(route), id, route)
+})

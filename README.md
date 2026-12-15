@@ -14,7 +14,7 @@ Select **City garden** in the demo. The watched video disappears and **Seedlings
 | Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
 | A recommendation list to improve        | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
-Build the v0.23.0 server and TypeScript SDK and the v0.7.4 Python package from source. The embedded Node.js and Rust packages are at v0.5.4. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
+**Preparing v1.0.0.** Build from source until the release is published. The server, TypeScript SDK, Node.js core, Rust engine and Python package share this version. [Compatibility and upgrades](https://open-recommender.github.io/open-recommender/project/#v100) · [Release checklist](RELEASING.md)
 
 [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
@@ -52,7 +52,7 @@ pnpm build:core
 npm pack ./core --ignore-scripts
 ```
 
-Install the resulting `open-recommender-core-0.5.4.tgz` in your app with `npm install /path/to/open-recommender-core-0.5.4.tgz`.
+Install the resulting `open-recommender-core-1.0.0.tgz` in your app with `npm install /path/to/open-recommender-core-1.0.0.tgz`.
 
 Save this as `recommend.mjs` in your app and run `node recommend.mjs`. Expect C followed by B.
 
@@ -76,7 +76,7 @@ See the [embedded engine guide](https://open-recommender.github.io/open-recommen
 
 ### Use Python
 
-Python v0.7.4 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
+Python v1.0.0 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
 
 ```sh
 python -m pip install ./python
@@ -212,7 +212,7 @@ To add an engine, implement the [project store](api/store.ts). The [Drizzle conn
 
 Run `z3 -T:10 proofs/storage.smt2` for the storage model. Expect six `sat`, `unsat` pairs. They cover charging under serialized retries, shared SQLite commits and replay after a lost response, stale publication after a change, retention of late and future watches, and the popularity order when moving SQLite ranks to a descending sort. The model assumes atomic transactions, project locks and collision-free hashes. The integration tests exercise the drivers and database engines separately.
 
-The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python also provides an embedded engine and HTTP client. If you trained a model with an earlier development build, run `POST /admin/train` once after upgrading to regenerate its transition scores.
+The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python also provides an embedded engine and HTTP client. If your model predates v0.23, run `POST /admin/train` once after upgrading to regenerate its transition scores.
 
 Lint also uses ShellCheck and cargo-deny. The Docker test starts a disposable instance on loopback and checks ingestion, training, watch exclusion, restart and restoration. See [formal verification](engine/README.md) for the exact bounds on the ranking proof.
 

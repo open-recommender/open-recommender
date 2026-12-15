@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+bash scripts/check-versions.sh
 
 if [[ -n $(git status --porcelain) ]]; then
   echo 'Commit or set aside local changes before preparing a release.' >&2

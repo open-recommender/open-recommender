@@ -9,7 +9,14 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 out="$PWD/dist/python/$(git rev-parse HEAD)"
 mkdir "$stage/files"
-uv build python --python 3.12 --out-dir "$stage/files"
+uv build python --python 3.12 --out-dir "$stage/files" \
+  --config-setting 'maturin.build-args=--compatibility pypi'
+if [[ $(uname -s) == Linux ]]; then
+  compgen -G "$stage/files/*-manylinux*.whl" >/dev/null || {
+    echo 'Expected an audited manylinux wheel' >&2
+    exit 1
+  }
+fi
 uv venv --python 3.10 "$stage/source"
 uv pip install --python "$stage/source/bin/python" "$stage/files"/*.tar.gz
 "$stage/source/bin/python" -I -m unittest discover -s python/tests
