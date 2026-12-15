@@ -25,14 +25,18 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY site/package.json ./site/
 COPY sdk/package.json ./sdk/
 COPY core/package.json ./core/
-RUN npm install --global --ignore-scripts --no-fund --no-audit pnpm@12.29.0 \
+RUN wget -q https://registry.npmjs.org/pnpm/-/pnpm-12.29.0.tgz -O /tmp/pnpm.tgz \
+    && echo "4548a52aa9ffc6cfe0e6c4f9cb3cd21a551743f2e9462bab8eb53de67a89c8d6  /tmp/pnpm.tgz" | sha256sum -c - \
+    && npm install --global --offline --ignore-scripts --no-fund --no-audit /tmp/pnpm.tgz \
     && pnpm --filter @open-recommender/open-recommender install --prod --frozen-lockfile --ignore-scripts
 
 FROM base
 LABEL org.opencontainers.image.source="https://github.com/open-recommender/open-recommender" \
     org.opencontainers.image.licenses="Apache-2.0"
 WORKDIR /app
-RUN mkdir -p /data && chown node:node /data
+# Only the dependency stage needs a package manager.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+    && mkdir -p /data && chown node:node /data
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --chmod=u=rwX,go=rX package.json server.ts LICENSE site/static/NOTICE.txt ./
 COPY --chmod=u=rwX,go=rX api/ ./api/

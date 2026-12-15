@@ -52,6 +52,7 @@ export function createApp(options: Options) {
 
   app.use('*', async (c, next) => {
     c.set('requestId', crypto.randomUUID())
+    c.header('X-Content-Type-Options', 'nosniff')
     c.header('Cache-Control', 'private, no-store')
     const authorization = c.req.header('Authorization')
     const token = authorization?.replace(/^Bearer +/i, '')

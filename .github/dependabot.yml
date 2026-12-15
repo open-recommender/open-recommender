@@ -15,3 +15,11 @@ updates:
     groups:
       actions:
         update-types: [minor, patch]
+  - package-ecosystem: cargo
+    directories: ['/', '/python']
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: '/'
+    schedule:
+      interval: weekly
