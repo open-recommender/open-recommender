@@ -21,7 +21,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: bash scripts/check-proof-scope.sh
+        env:
+          SCOPE_BASE: ${{ github.event.pull_request.base.sha }}
       - run: rustfmt --edition 2024 --check proofs/*.rs
       - name: Check general Lean contracts
         shell: bash
