@@ -1,19 +1,27 @@
 ---
 const ko = Astro.currentLocale === 'ko'
 ---
+
 <p>
   Gao et al., <a href="https://kuairand.com/">KuaiRand</a> (CIKM 2022).
-  {ko ? <>
-    <a href="https://zenodo.org/records/10439422">KuaiRand-Pure</a>에서 유효한 시청을 골라 영상 간 이동을 집계하고 드문 관계를 제외했습니다.
-    <a href="https://zenodo.org/records/18159199">분류 이름</a>은 번역해 표시합니다.
-  </> : <>
-    We selected valid watches from <a href="https://zenodo.org/records/10439422">KuaiRand-Pure</a>,
-    aggregated transitions, filtered sparse pairs and translated
-    <a href="https://zenodo.org/records/18159199">category labels</a>.
-  </>}
+  {ko ? (
+    <>
+      <a href="https://zenodo.org/records/10439422">KuaiRand-Pure</a>에서 유효한 시청을 골라 영상 간
+      이동을 집계하고 드문 관계를 제외했습니다.
+      <a href="https://zenodo.org/records/18159199">분류 이름</a>은 번역해 표시합니다.
+    </>
+  ) : (
+    <>
+      We selected valid watches from <a href="https://zenodo.org/records/10439422">KuaiRand-Pure</a>
+      , aggregated transitions, filtered sparse pairs and translated
+      <a href="https://zenodo.org/records/18159199">category labels</a>.
+    </>
+  )}
 </p>
 <p>
   {ko ? '실험 결과에는 원본 파일에 동봉된 ' : 'For these results we follow the archive’s '}
   <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
-  {ko ? '을 적용했습니다. 배포 페이지의 표시와 차이가 있습니다. 재배포 전에 각 자료의 이용 조건을 확인하세요.' : ' license. The record metadata differs. Check each source’s terms before redistributing data.'}
+  {ko
+    ? '을 적용했습니다. 배포 페이지의 표시와 차이가 있습니다. 재배포 전에 각 자료의 이용 조건을 확인하세요.'
+    : ' license. The record metadata differs. Check each source’s terms before redistributing data.'}
 </p>

@@ -3,8 +3,10 @@ packages:
   - sdk
   - core
 minimumReleaseAgeExclude:
-  - hono@5.0.2
-  - lucide-react@1.91.0
+  - '@hono/node-server@2.1.13'
+  - mysql2@3.27.0
+  - '@types/react@19.3.4'
+  - lucide-react@1.92.0
 
 # Starlight 0.43 still requires markdown-satteri 0.4. MDX 8.2 targets 0.5.
 overrides:

@@ -20,7 +20,9 @@ const watches = [
       </div>
     ))}
   </div>
-  <figcaption><slot /></figcaption>
+  <figcaption>
+    <slot />
+  </figcaption>
 </figure>
 
 <style>
@@ -31,7 +33,7 @@ const watches = [
     font-variant-numeric: tabular-nums;
   }
   strong {
-    padding-bottom: .625rem;
+    padding-bottom: 0.625rem;
   }
   strong:first-child {
     grid-column: span 3;
@@ -43,12 +45,12 @@ const watches = [
   }
   .timeline div {
     display: grid;
-    gap: .5rem;
+    gap: 0.5rem;
     position: relative;
     isolation: isolate;
   }
   span {
-    font-size: .8125rem;
+    font-size: 0.8125rem;
   }
   b {
     margin: auto;

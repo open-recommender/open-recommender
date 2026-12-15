@@ -14,7 +14,9 @@ const { steps } = Astro.props
       </li>
     ))}
   </ol>
-  <figcaption><slot /></figcaption>
+  <figcaption>
+    <slot />
+  </figcaption>
 </figure>
 
 <style>
@@ -41,7 +43,7 @@ const { steps } = Astro.props
     content: '→' / '';
     position: absolute;
     top: 50%;
-    left: -.875rem;
+    left: -0.875rem;
     transform: translate(-50%, -50%);
     color: var(--sl-color-text-accent);
     font-size: 1.25rem;
@@ -52,7 +54,7 @@ const { steps } = Astro.props
     }
     li + li::before {
       content: '↓' / '';
-      top: -.875rem;
+      top: -0.875rem;
       left: 50%;
     }
   }

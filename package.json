@@ -32,10 +32,10 @@
     "compare": "node scripts/compare.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.11",
+    "@hono/node-server": "2.1.13",
     "drizzle-orm": "1.0.0-rc.6",
-    "hono": "5.0.2",
-    "mysql2": "3.26.6",
+    "hono": "5.0.3",
+    "mysql2": "3.27.0",
     "pg": "8.23.1"
   },
   "devDependencies": {
@@ -44,9 +44,9 @@
     "@open-recommender/sdk": "workspace:*",
     "@types/node": "^26.6.12",
     "@types/pg": "8.23.1",
-    "knip": "6.55.0",
-    "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
+    "knip": "6.56.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "yaml": "2.9.1"
