@@ -23,7 +23,8 @@ const runs = profiles.length + reference.samples.length + paperResults.length
 const lists = fullLists + sampleLists + paperLists
 const upstream = `https://github.com/spotify-research/sequential-capacity-probes/tree/${reference.commit}`
 const reports = 'https://github.com/open-recommender/open-recommender/blob/main/benchmarks'
-const later = holdout.test.full[0]
+const [later] = holdout.test.full
+if (!later) throw new Error('Missing full-sample holdout benchmark')
 const ageLoss = ((1 - holdout.age.sixDays / holdout.age.fresh) * 100).toFixed(2)
 const days = Object.values(replay.days)
 const watches = days.reduce((total, day) => total + day.requests, 0)

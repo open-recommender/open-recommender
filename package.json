@@ -21,7 +21,7 @@
     "build:site": "pnpm --filter @open-recommender/site build && node scripts/check-site.ts",
     "build": "pnpm build:engine && pnpm build:core && pnpm build:sdk && pnpm build:site",
     "test": "node --test \"api/**/*.test.ts\" \"tests/**/*.test.ts\" \"site/src/**/*.test.ts\"",
-    "check": "node scripts/check-server-types.ts && tsc --noEmit -p core && tsc --noEmit -p sdk && tsc --noEmit -p site",
+    "check": "node scripts/check-server-types.ts && tsc --noEmit -p core && tsc --noEmit -p sdk && tsc --noEmit -p site && pnpm --filter @open-recommender/site check",
     "start": "node server.ts",
     "benchmark": "uv run --no-project --script benchmarks/evaluate.py",
     "import": "node scripts/import.ts",

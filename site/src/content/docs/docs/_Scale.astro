@@ -4,6 +4,11 @@ const ko = Astro.currentLocale === 'ko'
 const largest = runs.find((run) => run.size === 1_000_000)
 if (!largest || !largest.current.snapshot?.bytes) throw new Error('Missing million-item benchmark')
 const { current, baseline } = largest
+const rows = current.serving.map((row) => {
+  const previous = baseline.serving.find((entry) => entry.length === row.length)
+  if (!previous) throw new Error(`Missing baseline for ${row.length} watches`)
+  return { ...row, baselineUs: previous.p95Us }
+})
 const ms = (us: number) => (us / 1000).toFixed(3)
 const max = Math.max(...current.serving.map((row) => row.p95Us))
 ---
@@ -12,14 +17,14 @@ const max = Math.max(...current.serving.map((row) => row.p95Us))
   <figcaption>
     {ko ? '100만 편 중 10편 추천 · v0.3 추론 p95' : 'Top 10 of one million · v0.3 inference p95'}
   </figcaption>
-  {current.serving.map((row, i) => (
+  {rows.map((row) => (
     <div>
       <span>{ko ? `시청 ${row.length}건` : `${row.length} watches`}</span>
       <strong>{ms(row.p95Us)} ms</strong>
       <b aria-hidden="true">
         <i style={{ width: (100 * row.p95Us) / max + '%' }}></i>
       </b>
-      <small>v0.2 · {ms(baseline.serving[i].p95Us)} ms</small>
+      <small>v0.2 · {ms(row.baselineUs)} ms</small>
     </div>
   ))}
   <p>
