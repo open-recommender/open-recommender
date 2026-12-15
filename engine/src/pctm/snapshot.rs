@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 use super::{
     Pctm,
     budget::{self, MAX_SIZE, MIN_ITEM_SIZE},
+    codec::{MAX_SIZE_ERROR, Reader, append_u32},
 };
 use crate::{Profile, tie_key};
 
@@ -23,7 +24,6 @@ const MAGIC: &[u8; 4] = b"PCTM";
 const VERSION: u8 = 1;
 const HEADER_SIZE: usize = 10;
 const CHECKSUM_SIZE: usize = 32;
-const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds 64 MiB";
 
 #[cfg_attr(all(feature = "adapters", target_arch = "wasm32"), wasm_bindgen)]
 impl Pctm {
@@ -85,35 +85,6 @@ impl Pctm {
             return Err("PCTM snapshot checksum mismatch".into());
         }
         read_model(payload).map_err(str::to_owned)
-    }
-}
-
-fn append_u32(bytes: &mut Vec<u8>, value: usize) -> Result<(), &'static str> {
-    let value = u32::try_from(value).map_err(|_| MAX_SIZE_ERROR)?;
-    bytes.extend(value.to_le_bytes());
-    Ok(())
-}
-
-struct Reader<'a>(&'a [u8]);
-
-impl<'a> Reader<'a> {
-    fn take(&mut self, len: usize) -> Result<&'a [u8], &'static str> {
-        let (value, rest) = self
-            .0
-            .split_at_checked(len)
-            .ok_or("truncated PCTM snapshot")?;
-        self.0 = rest;
-        Ok(value)
-    }
-
-    fn read<const N: usize>(&mut self) -> Result<[u8; N], &'static str> {
-        self.take(N)?
-            .try_into()
-            .map_err(|_| "truncated PCTM snapshot")
-    }
-
-    fn count(&mut self) -> Result<usize, &'static str> {
-        usize::try_from(u32::from_le_bytes(self.read()?)).map_err(|_| "invalid PCTM snapshot count")
     }
 }
 

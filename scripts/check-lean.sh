@@ -29,3 +29,4 @@ check Training Training.counts
 
 check Sparse Sparse.scores
 check Sparse Sparse.truncate
+check Snapshot Snapshot.roundTrip
