@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: bash scripts/check-proof-scope.sh
       - run: rustfmt --edition 2024 --check proofs/*.rs
       - name: Verify PCTM score equivalence over the reals
         shell: bash
@@ -46,27 +47,37 @@ jobs:
           cargo kani setup
           kani --version | grep -Fx "Kani Rust Verifier $version (standalone)"
       - run: kani proofs/ranking.rs --exact --harness ranking_contract
-      - name: Verify the production eligibility predicate
+      - name: Verify production bounds and snapshot contracts
         shell: bash
         run: |
           set -euo pipefail
-          test -s engine/proof-request.json
-          test -s engine/proof/Spec.lean
-          test -s engine/proof/Proof.lean
+          for harness in query_bounds score_bits encode_budget decode_budget profile_contract; do
+            kani proofs/bounds.rs --exact --harness "$harness"
+          done
+      - name: Verify production predicates with Anneal
+        shell: bash
+        run: |
+          set -euo pipefail
           cargo install --locked cargo-anneal --version '=0.2.0-alpha.18'
           cargo anneal setup </dev/null
-          receipt="$RUNNER_TEMP/eligibility-receipt.json"
-          cargo anneal verify --request engine/proof-request.json --receipt-out "$receipt"
-          bash scripts/check-receipt.sh "$receipt"
-          sha256sum "$receipt" engine/src/{eligibility,selection}.rs engine/proof-request.json engine/proof/*.lean proofs/ranking.rs
-          jq '{scope, request_sha256, capture_sha256, specification_manifest_sha256, assumptions, deferred}' "$receipt"
+          cargo anneal verify --request engine/proof-request.json --receipt-out "$RUNNER_TEMP/eligibility-receipt.json"
+          cargo anneal verify --request engine/prior-request.json --receipt-out "$RUNNER_TEMP/prior-receipt.json"
       - name: Reject invalid proof receipts
-        run: bash scripts/test-receipt.sh "$RUNNER_TEMP/eligibility-receipt.json"
-      - name: Save the verified receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          for unit in eligibility prior; do
+            receipt="$RUNNER_TEMP/$unit-receipt.json"
+            bash scripts/test-receipt.sh "$receipt" "$unit"
+            jq '{scope, request_sha256, capture_sha256, specification_manifest_sha256, assumptions, deferred}' "$receipt"
+          done
+      - name: Save verified receipts
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: eligibility-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/eligibility-receipt.json
+          name: proofs-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/eligibility-receipt.json
+            ${{ runner.temp }}/prior-receipt.json
           if-no-files-found: error
           retention-days: 30

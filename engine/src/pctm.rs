@@ -1,5 +1,6 @@
 //! Full-catalogue Probabilistic Collaborative Transition Model (PCTM).
 
+mod budget;
 #[cfg(all(feature = "adapters", any(test, target_arch = "wasm32")))]
 pub(crate) mod serving;
 mod snapshot;
@@ -287,7 +288,7 @@ impl Pctm {
                     .get(item.as_ref())
                     .ok_or(PctmError::InvalidModel("unknown candidate"))?;
                 let value = *score as f32;
-                if !seen.insert(id) || !value.is_finite() || value <= 0.0 {
+                if !seen.insert(id) || !crate::bounds::valid_evidence(value) {
                     return Err(PctmError::InvalidModel("invalid transition evidence"));
                 }
                 values.push((id, value));
@@ -303,7 +304,7 @@ impl Pctm {
         excluded: &[S],
         limit: usize,
     ) -> Result<Vec<Recommendation<'_>>, PctmError> {
-        if !(1..=50).contains(&limit) {
+        if !crate::bounds::valid_limit(limit) {
             return Err(PctmError::InvalidLimit);
         }
         if !self.prior_order.is_empty()

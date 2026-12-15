@@ -9,7 +9,7 @@ Use Rust 1.100.1 or later. Add the engine from crates.io after the crate is publ
 
 ```toml
 [dependencies]
-recommender-engine = { version = "0.5.0", default-features = false }
+recommender-engine = { version = "0.5.1", default-features = false }
 ```
 
 ```rust
@@ -31,7 +31,7 @@ additional exclusions, and a limit from 1 to 50. The returned recommendations
 contain IDs borrowed from the model and scores for that query. The entire query
 history is excluded, and the result can have fewer items than requested.
 
-To use the local release archive, extract `recommender-engine-0.5.0.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.5.0" }`.
+To use the local release archive, extract `recommender-engine-0.5.1.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.5.1" }`.
 
 Run the embedded example from this repository with
 `cargo run -p recommender-engine --example embedded`.
@@ -90,15 +90,20 @@ For persisted models, `train` takes `profile: "ml1m"`, `width: 0` and `minSuppor
 
 ## Verification scope
 
+See the [function inventory](../proofs/README.md) for exact proof boundaries and test-only paths. Run these commands from the repository root on x86-64 Linux.
+
 ```sh
+bash scripts/check-proof-scope.sh
 z3 -T:10 proofs/pctm.smt2
 z3 -T:10 proofs/embedded.smt2
 z3 -T:10 proofs/frequencies.smt2
 kani proofs/ranking.rs --exact --harness ranking_contract
+kani proofs/bounds.rs
 cargo anneal setup
 cargo anneal verify --request engine/proof-request.json --receipt-out target/eligibility-receipt.json
-bash scripts/check-receipt.sh target/eligibility-receipt.json
-bash scripts/test-receipt.sh target/eligibility-receipt.json
+cargo anneal verify --request engine/prior-request.json --receipt-out target/prior-receipt.json
+bash scripts/test-receipt.sh target/eligibility-receipt.json eligibility
+bash scripts/test-receipt.sh target/prior-receipt.json prior
 ```
 
 The [frequency check](../proofs/frequencies.smt2) models one append to an item’s position list. It checks the counting invariant and the u32 boundary. Tests exercise the actual index and row order.
@@ -107,8 +112,10 @@ For PCTM, Z3 must print `sat` then `unsat` twice. Each pair checks that the assu
 
 Kani 0.68.0 runs the production selection loop with four ordered symbolic 16-bit IDs, two symbolic exclusions, and an arbitrary 8-bit limit. The returned prefix must match the first distinct eligible IDs, in order.
 
-Anneal 0.2.0-alpha.18 targets only `eligible` on x86-64 Linux. Its contract covers termination and all four exclusion and duplication cases. CI runs the verifier and checks its fresh receipt against the hashes of the Rust source, Lean specification and proof. The receipt must identify `eligible` as body 0, the entry point used in `Spec.specs`. It must also show that `Proof.verify` proves `Expected.claim` for the captured program. CI requires Linux process isolation, kernel replay and no admissions, taints or specification warnings.
+Five additional Kani harnesses import production functions directly. They cover query and ID bounds, binary32 evidence and log prior classification, encoded size and available row space, and the snapshot profile mapping. They do not establish the correctness of model fitting or all parser paths.
 
-The verifier assumes a faithful compiler capture and experimental MIR semantics. It does not prove that the deployed Wasm binary matches the captured source. Floating-point scoring, ID conversion and storage rely on parity and integration tests. Only trust receipts from a known verifier run. The [release check](../README.md#verify-an-official-release) retrieves the receipt from the matching workflow attempt.
+Anneal 0.2.0-alpha.18 verifies two selected functions on x86-64 Linux. The eligibility contract covers all four combinations of exclusion and duplication. The prior contract covers all eight combinations of the three flags. Both require termination and the exact decision. Each isolated request selects body 0. CI checks the selected name, source and Lean hashes, sandbox, kernel replay and absence of taints, admissions and specification warnings.
+
+The verifier assumes a faithful compiler capture and experimental MIR semantics. It does not prove that the deployed Wasm binary matches the captured source. Floating-point scoring, ID conversion and storage rely on parity and integration tests. Only trust receipts from a known verifier run. The [release check](../README.md#verify-an-official-release) retrieves both receipts from the matching workflow attempt.
 
 The [embedded arithmetic checks](../proofs/embedded.smt2) cover the untouched-candidate cutoff under a common total order and the byte budget for one validated snapshot row. They do not prove the decoder or Rust implementation. Separate tests compare sparse and full ranking score bits, mutate rehashed snapshots and exchange v1 files between native Rust and the packaged Node module.

@@ -59,16 +59,18 @@ check_workflow() {
 check_workflow lint 'Run cargo test --locked --no-default-features' 'Run cargo test --workspace --locked' 'Run pnpm build' 'Run pnpm build:docs' \
   'Check out the PCTM reference' 'Compare Rust and Wasm with Spotify PCTM' \
   'Run pnpm check' 'Run pnpm test' 'Run bash scripts/pack-embedded.sh' 'Run bash scripts/pack-python.sh' 'Run pnpm test:docker' 'Run pnpm test:databases' 'Run pnpm lint' 'Run pnpm run audit:deps'
-check_workflow formal 'Run kani proofs/ranking.rs --exact --harness ranking_contract' \
+check_workflow formal 'Run bash scripts/check-proof-scope.sh' 'Run kani proofs/ranking.rs --exact --harness ranking_contract' \
   'Verify PCTM score equivalence over the reals' 'Verify transactional storage contracts' \
-  'Verify the production eligibility predicate' 'Reject invalid proof receipts' 'Save the verified receipt'
+  'Verify production bounds and snapshot contracts' 'Verify production predicates with Anneal' \
+  'Reject invalid proof receipts' 'Save verified receipts'
 
 run=$(jq -er .id "$stage/formal.json")
 attempt=$(jq -er .run_attempt "$stage/formal.json")
-gh run download "$run" --repo "github.com/$repo" --name "eligibility-$attempt" --dir "$stage/proof"
-receipt="$stage/proof/eligibility-receipt.json"
-bash scripts/check-receipt.sh "$receipt"
+gh run download "$run" --repo "github.com/$repo" --name "proofs-$attempt" --dir "$stage/proof"
+for unit in eligibility prior; do
+  bash scripts/check-receipt.sh "$stage/proof/$unit-receipt.json" "$unit"
+done
 evidence="dist/verification/$revision/$run-$attempt"
 mkdir -p "$evidence"
-cp "$stage/lint.json" "$stage/formal.json" "$receipt" "$release/SHA256SUMS" "$evidence/"
+cp "$stage/lint.json" "$stage/formal.json" "$stage/proof/"{eligibility,prior}-receipt.json "$release/SHA256SUMS" "$evidence/"
 echo "Checked $revision. Evidence saved in $evidence."

@@ -18,7 +18,7 @@ npm publish "$out/sdk.tgz" --access public --dry-run
 cargo publish --locked -p recommender-engine --dry-run
 ```
 
-Check the package contents, SDK integration, docs, platform tests and formal receipt. Keep the evidence in `dist/verification`. Stop if any step fails. Published package versions are permanent. Use a new version to correct a bad release.
+Check the package contents, SDK integration, docs, platform tests and both Anneal receipts. Keep the evidence in `dist/verification`. Stop if any step fails. Published package versions are permanent. Use a new version to correct a bad release.
 
 ## Publish after approval
 

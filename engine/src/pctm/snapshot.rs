@@ -10,7 +10,10 @@ use std::{collections::HashMap, str};
 
 use sha2::{Digest, Sha256};
 
-use super::Pctm;
+use super::{
+    Pctm,
+    budget::{self, MAX_SIZE, MIN_ITEM_SIZE},
+};
 use crate::{Profile, tie_key};
 
 #[cfg(all(feature = "adapters", target_arch = "wasm32"))]
@@ -20,10 +23,6 @@ const MAGIC: &[u8; 4] = b"PCTM";
 const VERSION: u8 = 1;
 const HEADER_SIZE: usize = 10;
 const CHECKSUM_SIZE: usize = 32;
-const ITEM_FIELDS_SIZE: usize = 9;
-const MIN_ITEM_SIZE: usize = ITEM_FIELDS_SIZE + 1;
-const EDGE_SIZE: usize = 8;
-const MAX_SIZE: usize = 64 * 1024 * 1024;
 const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds 64 MiB";
 
 #[cfg_attr(all(feature = "adapters", target_arch = "wasm32"), wasm_bindgen)]
@@ -36,19 +35,12 @@ impl Pctm {
         let mut size = HEADER_SIZE + CHECKSUM_SIZE;
         for (id, row) in self.catalog.iter().zip(&self.rows) {
             let row = row.as_ref().ok_or("PCTM snapshot requires every row")?;
-            let item_fields = ITEM_FIELDS_SIZE + id.len();
-            let available = (MAX_SIZE - size)
-                .checked_sub(item_fields)
-                .ok_or(MAX_SIZE_ERROR)?;
-            if row.len() > available / EDGE_SIZE {
-                return Err(MAX_SIZE_ERROR.into());
-            }
-            size += item_fields + row.len() * EDGE_SIZE;
+            size = budget::append_row(size, id.len(), row.len()).ok_or(MAX_SIZE_ERROR)?;
         }
 
         let mut bytes = Vec::with_capacity(size);
         bytes.extend_from_slice(MAGIC);
-        bytes.extend([VERSION, profile_tag(self.profile)]);
+        bytes.extend([VERSION, self.profile.tag()]);
         append_u32(&mut bytes, self.catalog.len())?;
         for ((id, &prior), row) in self
             .catalog
@@ -96,16 +88,6 @@ impl Pctm {
     }
 }
 
-fn profile_tag(profile: Profile) -> u8 {
-    match profile {
-        Profile::Ml1m => 0,
-        Profile::Ml20m => 1,
-        Profile::Beauty => 2,
-        Profile::Sports => 3,
-        Profile::Toys => 4,
-    }
-}
-
 fn append_u32(bytes: &mut Vec<u8>, value: usize) -> Result<(), &'static str> {
     let value = u32::try_from(value).map_err(|_| MAX_SIZE_ERROR)?;
     bytes.extend(value.to_le_bytes());
@@ -143,14 +125,8 @@ fn read_model(payload: &[u8]) -> Result<Pctm, &'static str> {
     if reader.read()? != [VERSION] {
         return Err("unsupported PCTM snapshot version");
     }
-    let profile = match reader.read()? {
-        [0] => Profile::Ml1m,
-        [1] => Profile::Ml20m,
-        [2] => Profile::Beauty,
-        [3] => Profile::Sports,
-        [4] => Profile::Toys,
-        _ => return Err("invalid PCTM snapshot profile"),
-    };
+    let [tag] = reader.read()?;
+    let profile = Profile::from_tag(tag).ok_or("invalid PCTM snapshot profile")?;
     let count = reader.count()?;
     if count > reader.0.len() / MIN_ITEM_SIZE {
         return Err("invalid PCTM snapshot catalog size");
@@ -166,7 +142,7 @@ fn read_model(payload: &[u8]) -> Result<Pctm, &'static str> {
     let mut previous = None;
     for i in 0..count {
         let [len] = reader.read()?;
-        if !(1..=128).contains(&len) {
+        if !crate::bounds::valid_id_len(usize::from(len)) {
             return Err("invalid PCTM snapshot item ID length");
         }
         let id = str::from_utf8(reader.take(usize::from(len))?)
@@ -178,7 +154,7 @@ fn read_model(payload: &[u8]) -> Result<Pctm, &'static str> {
         previous = Some(key);
 
         let prior = f32::from_le_bytes(reader.read()?);
-        if !prior.is_finite() || (count == 1 && prior != 0.0) || (count > 1 && prior >= 0.0) {
+        if !crate::bounds::valid_log_prior(count, prior) {
             return Err("invalid PCTM snapshot log prior");
         }
         let row = read_row(&mut reader, count, count - i - 1)?;
@@ -200,11 +176,7 @@ fn read_row(
     remaining_items: usize,
 ) -> Result<Vec<(usize, f32)>, &'static str> {
     let count = reader.count()?;
-    let available = reader
-        .0
-        .len()
-        .saturating_sub(remaining_items * MIN_ITEM_SIZE);
-    if count > catalog_size || count > available / EDGE_SIZE {
+    if !budget::row_fits(reader.0.len(), remaining_items, count, catalog_size) {
         return Err("invalid PCTM snapshot row size");
     }
     let mut row = Vec::new();
@@ -215,7 +187,7 @@ fn read_row(
         if index >= catalog_size || previous.is_some_and(|value| value >= index) {
             return Err("invalid PCTM snapshot edge index");
         }
-        if !evidence.is_finite() || evidence <= 0.0 {
+        if !crate::bounds::valid_evidence(evidence) {
             return Err("invalid PCTM snapshot evidence");
         }
         row.push((index, evidence));
