@@ -95,7 +95,7 @@ fn exhaustive_log_evidence() {
         let actual = log_evidence(x);
         assert!(actual.is_finite() && actual >= 0.0, "input {bits:#x}");
         if x == 0.0 {
-            assert!(actual == 0.0);
+            assert_eq!(actual.abs().to_bits(), 0);
         } else {
             assert!(actual > 0.0, "input {bits:#x}");
             let reference = f64::from(x).ln_1p() as f32;

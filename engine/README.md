@@ -9,7 +9,7 @@ Use Rust 1.100.1 or later. Add the engine from crates.io after the crate is publ
 
 ```toml
 [dependencies]
-recommender-engine = { version = "0.5.1", default-features = false }
+recommender-engine = { version = "0.5.2", default-features = false }
 ```
 
 ```rust
@@ -31,7 +31,7 @@ additional exclusions, and a limit from 1 to 50. The returned recommendations
 contain IDs borrowed from the model and scores for that query. The entire query
 history is excluded, and the result can have fewer items than requested.
 
-To use the local release archive, extract `recommender-engine-0.5.1.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.5.1" }`.
+To use the local release archive, extract `recommender-engine-0.5.2.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.5.2" }`.
 
 Run the embedded example from this repository with
 `cargo run -p recommender-engine --example embedded`.
@@ -94,11 +94,17 @@ See the [function inventory](../proofs/README.md) for exact proof boundaries and
 
 ```sh
 bash scripts/check-proof-scope.sh
+bash scripts/check-lean.sh  # Lean 4.29.0
+z3 -T:30 proofs/float.smt2
+cargo test --locked --release --lib evidence::exhaustive_log_evidence -- --ignored --exact --nocapture
 z3 -T:10 proofs/pctm.smt2
 z3 -T:10 proofs/embedded.smt2
 z3 -T:10 proofs/frequencies.smt2
 kani proofs/ranking.rs --exact --harness ranking_contract
 kani proofs/bounds.rs
+kani proofs/transitions.rs
+kani proofs/order.rs
+kani proofs/codec.rs
 cargo anneal setup
 cargo anneal verify --request engine/proof-request.json --receipt-out target/eligibility-receipt.json
 cargo anneal verify --request engine/prior-request.json --receipt-out target/prior-receipt.json
@@ -110,9 +116,7 @@ The [frequency check](../proofs/frequencies.smt2) models one append to an itemâ€
 
 For PCTM, Z3 must print `sat` then `unsat` twice. Each pair checks that the assumptions are satisfiable and that a counterexample is impossible. The [first proof](../proofs/pctm.smt2) factors the posterior in equation 2 into a positive source-only factor and a candidate-dependent factor. Applying the logarithm product rule turns the common factor into an additive term. The second proof verifies the induction step for dropping this term from each history contribution while preserving order and ties. It uses exact real arithmetic. [Numerical comparisons](../benchmarks/README.md#why-the-reference-platform-matters) exercise the actual float32 implementation.
 
-Kani 0.68.0 runs the production selection loop with four ordered symbolic 16-bit IDs, two symbolic exclusions, and an arbitrary 8-bit limit. The returned prefix must match the first distinct eligible IDs, in order.
-
-Five additional Kani harnesses import production functions directly. They cover query and ID bounds, binary32 evidence and log prior classification, encoded size and available row space, and the snapshot profile mapping. They do not establish the correctness of model fitting or all parser paths.
+Kani 0.68.0 checks the production selection loop with zero to four ordered symbolic 16-bit IDs, two symbolic exclusions and any machine-sized limit. Other harnesses check query bounds, transition windows, repeat counts, binary32 classification and ordering, snapshot budgets, field decoding and profile settings. The general Lean theorems cover the list algorithms and byte format under the [stated assumptions](../proofs/README.md#general-contracts).
 
 Anneal 0.2.0-alpha.18 verifies two selected functions on x86-64 Linux. The eligibility contract covers all four combinations of exclusion and duplication. The prior contract covers all eight combinations of the three flags. Both require termination and the exact decision. Each isolated request selects body 0. CI checks the selected name, source and Lean hashes, sandbox, kernel replay and absence of taints, admissions and specification warnings.
 
