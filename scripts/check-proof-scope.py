@@ -44,7 +44,7 @@ def declarations():
                     continue
                 if not test:
                     indent, name = match.groups()
-                    end = lines.index(indent + "}", i + 1)
+                    end = i if line.endswith(";") else lines.index(indent + "}", i + 1)
                     body = "\n".join(lines[i : end + 1])
                     yield f"{path}::{name}", hashlib.sha256(body.encode()).hexdigest()
                 test = False

@@ -62,7 +62,7 @@ Reuse the fitted model across queries. Call `dispose()` when you finish with it 
 
 Save this second example as `restore.mjs` and run `node restore.mjs`. It writes `model.bin`, loads it, and prints the same two IDs.
 
-The model can be saved as a portable, versioned binary shared between Node.js and Rust. It is limited to 64 MiB and includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
+The model can be saved as a portable, versioned binary shared between Node.js and Rust. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'
@@ -130,7 +130,7 @@ This prints `C` and then `B`, each with its score. The results borrow their IDs 
 
 Replace `src/main.rs` with this example and run `cargo run` again. It writes `model.bin`, restores it, and prints the ranked results.
 
-The same portable, versioned binary works in Rust, Python and Node.js. It is limited to 64 MiB and has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+The same portable, versioned binary works in Rust, Python and Node.js. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
 
 ```rust
 use recommender_engine::{Pctm, Profile};

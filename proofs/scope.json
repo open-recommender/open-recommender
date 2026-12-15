@@ -118,7 +118,7 @@
     ],
     "engine/src/pctm.rs::recommend_items": [
       "tested",
-      "e9c342150dea12f2deff1952c372bd93e0e65e82c5662cee3de4940a1d8cea1f"
+      "4ef20a506e0951e949b05ea5b6a663731311cf3a6dd602b983f0642aed47f422"
     ],
     "engine/src/pctm.rs::sparse": [
       "tested",
@@ -130,7 +130,7 @@
     ],
     "engine/src/pctm/budget.rs::append_row": [
       "bounded",
-      "6d8fd1576bb8615cf2479bde40512324b17472e3c233ba966f1f2ddbcdd412e2"
+      "fa3b8e770488aa8d84a4cebdaf217cbacfe80cf50388ae0fb4f52547ff4c996e"
     ],
     "engine/src/pctm/budget.rs::row_fits": [
       "bounded",
@@ -138,7 +138,7 @@
     ],
     "engine/src/pctm/budget.rs::sparse_edges": [
       "bounded",
-      "9b3b99daae280f6a595b7ae28947d6e5594fb405017732364355675d46948b49"
+      "6b54a2dd35c6e21f919feb9ba321fb42a35c33e308e178e8ac78719be7292f5c"
     ],
     "engine/src/pctm/codec.rs::append_u32": [
       "bounded",
@@ -190,15 +190,55 @@
     ],
     "engine/src/pctm/snapshot.rs::deserialize": [
       "tested",
-      "7fe0c7efe0d905fdaad7f8e8e743837f3fc18822f48f43244bba41353d753254"
+      "50928fe7fd38c568080405ccf0a8d5096eead16111c742ef46740c0e98b72850"
+    ],
+    "engine/src/pctm/snapshot.rs::flush": [
+      "tested",
+      "56014594af92115e35d4fcc3da8cdfb707dd8428f809109f64593d914d00254a"
+    ],
+    "engine/src/pctm/snapshot.rs::load": [
+      "tested",
+      "54c46e2ebea03920225d614dd44e90a856aba0bf3343a169658caecfed08ebab"
+    ],
+    "engine/src/pctm/snapshot.rs::pull": [
+      "tested",
+      "75d13a2b0a97bce1a9f6357a862758cb8cc7cf979368da84df4007f151d4dc4c"
+    ],
+    "engine/src/pctm/snapshot.rs::push": [
+      "tested",
+      "d4112e2f3ba48d41432acfb64af7c689b2152ab2c2ccd1701e77bf41f40067bb"
+    ],
+    "engine/src/pctm/snapshot.rs::read": [
+      "tested",
+      "1f54cff9948ab3d26d8fdede274b6f8d476c64eac4c993db42d2cfe0b09a1049"
+    ],
+    "engine/src/pctm/snapshot.rs::read_from": [
+      "tested",
+      "dbec543b7027eb097f3512231d9d651991e31a9b5f1e98244f80fdf13340931c"
     ],
     "engine/src/pctm/snapshot.rs::read_model": [
       "tested",
-      "66d130fa575d8a5b990099344f4b67bb7a509490681908b3836cff02a7af0bb8"
+      "5f11d742c74b76cbff239c7c916b52d94e09c09a7357f6d094c0bfa0e4be0f70"
+    ],
+    "engine/src/pctm/snapshot.rs::save": [
+      "tested",
+      "2a888562dc809612f83478bf16a9c6afbd6ea04fc3ef6bf359db6b57b6ea7959"
     ],
     "engine/src/pctm/snapshot.rs::serialize": [
       "tested",
-      "937dc4cb735c49ca2fd1abd48e545c87d593fa235ae64a304976fa059fda2290"
+      "5b8f4199123829c206cb5a31ba026d4919eddb1ddbc9c1ce009228664a348461"
+    ],
+    "engine/src/pctm/snapshot.rs::snapshot_size": [
+      "tested",
+      "08af9d18e9bb6b2124b8b44266ecb81e016d70ea038910f23f7557c01b31b502"
+    ],
+    "engine/src/pctm/snapshot.rs::write": [
+      "tested",
+      "055e0dc8c8bd582940cfc9ee5877575dc21160b4790dc68adc3eee2f7c11b1c7"
+    ],
+    "engine/src/pctm/snapshot.rs::write_to": [
+      "tested",
+      "6fc03ad94c6d8be3272f41949f7311b8b70910f891f18fb983c733f1332f858a"
     ],
     "engine/src/policy.rs::valid_policy": [
       "proved",
@@ -282,15 +322,23 @@
     ],
     "engine/src/storage.rs::train_storage": [
       "tested",
-      "a83a5e592e9ff197cbb6430bcf093917cbb61fea6f222858d5904979a5fc8f09"
+      "07919dfc3a9cd27df4b11bcd05475ddf7dc25b29359de05dd6802a711d7edcdf"
     ],
     "engine/src/training.rs::accumulate": [
       "tested",
       "09e65ccb9375bf2f66fd93ff64b74c02b5168e7af0c288c4cfb7c3f48ddb35c7"
     ],
+    "engine/src/training.rs::as_ref": [
+      "tested",
+      "e0d008ee72b965415b4ae2578c2610eb18dc1a254784738b29e545f893004bb0"
+    ],
     "engine/src/training.rs::index_histories": [
       "tested",
       "8d68c95ac442acf7a7260f7bd7dc6c8af0de4e4383a22b2ae20bb6a2d02eca00"
+    ],
+    "engine/src/training.rs::parallel_rows": [
+      "tested",
+      "8c81066f2dd35885c4647ad71c9403ced1f85e17c0ddad204eb4ce162b3ee49a"
     ],
     "engine/src/training.rs::sort_scores": [
       "tested",
@@ -302,7 +350,7 @@
     ],
     "engine/src/training.rs::train_histories": [
       "tested",
-      "434ebf4e15d9c4e684e0a9dec3291ec2b7ccac272516d20ea352e54b8410914e"
+      "5fb8cc2204d790dd2edc29e36378cb905d778f4bb02d0a6b2cc7ce7b27eff831"
     ],
     "engine/src/transitions.rs::add": [
       "bounded",
@@ -320,6 +368,10 @@
       "tested",
       "df5b3c9952c48b151f595bd00de16dab37016ced87cb516a2f771dea5908c09a"
     ],
+    "python/src/lib.rs::load": [
+      "tested",
+      "108fd02e80672035afd0613a19928448a6adf07a5875ca182e598a67bba32116"
+    ],
     "python/src/lib.rs::native": [
       "tested",
       "deba0e88b7978c51279ba003c4589d397b2b58431742d6e03ee47db317b71856"
@@ -331,6 +383,10 @@
     "python/src/lib.rs::recommend_with_scores": [
       "tested",
       "06806b758042cfc8f8967a8c9d44eae002b7f6712e509fc77b6284881a04661e"
+    ],
+    "python/src/lib.rs::save": [
+      "tested",
+      "994cd8d9b3499fcf2140889cdff978afb9c40f28d7fb82269c56573cfff18bee"
     ],
     "python/src/lib.rs::serialize": [
       "tested",

@@ -21,6 +21,18 @@ pub(super) struct Request {
 #[cfg(feature = "adapters")]
 use crate::Model;
 
+// Borrow unescaped IDs directly from the JSON input for the duration of fitting.
+#[cfg(feature = "adapters")]
+#[derive(serde::Deserialize)]
+pub(super) struct Item<'a>(#[serde(borrow)] std::borrow::Cow<'a, str>);
+
+#[cfg(feature = "adapters")]
+impl AsRef<str> for Item<'_> {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
 type Occurrence = (usize, usize);
 
 fn index_histories<S: AsRef<str>>(
@@ -161,20 +173,10 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a, R>(
     catalog.sort_by_cached_key(|&id| (tie_key(id), id));
 
     let (histories, positions) = index_histories(histories, &catalog);
-    // Reuse one scratch row rather than allocating a catalog-sized square matrix.
-    let mut evidence = vec![Evidence::default(); catalog.len()];
     let mut rows = Vec::with_capacity(catalog.len());
     let mut frequencies = Vec::with_capacity(catalog.len());
-    for occurrences in positions {
-        // The position index contains one entry per event, including repeats.
-        frequencies
-            .push(u32::try_from(occurrences.len()).map_err(|_| PctmError::FrequencyOverflow)?);
-        let mut scores = accumulate(
-            &histories,
-            &occurrences,
-            &mut evidence,
-            distances.as_deref(),
-        );
+    let mut emit = |frequency: usize, mut scores: Vec<(usize, f64, usize)>| {
+        frequencies.push(u32::try_from(frequency).map_err(|_| PctmError::FrequencyOverflow)?);
         // The denominator of the posterior is constant across candidate items.
         if let Some(profile) = profile {
             for (_, count, _) in &mut scores {
@@ -190,6 +192,39 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a, R>(
             }
         }
         rows.push(row(&catalog, size, scores)?);
+        Ok(())
+    };
+
+    // Each worker owns complete source rows. Preserve both per-row addition
+    // order and the catalogue order expected by the storage adapter.
+    #[cfg(not(target_arch = "wasm32"))]
+    let workers = if catalog.len() >= 4096
+        && catalog.len() <= 65536
+        && histories.iter().map(Vec::len).sum::<usize>() >= 1_000_000
+    {
+        std::thread::available_parallelism().map_or(1, |n| n.get().min(4))
+    } else {
+        1
+    };
+    #[cfg(target_arch = "wasm32")]
+    let workers = 1;
+
+    if workers == 1 {
+        let mut evidence = vec![Evidence::default(); catalog.len()];
+        for occurrences in positions {
+            emit(
+                occurrences.len(),
+                accumulate(
+                    &histories,
+                    &occurrences,
+                    &mut evidence,
+                    distances.as_deref(),
+                ),
+            )?;
+        }
+    } else {
+        #[cfg(not(target_arch = "wasm32"))]
+        parallel_rows(&histories, &positions, distances.as_deref(), workers, emit)?;
     }
     Ok(Training {
         catalog,
@@ -201,4 +236,79 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a, R>(
 #[cfg(feature = "adapters")]
 pub(super) fn sort_scores(scores: &mut [(usize, f64, usize)]) {
     scores.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn parallel_rows(
+    histories: &[Vec<usize>],
+    positions: &[Vec<Occurrence>],
+    distances: Option<&[f32]>,
+    workers: usize,
+    mut emit: impl FnMut(usize, Vec<(usize, f64, usize)>) -> Result<(), PctmError>,
+) -> Result<(), PctmError> {
+    std::thread::scope(|scope| {
+        let mut receivers = Vec::with_capacity(workers);
+        for lane in 0..workers {
+            let (tx, rx) = std::sync::mpsc::sync_channel(4);
+            receivers.push(rx);
+            std::thread::Builder::new()
+                .spawn_scoped(scope, move || {
+                    let mut evidence = vec![Evidence::default(); positions.len()];
+                    for occurrences in positions.iter().skip(lane).step_by(workers) {
+                        let scores = accumulate(histories, occurrences, &mut evidence, distances);
+                        if tx.send(scores).is_err() {
+                            break;
+                        }
+                    }
+                })
+                .map_err(|_| PctmError::InvalidModel("could not start training worker"))?;
+        }
+        for (i, occurrences) in positions.iter().enumerate() {
+            let scores = receivers[i % workers]
+                .recv()
+                .map_err(|_| PctmError::InvalidModel("training worker stopped"))?;
+            emit(occurrences.len(), scores)?;
+        }
+        Ok(())
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn parallel_preserves_rows() -> Result<(), PctmError> {
+    let histories = vec![vec![0, 1, 1, 2, 0], vec![2, 0, 1, 2]];
+    let positions = vec![
+        vec![(0, 0), (0, 4), (1, 1)],
+        vec![(0, 1), (0, 2), (1, 2)],
+        vec![(0, 3), (1, 0), (1, 3)],
+        vec![],
+    ];
+    for profile in [
+        Profile::Ml1m,
+        Profile::Ml20m,
+        Profile::Sports,
+        Profile::Beauty,
+        Profile::Toys,
+    ] {
+        let weights = profile.distances();
+        let mut scratch = vec![Evidence::default(); positions.len()];
+        let mut rows = positions.iter();
+        parallel_rows(
+            &histories,
+            &positions,
+            Some(&weights),
+            3,
+            |count, scores| {
+                let row = rows.next().ok_or(PctmError::InvalidModel("extra row"))?;
+                assert_eq!(row.len(), count);
+                assert_eq!(
+                    scores,
+                    accumulate(&histories, row, &mut scratch, Some(&weights))
+                );
+                Ok(())
+            },
+        )?;
+        assert!(rows.next().is_none());
+    }
+    Ok(())
 }

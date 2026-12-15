@@ -4,11 +4,13 @@ pub const MIN_ITEM_SIZE: usize = ITEM_FIELDS_SIZE + 1;
 const EDGE_SIZE: usize = 8;
 pub const MAX_SIZE: usize = 64 * 1024 * 1024;
 
+pub const STREAM_LIMIT: usize = 512 * 1024 * 1024;
+
 /// Include a complete row in the encoded length, or reject it before allocation.
-pub fn append_row(size: usize, id_bytes: usize, edges: usize) -> Option<usize> {
+pub fn append_row(limit: usize, size: usize, id_bytes: usize, edges: usize) -> Option<usize> {
     let size = size.checked_add(ITEM_FIELDS_SIZE)?.checked_add(id_bytes)?;
     let total = size.checked_add(edges.checked_mul(EDGE_SIZE)?)?;
-    (total <= MAX_SIZE).then_some(total)
+    (total <= limit).then_some(total)
 }
 
 /// Reserve at least one byte of ID for each following item, even for an empty row.
@@ -22,13 +24,19 @@ pub fn row_fits(bytes: usize, remaining: usize, edges: usize, items: usize) -> b
 /// Sparse ranking pays for every visited edge. Stop at the first row
 /// that consumes the remaining budget, without summing unbounded widths.
 /// Return the edge count as an upper bound on distinct scores.
-pub fn sparse_edges(items: usize, widths: impl Iterator<Item = usize>) -> Option<usize> {
-    let mut remaining = items / 4;
+pub fn sparse_edges(
+    items: usize,
+    single: bool,
+    widths: impl Iterator<Item = usize>,
+) -> Option<usize> {
+    // A single popular row has no overlapping destinations to amortize hashing.
+    let budget = items / if single { 32 } else { 4 };
+    let mut remaining = budget;
     for width in widths {
         if width >= remaining {
             return None;
         }
         remaining -= width;
     }
-    (remaining > 0).then_some(items / 4 - remaining)
+    (remaining > 0).then_some(budget - remaining)
 }

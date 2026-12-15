@@ -70,7 +70,7 @@ try {
 }
 ```
 
-Save and restore the model with `model.serialize()` and `await Recommender.deserialize(bytes)`. The portable, versioned binary is limited to 64 MiB and has a SHA-256 integrity checksum. Load only trusted files; the checksum does not authenticate their source. Viewer histories are not included and must be stored separately. See the [core README](core/README.md#save-and-restore) for a file example.
+Save and restore the model with `model.serialize()` and `await Recommender.deserialize(bytes)`. The byte API accepts up to 64 MiB. For files up to 512 MiB, use `model.save(path)` and `await Recommender.load(path)`. Both use the same v1 format and SHA-256 checksum. Load only trusted files; the checksum does not authenticate their source. Viewer histories are not included and must be stored separately. See the [core README](core/README.md#save-and-restore) for a file example.
 
 See the [embedded engine guide](https://open-recommender.github.io/open-recommender/embedded/) for scored results, the Rust example and the Git dependency fallback.
 
@@ -157,7 +157,7 @@ The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for Postg
 
 By default the development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 
-Each successful interaction affects the next request. After opt-in, returning users get full-catalogue [PCTM](https://arxiv.org/abs/2608.19833) rankings using the published MovieLens 1M settings. The latest 200 interactions contribute to scores. Items the user interacted with in the last 28 days are excluded. Users without history and projects without an active model use seven-day popularity and the starter list. Maintenance refreshes popularity hourly.
+Each successful interaction affects the next request. After opt-in, returning users get full-catalogue [PCTM](https://arxiv.org/abs/2608.19833) rankings using MovieLens 1M by default. Set `PCTM_PROFILE` before starting the server and train again to switch profiles. `ml1m` and `ml20m` use up to 200 recent interactions. `beauty`, `sports` and `toys` use up to 50. Items the user interacted with in the last 28 days are excluded. Users without history and projects without an active model use seven-day popularity and the starter list. Maintenance refreshes popularity hourly.
 
 Back up existing databases before upgrading. Opening a v1 file migrates it to v2, preserves interactions, usage and opt-in, and retires the old truncated model. Run `POST /admin/train` or let maintenance rebuild an opted-in project. A user who has interacted with every item in the training catalogue can get an empty list.
 
