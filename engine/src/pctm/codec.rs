@@ -10,6 +10,14 @@ pub(super) fn append_u32(bytes: &mut Vec<u8>, value: usize) -> Result<(), &'stat
     Ok(())
 }
 
+/// Binary database rows and portable snapshots share the exact same edge bytes.
+pub(crate) fn encode_edge(index: u32, evidence: f32) -> [u8; 8] {
+    let mut bytes = [0; 8];
+    bytes[..4].copy_from_slice(&index.to_le_bytes());
+    bytes[4..].copy_from_slice(&evidence.to_le_bytes());
+    bytes
+}
+
 pub(super) struct Reader<'a>(pub(super) &'a [u8]);
 
 impl<'a> Reader<'a> {

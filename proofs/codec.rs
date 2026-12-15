@@ -54,10 +54,12 @@ fn snapshot_edges() {
     let b: u32 = kani::any();
     let mut bytes = [0_u8; 21];
     bytes[0] = 2;
-    bytes[4..8].copy_from_slice(&i.to_le_bytes());
-    bytes[8..12].copy_from_slice(&a.to_le_bytes());
-    bytes[12..16].copy_from_slice(&j.to_le_bytes());
-    bytes[16..20].copy_from_slice(&b.to_le_bytes());
+    bytes[4..12].copy_from_slice(&codec::encode_edge(i, f32::from_bits(a)));
+    bytes[12..20].copy_from_slice(&codec::encode_edge(j, f32::from_bits(b)));
+    assert_eq!(&bytes[4..8], &i.to_le_bytes());
+    assert_eq!(&bytes[8..12], &a.to_le_bytes());
+    assert_eq!(&bytes[12..16], &j.to_le_bytes());
+    assert_eq!(&bytes[16..20], &b.to_le_bytes());
     let mut reader = codec::Reader(&bytes);
     let result = codec::read_row(&mut reader, size, 0);
     let positive = |bits: u32| bits > 0 && bits < 0x7f80_0000;

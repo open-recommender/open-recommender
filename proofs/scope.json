@@ -148,6 +148,10 @@
       "bounded",
       "f3bef5f2b3916fcfae18fdc23d64a72cac88f4ed1bf310fe746522488ffe5552"
     ],
+    "engine/src/pctm/codec.rs::encode_edge": [
+      "bounded",
+      "294f90499c7bcf2c48d37de7cb1dbb33e7712a0929aba5a902442ae56910b1cb"
+    ],
     "engine/src/pctm/codec.rs::read": [
       "bounded",
       "0d6ac19d1427c50d8a80d0505e93b5ae7a4a1960bbbabdfabae0c31ad72500d8"
@@ -172,6 +176,10 @@
       "bounded",
       "7fb4b4322d661fdb88e90f0472e77c382c0a72a40595666efa02a3d27910108b"
     ],
+    "engine/src/pctm/serving.rs::evict_rows": [
+      "tested",
+      "1b636ae5286b3298ef6babf2bc0886f4ebbd278a51ba35ccc0cea2c73aae226a"
+    ],
     "engine/src/pctm/serving.rs::prepare": [
       "tested",
       "fef891c9ef4a33c06bb255d27e92f103fa5f14a5675f8361fc44bf95ee252870"
@@ -179,6 +187,10 @@
     "engine/src/pctm/serving.rs::rank": [
       "tested",
       "158cfb9ad442934c820aa4adaf34dec9893cc35bab720a5a0ca2a9890b973d85"
+    ],
+    "engine/src/pctm/serving.rs::rank_packed": [
+      "tested",
+      "bfdecf54d91ee4743a1a80b36841f231ddcde003ff96362d7f7a573c85344f73"
     ],
     "engine/src/pctm/serving.rs::reset_rows": [
       "tested",
@@ -238,7 +250,7 @@
     ],
     "engine/src/pctm/snapshot.rs::write_to": [
       "tested",
-      "6fc03ad94c6d8be3272f41949f7311b8b70910f891f18fb983c733f1332f858a"
+      "ed45990d9d28693b7e32ca1ad9226e72a04d2787cf3e3298b744fbe365270311"
     ],
     "engine/src/policy.rs::valid_policy": [
       "proved",
@@ -322,7 +334,7 @@
     ],
     "engine/src/storage.rs::train_storage": [
       "tested",
-      "07919dfc3a9cd27df4b11bcd05475ddf7dc25b29359de05dd6802a711d7edcdf"
+      "2a2ae6a083921348a08878d8c67ad87f413427b96e8ffe0fd81f473bcd2d2ae9"
     ],
     "engine/src/training.rs::accumulate": [
       "tested",

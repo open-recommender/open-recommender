@@ -143,7 +143,7 @@ docker stop recommender-check
 
 ## Move a SQLite project
 
-This offline transfer supports a trusted, standalone SQLite v2 snapshot containing only the default project. It moves project data between self-hosted deployments, with a dedicated empty PostgreSQL, MySQL or MariaDB database as the destination. Supply `API_KEY`, `ADMIN_KEY` and other server settings separately when starting the destination. The command excludes OpenRecommender Cloud.
+This offline transfer supports a trusted, standalone SQLite v2 or v3 snapshot containing only the default project. It moves project data between self-hosted deployments, with a dedicated empty PostgreSQL, MySQL or MariaDB database as the destination. Supply `API_KEY`, `ADMIN_KEY` and other server settings separately when starting the destination. The command excludes OpenRecommender Cloud.
 
 Pause production traffic. Record the ordered recommendations for a known test viewer, along with the request settings you will use to verify the move. Then record project status to capture any usage from that request. Stop the source server and all other writers, including import jobs. Keep the source offline through the switch.
 
@@ -175,7 +175,9 @@ Start the destination privately with the intended settings. Compare `GET /admin/
 
 ## Upgrade and roll back
 
-The first time the server opens a version 1 SQLite database, it upgrades the schema to version 2. It retains watches, usage and the personalization setting, then discards the old model. When personalization is enabled, startup maintenance retrains from retained watches. Check `GET /admin/status` for the new `modelVersion`, which tracks model updates separately from the database schema.
+The server upgrades SQLite v2 to v3 in a transaction. Back up first and allow room for a copy of the model table and its transaction log. The existing signed JSON model stays active until training writes compact binary rows.
+
+The first time the server opens a version 1 SQLite database, it upgrades the schema to version 3. It retains watches, usage and the personalization setting, then discards the old model. When personalization is enabled, startup maintenance retrains from retained watches. Check `GET /admin/status` for the new `modelVersion`, which tracks model updates separately from the database schema.
 
 Record the working Git commit, image tag and database location before upgrading. Keep credentials in your secret manager. Use a different image tag for the new build. Do not assume a newer database is compatible with the older server.
 

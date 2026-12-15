@@ -87,16 +87,18 @@ const pctm = `
     payload TEXT NOT NULL, checksum TEXT NOT NULL,
     PRIMARY KEY (project,version)
   ) STRICT;
+`
+const modelSchema = `
   CREATE TABLE model (
     project TEXT NOT NULL,
     source TEXT NOT NULL,
     version INTEGER NOT NULL,
-    payload TEXT NOT NULL, checksum TEXT NOT NULL,
+    payload ANY NOT NULL CHECK(typeof(payload) IN ('text','blob')), checksum TEXT NOT NULL,
     PRIMARY KEY (project,version,source),
     FOREIGN KEY(project,version) REFERENCES model_catalog(project,version) ON DELETE CASCADE,
     FOREIGN KEY(project,source) REFERENCES items(project,id)
   ) STRICT;
-  PRAGMA user_version = 2;
+  PRAGMA user_version = 3;
 `
 
 export function connect({ path, engine, projectId: id = 'default', limits = {} }: Options) {
@@ -108,14 +110,20 @@ export function connect({ path, engine, projectId: id = 'default', limits = {} }
     const db = drizzle({ client })
     const secret = db.transaction((tx) => {
       const version = integer(tx.get(sql`PRAGMA user_version`)?.['user_version'])
-      if (version < 0 || version > 2) throw new Error('Unsupported database version')
+      if (version < 0 || version > 3) throw new Error('Unsupported database version')
       if (version === 0) client.exec(schema)
       if (version === 1) {
         client.exec(`DROP TABLE model;
           UPDATE projects SET revision=revision+1, trained_revision=NULL, trained_at=NULL
           WHERE personalized=1`)
       }
-      if (version < 2) client.exec(pctm)
+      if (version < 2) client.exec(pctm + modelSchema)
+      if (version === 2) {
+        client.exec(`ALTER TABLE model RENAME TO legacy_model;
+          ${modelSchema}
+          INSERT INTO model SELECT project,source,version,payload,checksum FROM legacy_model;
+          DROP TABLE legacy_model;`)
+      }
       client.exec('CREATE INDEX IF NOT EXISTS blocked_items ON items(project,id) WHERE blocked=1')
       tx.run(sql`INSERT INTO projects(id) VALUES(${id}) ON CONFLICT DO NOTHING`)
       return text(tx.get(sql`SELECT secret FROM projects WHERE id=${id}`)?.['secret'])

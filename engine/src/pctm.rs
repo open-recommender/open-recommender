@@ -1,7 +1,7 @@
 //! Full-catalogue Probabilistic Collaborative Transition Model (PCTM).
 
 mod budget;
-mod codec;
+pub(crate) mod codec;
 mod order;
 #[cfg(all(feature = "adapters", any(test, target_arch = "wasm32")))]
 pub(crate) mod serving;

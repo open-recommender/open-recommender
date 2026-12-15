@@ -105,8 +105,7 @@ impl Pctm {
             edges.sort_unstable_by_key(|&(index, _)| index);
             append_u32(&mut bytes, edges.len())?;
             for (index, evidence) in edges {
-                bytes.extend(index.to_le_bytes());
-                bytes.extend(evidence.to_le_bytes());
+                bytes.extend(super::codec::encode_edge(index, evidence));
             }
             emit(&bytes)?;
         }

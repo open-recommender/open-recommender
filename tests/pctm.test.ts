@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createApp } from '../api/app.ts'
-import { fit } from '../api/ranking.ts'
+import { signWith } from '../api/policy.ts'
+import { fit, readEdges } from '../api/ranking.ts'
 import { openSqlite } from '../api/sqlite.ts'
 import { Pctm } from '../engine/dist/engine.js'
 import { loadEngine } from '../runtime/engine.ts'
@@ -130,7 +131,7 @@ void test('training rejects a missing source or a wrong event total before publi
   }
 })
 
-void test('storage training preserves catalogue and row bytes from the JSON adapter', () => {
+void test('binary training preserves the catalogue and exact evidence from the JSON adapter', () => {
   const varied = Array.from({ length: 100 }, (_, i) =>
     Array.from({ length: 20 }, (_item, j) => String(((i + j * (1 + (i % 37))) % 100) + 1)),
   )
@@ -144,10 +145,20 @@ void test('storage training preserves catalogue and row bytes from the JSON adap
     const events = batch.flatMap((items, user) =>
       items.map((item) => ({ userId: String(user), item })),
     )
-    assert.deepEqual(fit(engine, events), {
-      records: rows.map(([source, edges]) => ({ source, payload: JSON.stringify(edges) })),
-      payload: JSON.stringify(rows.map(([source], i) => [source, frequencies[i]])),
+    const result = fit(engine, events)
+    const hash = signWith('storage-test')
+    const catalog: [string, number][] = rows.map(([source], i) => [source, frequencies[i] ?? 0])
+    assert.equal(result.payload, JSON.stringify(catalog))
+    const counts = new Map(catalog)
+    const restored = result.records.map(({ source, payload }) => {
+      assert.ok(payload instanceof Uint8Array)
+      const checksum = hash('ml1m-row', 1, source, payload)
+      return [source, new Map(readEdges(hash, 1, { source, payload, checksum }, counts, catalog))]
     })
+    assert.deepEqual(
+      restored,
+      rows.map(([source, edges]) => [source, new Map(edges)]),
+    )
   }
   assert.deepEqual(fit(engine, []), { records: [], payload: '[]' })
   assert.throws(() => engine.trainStorage([['']]))
