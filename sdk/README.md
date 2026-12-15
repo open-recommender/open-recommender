@@ -4,7 +4,7 @@ Use `@open-recommender/sdk` in a Node.js backend to send interaction events and 
 
 ## Install from source
 
-Use Node.js 26.15 or later and pnpm 12.29. The v0.12.0 SDK is unpublished. Build the package in the OpenRecommender checkout.
+Use Node.js 26.15 or later and pnpm 12.29. The v0.17.0 SDK is unpublished. Build the package in the OpenRecommender checkout.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
