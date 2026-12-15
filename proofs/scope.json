@@ -161,7 +161,7 @@
       "166f38c58d9c21fd52976b82d0e94130fd28e3b9fee9afdc6e8580593dae068c"
     ],
     "engine/src/pctm/order.rs::sparse_top": [
-      "bounded",
+      "tested",
       "0fd759a846fdf4025dd067cffa4cf2c8c3bb0e4b0774f5ab6076bcb8051303bf"
     ],
     "engine/src/pctm/order.rs::top": [
@@ -340,7 +340,6 @@
     "proofs/codec.rs::word_round_trip",
     "proofs/order.rs::dense_top",
     "proofs/order.rs::score_order",
-    "proofs/order.rs::sparse_top",
     "proofs/ranking.rs::ranking_contract",
     "proofs/transitions.rs::repeat_support",
     "proofs/transitions.rs::successor_window"

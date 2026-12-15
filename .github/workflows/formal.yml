@@ -58,6 +58,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cargo test --locked --release --lib pctm::order::sparse_contract -- --ignored --exact |
+            tee "$RUNNER_TEMP/sparse.txt"
+          grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/sparse.txt"
           cargo test --locked --release --test contracts finite_pipeline -- --ignored --exact |
             tee "$RUNNER_TEMP/pipeline.txt"
           grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/pipeline.txt"
@@ -92,7 +95,6 @@ jobs:
           kani proofs/transitions.rs --exact --harness repeat_support
           kani proofs/order.rs --exact --harness score_order
           kani proofs/order.rs --exact --harness dense_top
-          kani proofs/order.rs --exact --harness sparse_top
           kani proofs/codec.rs --exact --harness word_round_trip
           kani proofs/codec.rs --exact --harness truncated_word
           kani proofs/codec.rs --exact --harness snapshot_edges

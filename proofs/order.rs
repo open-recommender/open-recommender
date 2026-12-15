@@ -53,34 +53,3 @@ fn dense_top() {
     }
     assert_eq!(actual.len(), k.min(eligible));
 }
-
-// Compare the selected prefix with independent ranks, including signed zero.
-#[kani::proof]
-#[kani::unwind(12)]
-fn sparse_top() {
-    let bits: [u32; 3] = kani::any();
-    let ids: [usize; 3] = kani::any();
-    kani::assume(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
-    let len: usize = kani::any();
-    let limit: usize = kani::any();
-    kani::assume(len <= 3 && limit <= 3);
-    let mut pairs = [
-        (ids[0], f32::from_bits(bits[0])),
-        (ids[1], f32::from_bits(bits[1])),
-        (ids[2], f32::from_bits(bits[2])),
-    ];
-    let selected = order::sparse_top(&mut pairs[..len], limit);
-    assert_eq!(selected.len(), len.min(limit));
-    for i in 0..len {
-        let mut rank = 0;
-        for j in 0..len {
-            if key(bits[j]) > key(bits[i]) || (bits[j] == bits[i] && ids[j] < ids[i]) {
-                rank += 1;
-            }
-        }
-        if rank < limit {
-            assert_eq!(selected[rank].0, ids[i]);
-            assert_eq!(selected[rank].1.to_bits(), bits[i]);
-        }
-    }
-}

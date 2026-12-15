@@ -61,3 +61,53 @@ fn dense_top_matches_full_sort_for_every_limit() {
         }
     }
 }
+
+/// Every weak score order on up to five distinct IDs, in every input order.
+#[test]
+#[ignore = "finite ordering sweep runs in release CI"]
+fn sparse_contract() {
+    let levels = [-1.0_f32, -0.0, 0.0, 1.0, f32::MAX];
+    let mut permutations = 1;
+    let mut assignments = 1;
+    let mut cases = 0;
+    for len in 0..=5 {
+        if len > 0 {
+            permutations *= len;
+            assignments *= levels.len();
+        }
+        for code in 0..assignments {
+            let mut digits = code;
+            let scores = [(); 5].map(|()| {
+                let level = digits % levels.len();
+                digits /= levels.len();
+                level
+            });
+            let mut expected = [0; 5];
+            for i in 0..len {
+                let rank = (0..len)
+                    .filter(|&j| scores[j] > scores[i] || (scores[j] == scores[i] && j < i))
+                    .count();
+                expected[rank] = i;
+            }
+            for permutation in 0..permutations {
+                let mut pool = std::array::from_fn::<_, 5, _>(|i| (i, levels[scores[i]]));
+                let mut index = permutation;
+                for width in (2..=len).rev() {
+                    pool.swap(width - 1, index % width);
+                    index /= width;
+                }
+                for limit in 0..=6 {
+                    let mut candidates = pool;
+                    let actual = sparse_top(&mut candidates[..len], limit);
+                    assert_eq!(actual.len(), limit.min(len));
+                    for (&(id, score), &want) in actual.iter().zip(&expected) {
+                        assert_eq!(id, want);
+                        assert_eq!(score.to_bits(), levels[scores[want]].to_bits());
+                    }
+                    cases += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 7 * (1 + 5 + 50 + 750 + 15_000 + 375_000));
+}

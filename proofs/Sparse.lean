@@ -80,3 +80,22 @@ theorem Sparse.candidates (keys priors : List Nat) (blocked : Nat → Bool) (lim
     rcases List.mem_append.mp hi with h | h
     · simpa using (List.mem_filter.mp h).2
     · exact (untouched i h).1
+
+namespace Sparse
+
+def fits (remaining : Nat) : List Nat → Bool
+  | [] => decide (0 < remaining)
+  | width :: widths => if width ≥ remaining then false else fits (remaining - width) widths
+
+theorem budget (remaining : Nat) (widths : List Nat) :
+    fits remaining widths = true ↔ widths.sum < remaining := by
+  induction widths generalizing remaining with
+  | nil => simp [fits]
+  | cons w ws ih =>
+    by_cases h : w ≥ remaining
+    · simp [fits, h]
+      omega
+    · simp [fits, h, ih]
+      omega
+
+end Sparse
