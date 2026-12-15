@@ -29,37 +29,51 @@ const seed = String.raw`curl -fsS -w '\n' -X PUT http://127.0.0.1:8787/admin/see
 
 {imageOnly ? (
   <>
-    <p>{ko
-      ? '소스에서 서버를 만듭니다. 이미 저장소를 받았다면 해당 폴더에서 마지막 docker build 명령만 실행하세요. 처음에는 도구를 내려받아 시간이 걸릴 수 있습니다.'
-      : 'Build the server from source. If you already cloned the repository, run only the last docker build command from its root. The first build downloads the tools it needs.'}
+    <p>
+      {ko
+        ? '소스에서 서버를 만듭니다. 이미 저장소를 받았다면 해당 폴더에서 마지막 docker build 명령만 실행하세요. 처음에는 도구를 내려받아 시간이 걸릴 수 있습니다.'
+        : 'Build the server from source. If you already cloned the repository, run only the last docker build command from its root. The first build downloads the tools it needs.'}
     </p>
     <Code code={clone} lang="sh" />
   </>
 ) : (
   <details data-pagefind-ignore data-local-server>
-    <summary>{ko ? '처음이라면 로컬 테스트 서버 만들기' : 'Start a local test server from scratch'}</summary>
-    <p>{ko
-      ? 'Git, Docker, curl을 준비하세요. 8787 포트를 비워 두고 같은 Bash 또는 Zsh 터미널에서 실행하세요. 기존 서버가 있다면 이 단계를 건너뛰세요.'
-      : 'Use Git, Docker and curl in one Bash or Zsh terminal with port 8787 free. Skip this setup if you already have a server.'}
+    <summary>
+      {ko ? '처음이라면 로컬 테스트 서버 만들기' : 'Start a local test server from scratch'}
+    </summary>
+    <p>
+      {ko
+        ? 'Git, Docker, curl을 준비하세요. 8787 포트를 비워 두고 같은 Bash 또는 Zsh 터미널에서 실행하세요. 기존 서버가 있다면 이 단계를 건너뛰세요.'
+        : 'Use Git, Docker and curl in one Bash or Zsh terminal with port 8787 free. Skip this setup if you already have a server.'}
     </p>
     <Astro.self imageOnly />
-    <p>{ko
-      ? '이미지를 준비한 뒤 서버용 키와 관리자용 키를 생성합니다. 마지막 명령이 서버 상태를 출력하면 준비가 끝납니다.'
-      : 'Once the image is ready, generate separate backend and admin keys. The server is ready when the last command prints its status.'}
+    <p>
+      {ko
+        ? '이미지를 준비한 뒤 서버용 키와 관리자용 키를 생성합니다. 마지막 명령이 서버 상태를 출력하면 준비가 끝납니다.'
+        : 'Once the image is ready, generate separate backend and admin keys. The server is ready when the last command prints its status.'}
     </p>
     <Code code={start} lang="sh" />
-    {!persistent && <>
-      <p>{ko
-        ? '방금 만든 임시 서버에만 기본 추천 목록을 넣으세요. 이 명령은 기존 목록을 모두 교체합니다.'
-        : 'Set the starter list only on this fresh test server. This replaces the entire list.'}
-      </p>
-      <Code code={seed} lang="sh" />
-    </>}
+    {!persistent && (
+      <>
+        <p>
+          {ko
+            ? '방금 만든 임시 서버에만 기본 추천 목록을 넣으세요. 이 명령은 기존 목록을 모두 교체합니다.'
+            : 'Set the starter list only on this fresh test server. This replaces the entire list.'}
+        </p>
+        <Code code={seed} lang="sh" />
+      </>
+    )}
     <p>
-      {ko ? '실습이 끝나면 ' : 'When finished, run '}<code>docker stop open-recommender</code>{ko ? '를 실행하세요. ' : '. '}
+      {ko ? '실습이 끝나면 ' : 'When finished, run '}
+      <code>docker stop open-recommender</code>
+      {ko ? '를 실행하세요. ' : '. '}
       {persistent
-        ? (ko ? '데이터는 recommender 볼륨에 남습니다.' : 'The recommender volume keeps your data.')
-        : (ko ? '이 서버의 임시 데이터는 사라집니다.' : 'This removes the temporary database.')}
+        ? ko
+          ? '데이터는 recommender 볼륨에 남습니다.'
+          : 'The recommender volume keeps your data.'
+        : ko
+          ? '이 서버의 임시 데이터는 사라집니다.'
+          : 'This removes the temporary database.'}
     </p>
   </details>
 )}

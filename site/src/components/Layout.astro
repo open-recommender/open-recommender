@@ -3,51 +3,78 @@ import { ArrowUpRight } from 'lucide-react'
 import { Separator } from './ui/separator.tsx'
 import '../styles/site.css'
 
-interface Props { title: string; description: string }
-const {title, description} = Astro.props
+interface Props {
+  title: string
+  description: string
+}
+const { title, description } = Astro.props
 const ko = Astro.currentLocale === 'ko'
 const lang = ko ? 'ko' : 'en'
 const prefix = ko ? '/ko' : ''
-const path = Astro.url.pathname.slice(prefix.length).replace(/\/$/,'')
+const path = Astro.url.pathname.slice(prefix.length).replace(/\/$/, '')
 const links = [
-  {label: ko ? '데모' : 'Demo',href:'/demo'},
-  {label: ko ? '벤치마크' : 'Benchmarks',href:'/benchmarks'},
-  {label: ko ? '문서' : 'Docs',href:'/docs'},
+  { label: ko ? '데모' : 'Demo', href: '/demo' },
+  { label: ko ? '벤치마크' : 'Benchmarks', href: '/benchmarks' },
+  { label: ko ? '문서' : 'Docs', href: '/docs' },
 ]
 const alternate = ko ? 'en' : 'ko'
 const repo = 'https://github.com/open-recommender/open-recommender'
 ---
+
 <!doctype html>
 <html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · OpenRecommender</title>
-    <meta name="description" content={description}/>
-    <link rel="alternate" hreflang="en" href={path+'/'} />
-    <link rel="alternate" hreflang="ko" href={'/ko'+path+'/'} />
+    <meta name="description" content={description} />
+    <link rel="alternate" hreflang="en" href={path + '/'} />
+    <link rel="alternate" hreflang="ko" href={'/ko' + path + '/'} />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   </head>
   <body class="flex min-h-svh flex-col">
-    <a href="#main" class="sr-only focus:not-sr-only">{ko ? '본문으로 이동' : 'Skip to content'}</a>
+    <a href="#main" class="sr-only focus:not-sr-only">
+      {ko ? '본문으로 이동' : 'Skip to content'}
+    </a>
     <header class="frame flex flex-wrap items-center justify-between gap-x-3 gap-y-4 py-6 md:py-7">
-      <a class="flex items-center gap-2.5 text-xl font-bold tracking-tighter hover:no-underline" href={prefix+'/'}>
+      <a
+        class="flex items-center gap-2.5 text-xl font-bold tracking-tighter hover:no-underline"
+        href={prefix + '/'}
+      >
         <img width="34" height="34" class="rounded-lg" alt="" src="/logo.svg" />
         OpenRecommender
       </a>
-      <nav aria-label={ko ? '주 메뉴' : 'Main'} class="order-last flex w-full justify-between gap-x-3 text-sm text-muted-foreground md:order-none md:ml-auto md:mr-5 md:w-auto md:gap-x-7">
-        {links.map(({label,href})=><a href={prefix+href+'/'} aria-current={path===href?'page':undefined}>{label}</a>)}
-        <a href={repo} class="inline-flex items-center gap-1 text-foreground">GitHub <ArrowUpRight size={15} aria-hidden="true"/></a>
+      <nav
+        aria-label={ko ? '주 메뉴' : 'Main'}
+        class="order-last flex w-full justify-between gap-x-3 text-sm text-muted-foreground md:order-none md:ml-auto md:mr-5 md:w-auto md:gap-x-7"
+      >
+        {links.map(({ label, href }) => (
+          <a href={prefix + href + '/'} aria-current={path === href ? 'page' : undefined}>
+            {label}
+          </a>
+        ))}
+        <a href={repo} class="inline-flex items-center gap-1 text-foreground">
+          GitHub <ArrowUpRight size={15} aria-hidden="true" />
+        </a>
       </nav>
-      <a href={(ko ? '' : '/ko')+path+'/'} lang={alternate} hreflang={alternate} class="inline-flex min-h-10 items-center text-sm font-medium">{ko ? 'English' : '한국어'}</a>
+      <a
+        href={(ko ? '' : '/ko') + path + '/'}
+        lang={alternate}
+        hreflang={alternate}
+        class="inline-flex min-h-10 items-center text-sm font-medium"
+      >
+        {ko ? 'English' : '한국어'}
+      </a>
     </header>
-    <Separator/>
-    <main class="frame flex-1" id="main"><slot/></main>
+    <Separator />
+    <main class="frame flex-1" id="main">
+      <slot />
+    </main>
     <footer class="frame mt-14">
-      <Separator/>
+      <Separator />
       <div class="flex flex-wrap items-center justify-between gap-3 py-6 text-sm text-muted-foreground">
-        <a href={prefix+'/'}>OpenRecommender</a>
-        <a href={repo+'/blob/main/LICENSE'}>{ko ? '소스 코드' : 'Source code'} · Apache 2.0</a>
+        <a href={prefix + '/'}>OpenRecommender</a>
+        <a href={repo + '/blob/main/LICENSE'}>{ko ? '소스 코드' : 'Source code'} · Apache 2.0</a>
       </div>
     </footer>
   </body>

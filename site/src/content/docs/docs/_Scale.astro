@@ -1,30 +1,68 @@
 ---
 import { runs } from '../../../../../benchmarks/scale.json'
 const ko = Astro.currentLocale === 'ko'
-const largest = runs.find(run => run.size === 1_000_000)
+const largest = runs.find((run) => run.size === 1_000_000)
 if (!largest || !largest.current.snapshot?.bytes) throw new Error('Missing million-item benchmark')
 const { current, baseline } = largest
 const ms = (us: number) => (us / 1000).toFixed(3)
-const max = Math.max(...current.serving.map(row => row.p95Us))
+const max = Math.max(...current.serving.map((row) => row.p95Us))
 ---
+
 <figure class="not-content">
-  <figcaption>{ko ? '100만 편 중 10편 추천 · v0.3 추론 p95' : 'Top 10 of one million · v0.3 inference p95'}</figcaption>
+  <figcaption>
+    {ko ? '100만 편 중 10편 추천 · v0.3 추론 p95' : 'Top 10 of one million · v0.3 inference p95'}
+  </figcaption>
   {current.serving.map((row, i) => (
     <div>
       <span>{ko ? `시청 ${row.length}건` : `${row.length} watches`}</span>
       <strong>{ms(row.p95Us)} ms</strong>
-      <b aria-hidden="true"><i style={{width: (100 * row.p95Us / max) + '%'}}></i></b>
+      <b aria-hidden="true">
+        <i style={{ width: (100 * row.p95Us) / max + '%' }}></i>
+      </b>
       <small>v0.2 · {ms(baseline.serving[i].p95Us)} ms</small>
     </div>
   ))}
-  <p>{ko ? '모델 파일' : 'Snapshot'} {(current.snapshot.bytes / 1048576).toFixed(1)} MiB · {ko ? '복원' : 'Restore'} {Math.round(current.snapshot.restoreMs)} ms · {ko ? '프로세스 최대 메모리' : 'Peak process RSS'} {Math.round(current.peakRssKiB / 1024)} MiB</p>
+  <p>
+    {ko ? '모델 파일' : 'Snapshot'} {(current.snapshot.bytes / 1048576).toFixed(1)} MiB ·{' '}
+    {ko ? '복원' : 'Restore'} {Math.round(current.snapshot.restoreMs)} ms ·{' '}
+    {ko ? '프로세스 최대 메모리' : 'Peak process RSS'} {Math.round(current.peakRssKiB / 1024)} MiB
+  </p>
 </figure>
 <style>
-  figure { padding: 1rem; margin: 1rem 0; border: 1px solid var(--border); border-radius: .75rem; font-variant-numeric: tabular-nums; }
-  figcaption { font-weight: 650; }
-  div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; margin-top: 1rem; }
-  b { flex-basis: 100%; background: var(--sl-color-gray-6); border-radius: .25rem; }
-  i { display: block; height: .5rem; background: var(--sl-color-text-accent); border-radius: .25rem; }
-  small, p { color: var(--sl-color-gray-2); font-size: .85rem; }
-  p { margin: 1rem 0 0; }
+  figure {
+    padding: 1rem;
+    margin: 1rem 0;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  figcaption {
+    font-weight: 650;
+  }
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.3rem;
+    margin-top: 1rem;
+  }
+  b {
+    flex-basis: 100%;
+    background: var(--sl-color-gray-6);
+    border-radius: 0.25rem;
+  }
+  i {
+    display: block;
+    height: 0.5rem;
+    background: var(--sl-color-text-accent);
+    border-radius: 0.25rem;
+  }
+  small,
+  p {
+    color: var(--sl-color-gray-2);
+    font-size: 0.85rem;
+  }
+  p {
+    margin: 1rem 0 0;
+  }
 </style>
