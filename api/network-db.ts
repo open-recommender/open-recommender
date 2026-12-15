@@ -180,7 +180,12 @@ export async function openDatabase(url: string) {
   const db = mysql({ client: pool, paramsInErrors: false })
   try {
     // InnoDB commits DDL implicitly. Each migration step can run again after a crash.
-    await migrate(db, false)
+    const connection = await pool.getConnection()
+    try {
+      await migrate(mysql({ client: connection, paramsInErrors: false }), false)
+    } finally {
+      connection.release()
+    }
     return { db, pg: false as const, close: () => pool.end() }
   } catch (error) {
     await pool.end()
