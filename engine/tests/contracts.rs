@@ -190,3 +190,73 @@ fn profile_preserves_all_transitions() {
         }
     }
 }
+
+/// Every three-event training sequence over three IDs, with a singleton
+/// history for each ID so the catalog is fixed even when an ID never occurs.
+#[test]
+#[ignore = "finite cross-adapter verification runs in release CI"]
+fn finite_pipeline() -> Check {
+    use recommender_engine::Pctm;
+    const IDS: [&str; 3] = ["a", "b", "c"];
+    let mut queries = vec![vec![]];
+    for a in IDS {
+        queries.push(vec![a]);
+        for b in IDS {
+            queries.push(vec![a, b]);
+        }
+    }
+    let mut cases = 0;
+    for profile in ["ml1m", "ml20m", "beauty", "sports", "toys"] {
+        for code in 0..27 {
+            let sequence = [IDS[code / 9], IDS[code / 3 % 3], IDS[code % 3]];
+            let histories = json!([["a"], ["b"], ["c"], sequence]);
+            let fit = json!({ "histories": histories, "profile": profile });
+            let model = Pctm::fit(&fit.to_string())?;
+            let bytes = model.serialize()?;
+            let restored = Pctm::deserialize(&bytes)?;
+            assert_eq!(restored.serialize()?, bytes);
+            let mut input = fit;
+            input["width"] = json!(0);
+            input["minSupport"] = json!(1);
+            let trained = parsed(train(&input.to_string()))?;
+            let catalog = IDS.map(|id| (id, 1 + sequence.iter().filter(|&&x| x == id).count()));
+            let mut req = request();
+            req["rows"] = trained["rows"].clone();
+            req["pctm"] = json!({"profile":profile,"catalog":catalog});
+            for history in &queries {
+                for mask in 0..8 {
+                    let excluded: Vec<_> = (0..3)
+                        .filter(|i| mask & (1 << i) != 0)
+                        .map(|i| IDS[i])
+                        .collect();
+                    let eligible: Vec<_> = IDS
+                        .into_iter()
+                        .filter(|id| !history.contains(id) && !excluded.contains(id))
+                        .collect();
+                    for limit in 1..=3 {
+                        let query = json!({"history":history,"excluded":excluded,"limit":limit,"withScores":true});
+                        let scores = model.rank(&query.to_string())?;
+                        assert_eq!(scores, restored.rank(&query.to_string())?);
+                        let items = restored
+                            .recommend(history, &excluded, limit)
+                            .map_err(|e| e.to_string())?;
+                        let ids: Vec<_> = items.iter().map(|item| item.id).collect();
+                        assert_eq!(ids.len(), limit.min(eligible.len()));
+                        for (i, item) in items.iter().enumerate() {
+                            assert!(eligible.contains(&item.id) && !ids[..i].contains(&item.id));
+                            assert!(item.score.is_finite());
+                        }
+                        assert!(items.windows(2).all(|pair| pair[0].score >= pair[1].score));
+                        req["history"] = json!(history);
+                        req["excluded"] = json!(excluded);
+                        req["limit"] = json!(limit);
+                        assert_eq!(parsed(rank(&req.to_string()))?["items"], json!(ids));
+                        cases += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 42_120);
+    Ok(())
+}

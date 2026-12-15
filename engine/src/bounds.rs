@@ -16,3 +16,11 @@ pub fn valid_log_prior(items: usize, value: f32) -> bool {
     items != 0
         && crate::prior::valid_prior(items == 1, value == 0.0, value.is_finite() && value < 0.0)
 }
+
+pub(super) fn validate_id(id: &str) -> Result<(), String> {
+    if valid_id_len(id.len()) {
+        Ok(())
+    } else {
+        Err("item ID must contain 1 to 128 UTF-8 bytes".to_owned())
+    }
+}

@@ -92,6 +92,10 @@ fn exhaustive_log_evidence() {
     let mut worst = 0;
     for bits in (0..0x7f80_0000).chain([0x8000_0000]) {
         let x = f32::from_bits(bits);
+        let (power, reduced, correction) = reduce(x);
+        assert!((0.0..=128.0).contains(&power));
+        assert!((-0.3..=0.42).contains(&reduced));
+        assert!(correction.abs() <= f32::EPSILON);
         let actual = log_evidence(x);
         assert!(actual.is_finite() && actual >= 0.0, "input {bits:#x}");
         if x == 0.0 {

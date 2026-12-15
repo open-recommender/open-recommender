@@ -41,13 +41,7 @@ fn tie_key(id: &str) -> [u8; 32] {
     Sha256::digest(id.as_bytes()).into()
 }
 
-fn validate_id(id: &str) -> Result<(), String> {
-    if bounds::valid_id_len(id.len()) {
-        Ok(())
-    } else {
-        Err("item ID must contain 1 to 128 UTF-8 bytes".to_owned())
-    }
-}
+use bounds::validate_id;
 
 #[cfg(feature = "adapters")]
 /// Build one sparse model from chronologically ordered histories.

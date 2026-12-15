@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use super::{
     Pctm,
     budget::{self, MAX_SIZE, MIN_ITEM_SIZE},
-    codec::{MAX_SIZE_ERROR, Reader, append_u32},
+    codec::{MAX_SIZE_ERROR, Reader, append_u32, read_row},
 };
 use crate::{Profile, tie_key};
 
@@ -139,30 +139,4 @@ fn read_model(payload: &[u8]) -> Result<Pctm, &'static str> {
     }
     model.rebuild_order();
     Ok(model)
-}
-
-fn read_row(
-    reader: &mut Reader<'_>,
-    catalog_size: usize,
-    remaining_items: usize,
-) -> Result<super::Edges, &'static str> {
-    let count = reader.count()?;
-    if !budget::row_fits(reader.0.len(), remaining_items, count, catalog_size) {
-        return Err("invalid PCTM snapshot row size");
-    }
-    let mut row = Vec::new();
-    let mut previous = None;
-    for _ in 0..count {
-        let index = u32::from_le_bytes(reader.read()?);
-        let evidence = f32::from_le_bytes(reader.read()?);
-        if index as usize >= catalog_size || previous.is_some_and(|value| value >= index) {
-            return Err("invalid PCTM snapshot edge index");
-        }
-        if !crate::bounds::valid_evidence(evidence) {
-            return Err("invalid PCTM snapshot evidence");
-        }
-        row.push((index, evidence));
-        previous = Some(index);
-    }
-    Ok(row)
 }

@@ -158,3 +158,52 @@ fn row_cleanup() {
         }
     }
 }
+
+#[kani::proof]
+#[kani::unwind(10)]
+fn profile_names() {
+    let bytes: [u8; 7] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= bytes.len());
+    for byte in bytes.iter() {
+        kani::assume(*byte < 128);
+    }
+    let name = std::str::from_utf8(&bytes[..len]).unwrap();
+    let actual = name
+        .parse::<profile::Profile>()
+        .ok()
+        .map(profile::Profile::tag);
+    let names = ["ml1m", "ml20m", "beauty", "sports", "toys"];
+    let expected = names.iter().position(|s| *s == name);
+    assert_eq!(actual.map(usize::from), expected);
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+fn id_boundary() {
+    let len: usize = kani::any();
+    kani::assume(len <= 129);
+    let id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    assert_eq!(
+        bounds::validate_id(&id[..len]).is_ok(),
+        len != 0 && len < 129
+    );
+}
+
+#[path = "../engine/src/kernel/reduction.rs"]
+mod reduction;
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn reduction_basis() {
+    let active: usize = kani::any();
+    kani::assume(active < 9);
+    let mut weights = [0.0_f32; 9];
+    weights[active] = 1.0;
+    assert_eq!(reduction::weight_sum(&weights).to_bits(), 1.0_f32.to_bits());
+    let before = weights;
+    reduction::normalize(&mut weights);
+    for i in 0..9 {
+        assert_eq!(weights[i].to_bits(), before[i].to_bits());
+    }
+}
