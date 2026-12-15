@@ -19,11 +19,11 @@ impl Profile {
 
     #[expect(clippy::cast_precision_loss, reason = "bounded by 200 events")]
     pub(super) fn weights(self, length: usize) -> Vec<f32> {
-        let n = length.min(self.max_history());
-        let (head, decay) = match self {
-            Self::Beauty => (n, 0.6),
-            Self::Sports => (n.min(10), 0.7),
-            _ => (n.min(7), 0.6),
+        let (head, tail) = self.weight_segments(length);
+        let decay = if matches!(self, Self::Sports) {
+            0.7
+        } else {
+            0.6
         };
         let mut weights: Vec<_> = (0..head).map(|i| power(decay, i as f64)).collect();
         if !matches!(self, Self::Beauty) {
@@ -31,8 +31,8 @@ impl Profile {
             for w in &mut weights {
                 *w = 0.8 * *w / sum;
             }
-            if n > head {
-                weights.resize(n, tail_weight(n - head));
+            if tail > 0 {
+                weights.resize(head + tail, tail_weight(tail));
             } else {
                 normalize(&mut weights);
             }
@@ -86,4 +86,37 @@ fn normalize(weights: &mut [f32]) {
 )]
 fn tail_weight(tail: usize) -> f32 {
     ((1.0 - 0.8) / tail as f64) as f32
+}
+
+/// Check every kernel input reachable from a published profile, including empty histories.
+#[test]
+fn exhaustive_kernel_bounds() {
+    for (profile, width) in [
+        (Profile::Ml1m, 20),
+        (Profile::Ml20m, 10),
+        (Profile::Beauty, 10),
+        (Profile::Sports, 10),
+        (Profile::Toys, 20),
+    ] {
+        let distances = profile.distances();
+        assert_eq!(distances.len(), width);
+        assert_eq!(distances[0].to_bits(), 1.0_f32.to_bits());
+        assert!(distances.iter().all(|&d| d > 0.0 && d <= 1.0));
+        assert!(distances.windows(2).all(|pair| pair[0] > pair[1]));
+
+        let cap = profile.max_history();
+        for length in 0..=cap {
+            let weights = profile.weights(length);
+            assert_eq!(weights.len(), length);
+            assert!(weights.iter().all(|&w| w > 0.0 && w <= 1.0));
+            if length != 0 {
+                let sum: f64 = weights.iter().copied().map(f64::from).sum();
+                assert!(
+                    (sum - 1.0).abs() <= 4.0 * f64::from(f32::EPSILON),
+                    "{profile:?} length {length}, mass {sum}"
+                );
+            }
+        }
+        assert_eq!(profile.weights(usize::MAX), profile.weights(cap));
+    }
 }

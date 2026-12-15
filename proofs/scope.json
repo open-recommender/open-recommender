@@ -50,7 +50,7 @@
     ],
     "engine/src/kernel.rs::weights": [
       "tested",
-      "5b4fe37717874c3620edeabe1d1ac9fe81cc89ff0e94f3290f50b0dada7909bd"
+      "3d40c911919ae054fb5ebc03789a4ff39a8566a837a40f49df1071a76c5d6d51"
     ],
     "engine/src/lib.rs::rank": [
       "tested",
@@ -223,6 +223,10 @@
     "engine/src/profile.rs::try_from": [
       "tested",
       "a2141c58ed257c927faab3ec4edf7ba8bfdd0116bb077ef10cb4460c16aaccef"
+    ],
+    "engine/src/profile.rs::weight_segments": [
+      "bounded",
+      "2f8938132e02a0f725482c80097b59a3644be8e1fd178b8c506a5ca0e6a7c0c5"
     ],
     "engine/src/ranking.rs::index_rows": [
       "tested",

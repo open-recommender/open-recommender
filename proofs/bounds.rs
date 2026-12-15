@@ -80,6 +80,18 @@ fn profile_contract() {
     assert_eq!(profile.tau().to_bits(), tau.to_bits());
     assert_eq!(profile.popularity().to_bits(), popularity.to_bits());
     assert_eq!(profile.max_history(), history);
+
+    let len: usize = kani::any();
+    let (head, tail) = profile.weight_segments(len);
+    let max_head = match tag {
+        2 => 50,
+        3 => 10,
+        _ => 7,
+    };
+    assert_eq!(head + tail, len.min(history));
+    assert_eq!(head, len.min(max_head));
+    assert_eq!(tail > 0, len > max_head && tag != 2);
+    assert!(head <= 50 && tail <= 193);
 }
 
 #[path = "../engine/src/sampling.rs"]
