@@ -64,6 +64,8 @@ jobs:
           for harness in query_bounds score_bits encode_budget decode_budget profile_contract; do
             kani proofs/bounds.rs --exact --harness "$harness"
           done
+          kani proofs/transitions.rs --exact --harness successor_window
+          kani proofs/transitions.rs --exact --harness repeat_support
       - name: Verify production predicates with Anneal
         shell: bash
         run: |

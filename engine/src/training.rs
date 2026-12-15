@@ -1,6 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::{Model, PctmError, Row, WINDOW, profile::Profile, tie_key, validate_id};
+use crate::{
+    Model, PctmError, Row,
+    profile::Profile,
+    tie_key,
+    transitions::{Evidence, WINDOW, successors},
+    validate_id,
+};
 
 #[cfg(feature = "adapters")]
 #[derive(serde::Deserialize)]
@@ -10,29 +16,6 @@ pub(super) struct Request {
     pub(super) min_support: usize,
     pub(super) width: usize,
     pub(super) profile: Option<Profile>,
-}
-
-/// Accumulate at each distance before weighting, independent of viewer order.
-#[derive(Clone, Default)]
-struct Evidence {
-    contributions: [f64; WINDOW],
-    last_user: Option<usize>,
-    support: usize,
-}
-
-impl Evidence {
-    #[expect(clippy::cast_precision_loss, reason = "distance is in 1..=20")]
-    fn add(&mut self, user: usize, offset: usize, legacy: bool) {
-        self.contributions[offset] += if legacy {
-            1.0 / (offset + 1) as f64
-        } else {
-            1.0
-        };
-        if self.last_user != Some(user) {
-            self.last_user = Some(user);
-            self.support += 1;
-        }
-    }
 }
 
 type Occurrence = (usize, usize);
@@ -70,10 +53,11 @@ fn accumulate(
 ) -> Vec<(usize, f64, usize)> {
     let mut touched = Vec::new();
     for &(user, position) in occurrences {
-        let following = histories[user][position + 1..]
+        let width = distances.map_or(WINDOW, <[f32]>::len);
+        for (offset, &target) in successors(&histories[user], position, width)
             .iter()
-            .take(distances.map_or(WINDOW, <[f32]>::len));
-        for (offset, &target) in following.enumerate() {
+            .enumerate()
+        {
             let pair = &mut evidence[target];
             if pair.support == 0 {
                 touched.push(target);

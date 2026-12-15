@@ -13,6 +13,7 @@ mod profile;
 mod ranking;
 mod selection;
 mod training;
+mod transitions;
 
 pub use pctm::{Pctm, PctmError, Recommendation};
 pub use profile::Profile;
@@ -21,8 +22,6 @@ use sha2::{Digest, Sha256};
 
 #[cfg(all(feature = "adapters", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::wasm_bindgen;
-
-const WINDOW: usize = 20;
 
 type Row<I> = (I, Vec<(I, f64)>);
 

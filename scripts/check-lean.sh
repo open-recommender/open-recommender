@@ -25,3 +25,4 @@ check() {
 }
 
 check Selection Selection.topK
+check Training Training.counts

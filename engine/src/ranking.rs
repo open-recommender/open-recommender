@@ -3,10 +3,12 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Row, WINDOW,
+    Row,
     pctm::{Catalog, Pctm},
     selection::select,
-    tie_key, validate_id,
+    tie_key,
+    transitions::WINDOW,
+    validate_id,
 };
 
 #[derive(Deserialize)]
