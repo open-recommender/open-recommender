@@ -1,4 +1,7 @@
 //! Little-endian fields shared by the v1 snapshot writer and reader.
+// Standalone Kani harnesses compile without the Rust 2021 prelude.
+use std::convert::{TryFrom, TryInto};
+
 pub(super) const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds 64 MiB";
 
 pub(super) fn append_u32(bytes: &mut Vec<u8>, value: usize) -> Result<(), &'static str> {
