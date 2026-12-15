@@ -14,7 +14,7 @@ use std::{
 
 #[cfg(feature = "adapters")]
 use crate::Row;
-use crate::{profile::Profile, selection::select, training, validate_id};
+use crate::{profile::Profile, training, validate_id};
 
 #[cfg(all(feature = "adapters", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -216,23 +216,13 @@ impl Pctm {
                 .take(limit)
                 .map(|id| (id, self.prior(id))),
         );
-        let order = |a: &(usize, f32), b: &(usize, f32)| order::compare(a.0, a.1, b.0, b.1);
-        if ranked.len() > limit {
-            ranked.select_nth_unstable_by(limit, order);
-            ranked.truncate(limit);
-        }
-        ranked.sort_unstable_by(order);
-        let mut output = [0; 50];
-        let ids = select(
-            ranked.iter().map(|pair| pair.0),
-            &mut output[..limit],
-            |id| blocked.contains(&id),
-        );
-        Ok(ids
+        // Each touched ID occurs once in the map. The prior stream is a
+        // permutation of the catalog with touched and blocked IDs removed.
+        Ok(order::sparse_top(&mut ranked, limit)
             .iter()
-            .map(|&id| Recommendation {
+            .map(|&(id, score)| Recommendation {
                 id: &self.catalog[id],
-                score: scores.get(&id).copied().unwrap_or_default() + self.prior(id),
+                score,
             })
             .collect())
     }
@@ -353,15 +343,16 @@ impl Pctm {
             return Err(PctmError::InvalidLimit);
         }
         if !self.prior_order.is_empty()
-            && history
-                .iter()
-                .rev()
-                .take(self.profile.max_history())
-                .filter_map(|id| self.index.get(id.as_ref()))
-                .filter_map(|&id| self.rows[id].as_ref())
-                .map(Vec::len)
-                .sum::<usize>()
-                < self.catalog.len() / 4
+            && budget::prefer_sparse(
+                self.catalog.len(),
+                history
+                    .iter()
+                    .rev()
+                    .take(self.profile.max_history())
+                    .filter_map(|id| self.index.get(id.as_ref()))
+                    .filter_map(|&id| self.rows[id].as_ref())
+                    .map(Vec::len),
+            )
         {
             return self.sparse(history, excluded, limit);
         }

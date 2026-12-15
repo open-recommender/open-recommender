@@ -114,11 +114,11 @@
     ],
     "engine/src/pctm.rs::recommend_items": [
       "tested",
-      "45eef81a19ceeaa55260c586ec2af3f9fb50f20e42c1ab78fc09016408a3b396"
+      "f674d640ce5d52dfc8268a58c434f5c5ef5a86abc751ae8ab903dd57bd5a05fa"
     ],
     "engine/src/pctm.rs::sparse": [
       "tested",
-      "ff24fd17e927f1e537a4a5718185587eed344b367369434b9fb776b5988cadc9"
+      "4a87c5fa2a115571cabe49fdf535b0a0799deb21462501819cb4eb5495f02920"
     ],
     "engine/src/pctm.rs::visit": [
       "tested",
@@ -127,6 +127,10 @@
     "engine/src/pctm/budget.rs::append_row": [
       "bounded",
       "6d8fd1576bb8615cf2479bde40512324b17472e3c233ba966f1f2ddbcdd412e2"
+    ],
+    "engine/src/pctm/budget.rs::prefer_sparse": [
+      "bounded",
+      "cf19fcdfb4f0f9497d8ee92006a29d760102e62bd1658f3d94994ae82ada21c4"
     ],
     "engine/src/pctm/budget.rs::row_fits": [
       "bounded",
@@ -155,6 +159,10 @@
     "engine/src/pctm/order.rs::compare": [
       "bounded",
       "166f38c58d9c21fd52976b82d0e94130fd28e3b9fee9afdc6e8580593dae068c"
+    ],
+    "engine/src/pctm/order.rs::sparse_top": [
+      "tested",
+      "0fd759a846fdf4025dd067cffa4cf2c8c3bb0e4b0774f5ab6076bcb8051303bf"
     ],
     "engine/src/pctm/order.rs::top": [
       "bounded",
@@ -326,6 +334,7 @@
     "proofs/bounds.rs::sampler_injective",
     "proofs/bounds.rs::sampler_slots",
     "proofs/bounds.rs::score_bits",
+    "proofs/bounds.rs::sparse_budget",
     "proofs/codec.rs::snapshot_edges",
     "proofs/codec.rs::truncated_word",
     "proofs/codec.rs::word_round_trip",

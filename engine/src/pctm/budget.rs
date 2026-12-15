@@ -18,3 +18,16 @@ pub fn row_fits(bytes: usize, remaining: usize, edges: usize, items: usize) -> b
     }
     edges <= (bytes - remaining * MIN_ITEM_SIZE) / EDGE_SIZE
 }
+
+/// Sparse ranking pays for every visited edge. Stop at the first row
+/// that consumes the remaining budget, without summing unbounded widths.
+pub fn prefer_sparse(items: usize, widths: impl Iterator<Item = usize>) -> bool {
+    let mut remaining = items / 4;
+    for width in widths {
+        if width >= remaining {
+            return false;
+        }
+        remaining -= width;
+    }
+    remaining > 0
+}

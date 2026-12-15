@@ -207,3 +207,20 @@ fn reduction_basis() {
         assert_eq!(weights[i].to_bits(), before[i].to_bits());
     }
 }
+
+#[kani::proof]
+#[kani::unwind(6)]
+fn sparse_budget() {
+    let items: usize = kani::any();
+    let rows: [usize; 4] = kani::any();
+    let count: usize = kani::any();
+    kani::assume(count <= rows.len());
+    let mut total = 0_u128;
+    for i in 0..count {
+        total += rows[i] as u128;
+    }
+    assert_eq!(
+        budget::prefer_sparse(items, rows[..count].iter().copied()),
+        total < (items / 4) as u128
+    );
+}
