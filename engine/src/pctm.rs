@@ -183,9 +183,11 @@ impl Pctm {
         history: &[S],
         excluded: &[S],
         limit: usize,
+        edges: usize,
     ) -> Result<Vec<Recommendation<'_>>, PctmError> {
-        let mut blocked = HashSet::new();
-        let mut scores = HashMap::new();
+        let mut blocked = HashSet::with_capacity(history.len().min(self.profile.max_history()));
+        // Repeated rows may touch the same IDs. Bound speculative allocation.
+        let mut scores = HashMap::with_capacity(edges.min(1024));
         self.visit(
             history,
             excluded,
@@ -343,7 +345,7 @@ impl Pctm {
             return Err(PctmError::InvalidLimit);
         }
         if !self.prior_order.is_empty()
-            && budget::prefer_sparse(
+            && let Some(edges) = budget::sparse_edges(
                 self.catalog.len(),
                 history
                     .iter()
@@ -354,7 +356,7 @@ impl Pctm {
                     .map(Vec::len),
             )
         {
-            return self.sparse(history, excluded, limit);
+            return self.sparse(history, excluded, limit, edges);
         }
         let mut blocked = vec![false; self.catalog.len()];
         let mut scores = vec![0.0; self.catalog.len()];
@@ -446,12 +448,14 @@ mod parity {
                         .map(|r| (r.id.to_owned(), r.score.to_bits()))
                         .collect();
                     model.prior_order.clone_from(&order);
-                    let actual: Vec<_> = model
-                        .sparse(&history, &excluded, limit)?
-                        .iter()
-                        .map(|r| (r.id.to_owned(), r.score.to_bits()))
-                        .collect();
-                    assert_eq!(actual, expected);
+                    for edges in [0, 10, usize::MAX] {
+                        let actual: Vec<_> = model
+                            .sparse(&history, &excluded, limit, edges)?
+                            .iter()
+                            .map(|r| (r.id.to_owned(), r.score.to_bits()))
+                            .collect();
+                        assert_eq!(actual, expected);
+                    }
                     model.prior_order.clear();
                 }
             }

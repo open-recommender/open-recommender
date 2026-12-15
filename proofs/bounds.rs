@@ -220,7 +220,7 @@ fn sparse_budget() {
         total += rows[i] as u128;
     }
     assert_eq!(
-        budget::prefer_sparse(items, rows[..count].iter().copied()),
-        total < (items / 4) as u128
+        budget::sparse_edges(items, rows[..count].iter().copied()).map(|n| n as u128),
+        (total < (items / 4) as u128).then_some(total)
     );
 }

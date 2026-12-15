@@ -118,11 +118,11 @@
     ],
     "engine/src/pctm.rs::recommend_items": [
       "tested",
-      "f674d640ce5d52dfc8268a58c434f5c5ef5a86abc751ae8ab903dd57bd5a05fa"
+      "e9c342150dea12f2deff1952c372bd93e0e65e82c5662cee3de4940a1d8cea1f"
     ],
     "engine/src/pctm.rs::sparse": [
       "tested",
-      "4a87c5fa2a115571cabe49fdf535b0a0799deb21462501819cb4eb5495f02920"
+      "f265c28c5dcc687386d9895fe6e2f1944b8e55eeb3851190c71d25287273748d"
     ],
     "engine/src/pctm.rs::visit": [
       "tested",
@@ -132,13 +132,13 @@
       "bounded",
       "6d8fd1576bb8615cf2479bde40512324b17472e3c233ba966f1f2ddbcdd412e2"
     ],
-    "engine/src/pctm/budget.rs::prefer_sparse": [
-      "bounded",
-      "cf19fcdfb4f0f9497d8ee92006a29d760102e62bd1658f3d94994ae82ada21c4"
-    ],
     "engine/src/pctm/budget.rs::row_fits": [
       "bounded",
       "e92ee97bc9b366af6a5826de4a29717a67bf9290fcc66924d29fd950d44c5c48"
+    ],
+    "engine/src/pctm/budget.rs::sparse_edges": [
+      "bounded",
+      "9b3b99daae280f6a595b7ae28947d6e5594fb405017732364355675d46948b49"
     ],
     "engine/src/pctm/codec.rs::append_u32": [
       "bounded",
