@@ -66,6 +66,7 @@ jobs:
           done
           kani proofs/transitions.rs --exact --harness successor_window
           kani proofs/transitions.rs --exact --harness repeat_support
+          kani proofs/order.rs --exact --harness score_order
       - name: Verify production predicates with Anneal
         shell: bash
         run: |

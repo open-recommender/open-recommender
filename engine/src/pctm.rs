@@ -1,6 +1,7 @@
 //! Full-catalogue Probabilistic Collaborative Transition Model (PCTM).
 
 mod budget;
+mod order;
 #[cfg(all(feature = "adapters", any(test, target_arch = "wasm32")))]
 pub(crate) mod serving;
 mod snapshot;
@@ -122,24 +123,24 @@ impl Pctm {
 
     fn rebuild_order(&mut self) {
         let mut order: Vec<_> = (0..self.catalog.len()).collect();
-        order.sort_unstable_by(|&a, &b| self.prior(b).total_cmp(&self.prior(a)).then(a.cmp(&b)));
+        order.sort_unstable_by(|&a, &b| order::compare(a, self.prior(a), b, self.prior(b)));
         self.prior_order = order;
     }
 
-    fn sparse<S: AsRef<str>>(
+    // Both paths validate the same IDs and visit evidence in the same order.
+    fn visit<S: AsRef<str>>(
         &self,
         history: &[S],
         excluded: &[S],
-        limit: usize,
-    ) -> Result<Vec<Recommendation<'_>>, PctmError> {
-        let mut blocked = HashSet::new();
+        mut block: impl FnMut(usize),
+        mut add: impl FnMut(usize, f32),
+    ) -> Result<(), PctmError> {
         for id in history.iter().chain(excluded).map(AsRef::as_ref) {
             validate_id(id).map_err(|_| PctmError::InvalidItemId)?;
             if let Some(&i) = self.index.get(id) {
-                blocked.insert(i);
+                block(i);
             }
         }
-        let mut scores = HashMap::new();
         for (weight, source) in self
             .profile
             .weights(history.len())
@@ -151,10 +152,31 @@ impl Pctm {
                     .as_ref()
                     .ok_or(PctmError::InvalidModel("missing history row"))?
                 {
-                    *scores.entry(id).or_insert(0.0_f32) += weight * evidence;
+                    add(id, weight * evidence);
                 }
             }
         }
+        Ok(())
+    }
+
+    fn sparse<S: AsRef<str>>(
+        &self,
+        history: &[S],
+        excluded: &[S],
+        limit: usize,
+    ) -> Result<Vec<Recommendation<'_>>, PctmError> {
+        let mut blocked = HashSet::new();
+        let mut scores = HashMap::new();
+        self.visit(
+            history,
+            excluded,
+            |i| {
+                blocked.insert(i);
+            },
+            |id, value| {
+                *scores.entry(id).or_insert(0.0_f32) += value;
+            },
+        )?;
         // Untouched items retain their prior order. Any beyond the first k
         // eligible ones already lose to k peers, even before merging the lists.
         let mut ranked = Vec::with_capacity(scores.len() + limit);
@@ -175,7 +197,7 @@ impl Pctm {
                 .take(limit)
                 .map(|id| (id, self.prior(id))),
         );
-        let order = |a: &(usize, f32), b: &(usize, f32)| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0));
+        let order = |a: &(usize, f32), b: &(usize, f32)| order::compare(a.0, a.1, b.0, b.1);
         if ranked.len() > limit {
             ranked.select_nth_unstable_by(limit, order);
             ranked.truncate(limit);
@@ -321,28 +343,13 @@ impl Pctm {
             return self.sparse(history, excluded, limit);
         }
         let mut blocked = vec![false; self.catalog.len()];
-        for id in history.iter().chain(excluded).map(AsRef::as_ref) {
-            validate_id(id).map_err(|_| PctmError::InvalidItemId)?;
-            if let Some(&i) = self.index.get(id) {
-                blocked[i] = true;
-            }
-        }
         let mut scores = vec![0.0; self.catalog.len()];
-        for (weight, source) in self
-            .profile
-            .weights(history.len())
-            .into_iter()
-            .zip(history.iter().rev())
-        {
-            if let Some(&i) = self.index.get(source.as_ref()) {
-                let row = self.rows[i]
-                    .as_ref()
-                    .ok_or(PctmError::InvalidModel("missing history row"))?;
-                for &(id, evidence) in row {
-                    scores[id] += weight * evidence;
-                }
-            }
-        }
+        self.visit(
+            history,
+            excluded,
+            |i| blocked[i] = true,
+            |id, value| scores[id] += value,
+        )?;
         // Also score items with zero transition counts. They can win after correction.
         for (value, prior) in scores.iter_mut().zip(&self.log_popularity) {
             *value += self.profile.popularity() * prior;
@@ -354,8 +361,7 @@ impl Pctm {
         let order = |a: &usize, b: &usize| {
             blocked[*a]
                 .cmp(&blocked[*b])
-                .then(scores[*b].total_cmp(&scores[*a]))
-                .then(a.cmp(b))
+                .then(order::compare(*a, scores[*a], *b, scores[*b]))
         };
         if ids.len() > limit {
             ids.select_nth_unstable_by(limit, order);

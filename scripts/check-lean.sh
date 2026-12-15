@@ -26,3 +26,6 @@ check() {
 
 check Selection Selection.topK
 check Training Training.counts
+
+check Sparse Sparse.scores
+check Sparse Sparse.truncate
