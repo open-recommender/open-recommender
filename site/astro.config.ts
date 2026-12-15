@@ -12,8 +12,10 @@ function guide(name: string, label: string, ko: string) {
 }
 
 export default defineConfig({
+  site: pages
+    ? 'https://open-recommender.github.io'
+    : (process.env['SITE_URL'] ?? 'http://localhost:4321'),
   ...(pages && {
-    site: 'https://open-recommender.github.io',
     base: '/open-recommender',
     trailingSlash: 'always',
   }),

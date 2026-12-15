@@ -3,6 +3,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = 'site/dist'
+const origin = new URL(process.env['SITE_URL'] ?? 'http://localhost:4321').origin
+const sitemap = readFileSync(join(root, 'sitemap-index.xml'), 'utf8')
+assert.ok(sitemap.includes(`<loc>${origin}/sitemap-0.xml</loc>`), 'Unexpected sitemap origin')
 assert.ok(!existsSync(join(root, 'demo.json')), 'Research data in public build')
 
 const modules = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((file) =>

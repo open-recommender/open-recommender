@@ -153,7 +153,7 @@ export ADMIN_KEY=$(openssl rand -hex 32)
 pnpm start
 ```
 
-The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. We use the unmodified npm package. Its type declarations reference three missing builder types. `pnpm check` accepts only the [exact three upstream diagnostics](scripts/check-server-types.ts) while checking all other declarations. Running `tsc --noEmit` directly reports those three errors.
+The server uses Drizzle ORM with Node’s built-in SQLite driver, `pg` for PostgreSQL and `mysql2` for MySQL and MariaDB. We pin the 1.0.0-rc.6 release candidate for `node:sqlite` support. We use the unmodified npm package. Its type declarations reference three missing builder types. `pnpm check` accepts only the [exact three upstream diagnostics](scripts/check-server-types.ts) while checking the other server declarations. Running `tsc --noEmit` directly reports those three errors.
 
 By default the development server binds to `127.0.0.1:8787` and stores data in `recommender.sqlite`. Stop any Docker instance using this port first.
 
@@ -192,6 +192,10 @@ DB_PATH=/new/path/restored.sqlite node scripts/snapshot.ts restore /safe/path/ba
 Use a fresh path on a filesystem that supports hard links for each output. Restore the single snapshot file directly from read-only storage if needed. The snapshot contains private data and project secrets. Protect it, apply deletion requests made after the backup, and verify the restored database in isolation before switching `DB_PATH`. Rotating the environment keys requires a restart.
 
 ## Check changes
+
+`pnpm check` runs TypeScript 7 across the workspace and checks Astro templates with `astro check`. The Astro checker requires TypeScript 6 in the site workspace. The site uses Astro’s default `skipLibCheck` for declaration files.
+
+The full demo build targets the local preview at `http://localhost:4321`. Set `SITE_URL` to the deployment origin before running `pnpm build:site` for another host. The documentation build always uses the GitHub Pages URL.
 
 ```sh
 cargo test --locked --workspace
