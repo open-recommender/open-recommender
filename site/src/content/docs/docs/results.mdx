@@ -21,16 +21,19 @@ We asked two kinds of recommender to guess what each of 19,183 returning viewers
 
 Hit@10 is the share of viewers whose next video appeared anywhere in the ten suggestions. NDCG@10 also rewards putting that video higher on the list. The gain in Hit@10 was 1.29 percentage points. These tests use past watches. Measuring changes in clicks or watch time would require an experiment with live viewers.
 
-## When popularity won
+## When simpler methods won
 
 On MovieLens 100K we used the order of ratings and ignored their values. We trained on 79,999 earlier ratings and predicted each user’s first movie rated after the cutoff. Of 301 users, 192 had no previous history and three rated a movie outside the training catalog.
 
-| Ranking                    | Hits among 106 users | Hit@10 | Distinct films recommended |
-| -------------------------- | -------------------: | -----: | -------------------------: |
-| Training-period popularity |                    9 |  8.49% |                         76 |
-| PCTM                       |                    7 |  6.60% |                        532 |
+| Ranking                    | Hits among 106 users | Hit@10 | NDCG@10 | Distinct films recommended |
+| -------------------------- | -------------------: | -----: | ------: | -------------------------: |
+| Last-item transitions      |                   10 |  9.43% | 0.04197 |                        386 |
+| Training-period popularity |                    9 |  8.49% | 0.04746 |                         76 |
+| PCTM                       |                    7 |  6.60% | 0.03427 |                        532 |
 
-PCTM suggested a wider range of films but missed two more targets. The sample is small and rating order may differ from viewing order. Python, Rust and Node agreed on all 106 ordered lists and 1,060 scores. Spotify’s original implementation matched every rank and score on Linux x86-64. On macOS ARM64 it returned the same rankings, but 16 scores differed at the float32 bit level.
+The transition baseline ranks films by how often people rated them immediately after the last film in the query. Popularity breaks ties. Transitions found the most targets, while popularity led on NDCG@10, which rewards higher ranks.
+
+Compared with popularity, PCTM suggested more distinct films but missed two more targets. The sample is small and rating order may differ from viewing order. Python, Rust and Node agreed on all 106 ordered lists and 1,060 scores. Spotify’s original implementation matched every rank and score on Linux x86-64. On macOS ARM64 it returned the same rankings, but 16 scores differed at the float32 bit level.
 
 [Recorded results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/movielens.json) · [MovieLens 100K source and terms](https://grouplens.org/datasets/movielens/100k/)
 
@@ -48,6 +51,17 @@ The v0.7 server returned ten recommendations from 10,000 items **within 6.97 ms 
 One Apple M4 Pro served 1,000 synthetic users with 20,000 interactions. Each run measured 1,000 requests at concurrency four after 100 warmups. Each cell shows the median of three runs per version. Timings include authentication and database reads and writes. Network latency and data distribution can change the results.
 
 Each open store caches one catalog up to 2 MiB. It reuses a transition row only when its contents and signature still match the database. The row cache resets above 4 MiB of payloads or 16,384 rows. These limits measure input data, not total memory. [Method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#http-response-time) · [Raw measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/http.json)
+
+## What happens with ten times as many events?
+
+Each synthetic user made 50 random selections from 50,000 items. These are medians of three runs per size on an Apple M4 Pro using the native Rust engine.
+
+| Events     |     Fit |  Peak RSS | Top ten p95 (1 event) | Top ten p95 (50 events) |
+| ---------- | ------: | --------: | --------------------: | ----------------------: |
+| 1 million  | 0.355 s |   223 MiB |                 16 µs |                  100 µs |
+| 10 million | 4.286 s | 1,983 MiB |                119 µs |                  239 µs |
+
+Peak memory includes input histories. Query times use a fitted model and exclude database and HTTP time. Memory depends on how often transitions repeat. [Method and raw data](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#scaling-by-event-count)
 
 ## v0.23
 

@@ -18,6 +18,12 @@
     "ndcgAt10": 0.04746027264184076,
     "distinctRecommended": 76
   },
+  "nextItem": {
+    "hits": 10,
+    "hitAt10": 0.09433962264150944,
+    "ndcgAt10": 0.04196875749556225,
+    "distinctRecommended": 386
+  },
   "pctm": {
     "hits": 7,
     "hitAt10": 0.0660377358490566,
