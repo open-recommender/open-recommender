@@ -23,6 +23,16 @@ jobs:
           persist-credentials: false
       - run: bash scripts/check-proof-scope.sh
       - run: rustfmt --edition 2024 --check proofs/*.rs
+      - name: Check general Lean contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/lean.tar.zst"
+          curl -fsSL --retry 3 https://github.com/leanprover/lean4/releases/download/v4.29.0/lean-4.29.0-linux.tar.zst -o "$archive"
+          echo "089f7e513ed3e9436d191f4986330c0b53809c86b5997f5eb7f25550c374fa48  $archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/lean" --strip-components=1 --exclude='*.a' --exclude='*.ilean' --exclude='*/src/*'
+          PATH="$RUNNER_TEMP/lean/bin:$PATH" bash scripts/check-lean.sh
       - name: Verify PCTM score equivalence over the reals
         shell: bash
         run: |

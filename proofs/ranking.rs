@@ -10,16 +10,20 @@ mod selection;
 fn ranking_contract() {
     let candidates: [u16; 4] = kani::any();
     let excluded: [u16; 2] = kani::any();
-    let limit = usize::from(kani::any::<u8>());
+    let limit: usize = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= candidates.len());
     let mut buffer = [0u16; 4];
-    let result = selection::select(candidates, &mut buffer[..limit.min(4)], |id| {
-        excluded[0] == id || excluded[1] == id
-    });
+    let result = selection::select(
+        candidates[..len].iter().copied(),
+        &mut buffer[..limit.min(4)],
+        |id| excluded[0] == id || excluded[1] == id,
+    );
 
     // Compute each item's unique rank from the input prefix, independently
     // of the output. Exact prefix equality implies eligibility and uniqueness.
     let mut eligible = 0;
-    for i in 0..4 {
+    for i in 0..len {
         let id = candidates[i];
         let mut first = true;
         for j in 0..i {
