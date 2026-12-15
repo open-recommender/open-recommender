@@ -44,7 +44,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends z3
           z3 -T:10 proofs/pctm.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
           z3 -T:10 proofs/embedded.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
-          z3 -T:10 proofs/catalog.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
+          z3 -T:10 proofs/catalog.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\nsat\nunsat\n') -
           z3 -T:10 proofs/frequencies.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
       - name: Verify binary32 scoring and sweep log evidence
         shell: bash
@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for harness in query_bounds score_bits encode_budget decode_budget profile_contract; do
+          for harness in query_bounds score_bits encode_budget decode_budget profile_contract nonzero_sampler; do
             kani proofs/bounds.rs --exact --harness "$harness"
           done
           kani proofs/transitions.rs --exact --harness successor_window

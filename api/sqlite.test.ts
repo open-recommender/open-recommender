@@ -19,7 +19,7 @@ import { test, type TestContext } from 'node:test'
 import { loadEngine, type Engine } from '../runtime/engine.ts'
 import { openHttpSqlite, openSqlite } from './sqlite.ts'
 import { DAY } from './store.ts'
-import { CatalogCache } from './ranking.ts'
+import { CatalogCache, rankModel } from './ranking.ts'
 import { signWith } from './policy.ts'
 
 const NOW = Date.parse('2026-12-13T00:00:00Z')
@@ -370,7 +370,68 @@ await test('restore a v1 backup into a fresh file, invalidate truncated rows and
   assert.deepEqual(copy.recommend(query, NOW), response)
 })
 
-await test('reuse only the signed catalogue, across users but never versions or projects', (t) => {
+await test('warm rows still require current content, signatures and membership', (t) => {
+  const { open, path } = database(t)
+  const batches: number[] = []
+  const store = open('P', {
+    ...engine,
+    rank(input, prepared) {
+      batches.push(input.rows.length)
+      return engine.rank(input, prepared)
+    },
+  })
+  store.track(interaction('A'), NOW)
+  store.track(interaction('B', 3, 'another'), NOW)
+  store.train(NOW)
+  const first = store.recommend(query, NOW)
+  assert.deepEqual(store.recommend(query, NOW), first)
+  assert.deepEqual(batches, [1, 0])
+  using db = new DatabaseSync(path)
+  db.exec('CREATE TEMP TABLE original AS SELECT * FROM model')
+  for (const mutation of [
+    "UPDATE model SET checksum='invalid'",
+    "UPDATE model SET payload='corrupted'",
+    "DELETE FROM model WHERE source='A'",
+  ]) {
+    db.exec(mutation)
+    assert.throws(() => store.recommend(query, NOW), { code: 'unavailable' })
+    db.exec('DELETE FROM model; INSERT INTO model SELECT * FROM original')
+    assert.deepEqual(store.recommend(query, NOW), first)
+  }
+  assert.equal(store.status(NOW).usage.recommendations, 5)
+})
+
+await test('a new valid signature replaces resident evidence and oversized rows are transient', () => {
+  const cache = new CatalogCache()
+  const hash = signWith('test')
+  const payload = '[["a",1],["b",1],["c",1]]'
+  const verified = cache.read(engine, hash, 1, {
+    payload,
+    checksum: hash('ml1m-catalog', 1, payload),
+  })
+  function top(data: string) {
+    const checksum = hash('ml1m-row', 1, 'a', data)
+    return rankModel(engine, hash, {
+      version: 1,
+      history: ['a'],
+      excluded: ['a'],
+      limit: 1,
+      verified,
+      records: [{ source: 'a', payload: data, checksum }],
+    }).items
+  }
+  try {
+    assert.deepEqual(top('[["b",1]]'), ['b'])
+    assert.deepEqual(top('[["c",1]]'), ['c'])
+    assert.deepEqual(top(' '.repeat(4 * 1024 * 1024) + '[["b",1]]'), ['b'])
+    assert.equal(verified.resident?.entries.size, 0)
+    assert.deepEqual(top('[["c",1]]'), ['c'])
+  } finally {
+    cache.clear()
+  }
+})
+
+await test('reuse the signed catalogue, across users but never versions or projects', (t) => {
   const { open } = database(t)
   let built = 0
   let freed = 0
@@ -453,7 +514,10 @@ await test('oversized catalogues take the stateless path and release a previous 
   }
   try {
     assert.ok(read(2).prepared)
-    assert.equal(read(50001).prepared, undefined)
+    assert.ok(read(50001).prepared)
+    assert.ok(read(100000).prepared)
+    assert.ok(read(100001).prepared)
+    assert.equal(read(200000).prepared, undefined)
     assert.equal(read(20000, 'a'.repeat(110)).prepared, undefined)
     assert.ok(read(2).prepared)
   } finally {

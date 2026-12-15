@@ -13,6 +13,8 @@ mod prior;
 mod profile;
 #[cfg(feature = "adapters")]
 mod ranking;
+#[cfg(all(feature = "adapters", any(test, target_arch = "wasm32")))]
+mod sampling;
 mod selection;
 mod training;
 mod transitions;
