@@ -2,9 +2,14 @@ import type { Hash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
+import type { InteractionEvent } from '../api/store.ts'
 import { parseInteraction } from '../api/input.ts'
 
 export class InputError extends Error {}
+
+export function sameInteraction(a: InteractionEvent, b: InteractionEvent) {
+  return a.userId === b.userId && a.itemId === b.itemId && a.occurredAt === b.occurredAt
+}
 
 // Decode strictly across chunk boundaries. Replacement characters can merge distinct IDs.
 async function* decode(source: AsyncIterable<Buffer>, digest?: Hash) {

@@ -1,5 +1,19 @@
 # Predicting the next watch
 
+## Selecting offline baselines
+
+Build with `pnpm build:engine` and run `node benchmarks/offline.ts`. Copy the script to a checkout of `88608e0` to measure the previous implementation. Each case has 10,000 synthetic users and 100,000 events. The timed step groups and sorts histories, builds daily, weekly and last-item baselines and selects one on a validation split. It excludes file input, PCTM training, paired resampling and HTTP.
+
+Medians in milliseconds on an Apple M4 Pro with Node 26.15.0, three warmups and 11 timed runs. Both revisions returned identical selection reports for all three cases.
+
+|  Items | Previous | Current |
+| -----: | -------: | ------: |
+|    100 |   38.103 |  28.528 |
+|  1,000 |   43.012 |  32.396 |
+| 10,000 |   75.640 |  52.605 |
+
+These timings include both the TypeScript changes and batched Rust tie keys. The Wasm module grew from 526,446 to 529,749 bytes.
+
 ## Serving signed rows
 
 Build the engine with `pnpm build:engine` and run `node benchmarks/serving.ts`. Copy the same script into a checkout of `3522d56` for the baseline. All four result digests matched on an Apple M4 Pro with Node 26.15.0.

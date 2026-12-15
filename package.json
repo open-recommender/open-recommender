@@ -67,6 +67,7 @@
         "entry": [
           "benchmarks/compare.ts",
           "benchmarks/embedded.ts",
+          "benchmarks/offline.ts",
           "benchmarks/scale.ts",
           "benchmarks/storage.ts",
           "benchmarks/serving.ts",

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { hash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,8 +9,16 @@ import { fileURLToPath } from 'node:url'
 import { validate } from '../scripts/baselines.ts'
 import { paired } from '../scripts/paired.ts'
 
-import { initSync } from '../engine/dist/engine.js'
+import { baseline_keys, initSync } from '../engine/dist/engine.js'
 initSync({ module: readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)) })
+
+void test('offline tie keys match Node SHA-256 in input order', () => {
+  const ids = ['a', '한글', '😀', 'a', 'a ', '\uE000', '𐀀', 'e\u0301', 'é']
+  const expected = Buffer.concat(ids.map((id) => hash('sha256', id, 'buffer')))
+  assert.deepEqual(Buffer.from(baseline_keys(JSON.stringify(ids))), expected)
+  assert.equal(baseline_keys('[]').length, 0)
+  assert.throws(() => baseline_keys('[1]'))
+})
 
 const cutoff = '2026-12-13T00:00:00Z'
 const script = fileURLToPath(new URL('../scripts/compare.ts', import.meta.url))
@@ -330,9 +339,15 @@ void test('invalid timestamps, malformed rows and conflicting IDs never echo the
   const broken = run(['{"userId":"private-'])
   assert.equal(broken.status, 1)
   assert.match(broken.stderr, /line 1/u)
-  const conflict = run([line('viewer', 'A', -1, 'x'), line('viewer', 'B', 0, 'x')])
-  assert.equal(conflict.status, 1)
-  assert.match(conflict.stderr, /line 2/u)
+  for (const changed of [
+    line('viewer', 'B', -1, 'x'),
+    line('other', 'A', -1, 'x'),
+    line('viewer', 'A', 0, 'x'),
+  ]) {
+    const conflict = run([line('viewer', 'A', -1, 'x'), changed])
+    assert.equal(conflict.status, 1)
+    assert.match(conflict.stderr, /line 2/u)
+  }
   const stdin = run([line('viewer', 'A', -1), '{"userId":"private-'], cutoff, 'stdin')
   assert.equal(stdin.status, 1)
   assert.equal(stdin.stdout, '')

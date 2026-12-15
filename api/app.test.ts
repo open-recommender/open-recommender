@@ -68,6 +68,16 @@ function setup(t: TestContext, limits: Limits = {}) {
   }
 }
 
+await test('identifiers are bounded by UTF-8 bytes for short and long strings', async (t) => {
+  const { track } = setup(t)
+  const valid = ['a'.repeat(128), '한'.repeat(42), '한'.repeat(42) + 'ab', '😀'.repeat(32)]
+  const invalid = [...valid.map((item) => item + '한'), '\ud800']
+  const accepted = await Promise.all(valid.map((item, i) => track(event('u', item, String(i)))))
+  const rejected = await Promise.all(invalid.map((item) => track(event('u', item, 'invalid'))))
+  for (const result of accepted) assert.equal(result.status, 201)
+  for (const result of rejected) assert.equal(result.status, 400)
+})
+
 await test('events require occurredAt and reject old fields before recording usage', async (t) => {
   const { track, store } = setup(t)
   const fields = { eventId: 'order-1', userId: 'buyer', itemId: 'dripper' }
