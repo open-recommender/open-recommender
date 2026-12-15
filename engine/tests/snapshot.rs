@@ -178,3 +178,57 @@ fn empty_row_cannot_spend_the_next_items_bytes() -> Result<(), Box<dyn std::erro
     );
     Ok(())
 }
+
+#[test]
+fn fuzz_snapshot_and_query_boundaries() -> Result<(), Box<dyn std::error::Error>> {
+    let original =
+        Pctm::fit_histories(Profile::Ml1m, &[["a", "b", "c", "a"], ["é", "a", "b", "d"]])?
+            .serialize()?;
+    let payload = &original[..original.len() - 32];
+    let mut state = 0x51a7_2026_u32;
+    let mut draw = |bound: usize| {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state as usize % bound
+    };
+    let mut accepted = 0;
+    for case in 0..10_000 {
+        let mut data = payload.to_vec();
+        for _ in 0..=draw(7) {
+            let pos = draw(data.len());
+            data[pos] ^= 1 << draw(8);
+        }
+        match case % 4 {
+            0 => data.truncate(draw(data.len())),
+            1 => data.insert(draw(data.len()), 0xff),
+            _ => {}
+        }
+        // Recompute the trailer to exercise parsing beyond checksum rejection.
+        data.extend_from_slice(&Sha256::digest(&data));
+        let Ok(model) = Pctm::deserialize(&data) else {
+            continue;
+        };
+        accepted += 1;
+        assert_eq!(model.serialize()?, data, "case {case}");
+        for limit in [0, 51, usize::MAX] {
+            assert!(model.recommend(&[], &[], limit).is_err());
+        }
+        let history = vec!["a"; draw(401)];
+        let limit = 1 + draw(50);
+        match model.recommend(&history, &["b"], limit) {
+            Ok(items) => {
+                assert!(items.len() <= limit);
+                let mut seen = std::collections::HashSet::new();
+                for item in items {
+                    assert!(item.score.is_finite() && seen.insert(item.id));
+                    assert!(item.id != "b" && !history.contains(&item.id));
+                }
+            }
+            Err(recommender_engine::PctmError::ScoreOverflow) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    assert!((1..10_000).contains(&accepted));
+    Ok(())
+}
