@@ -5,7 +5,7 @@ export type Row = [string, [string, number][]]
 export type Strategy = 'personalized' | 'popular' | 'seed' | 'empty'
 export interface Engine {
   prepare?(
-    catalog: [string, number][],
+    payload: string,
   ): Pick<PreparedCatalog, 'rank' | 'free'> & Partial<Pick<PreparedCatalog, 'reset_rows'>>
   trainStorage(histories: string[][]): string
   train(input: { histories: string[][]; minSupport: number; width: number; profile?: Profile }): {
@@ -17,6 +17,7 @@ export interface Engine {
       pctm?: { profile: Profile; catalog: [string, number][] }
       history: string[]
       rows: Row[]
+      stored?: [string, string][]
       popular: string[]
       seed: string[]
       excluded: string[]
@@ -80,14 +81,14 @@ const engine: Engine = {
     }
     throw new Error('Engine returned an invalid model')
   },
-  prepare(catalog) {
-    return PreparedCatalog.prepare(JSON.stringify({ profile: 'ml1m', catalog }))
+  prepare(payload) {
+    return PreparedCatalog.prepare(`{"profile":"ml1m","catalog":${payload}}`)
   },
   rank(input, prepared) {
     if (prepared) {
-      const { history, excluded, rows, limit } = input
+      const { history, excluded, rows, stored, limit } = input
       const items: unknown = JSON.parse(
-        prepared.rank(JSON.stringify({ history, excluded, rows, limit })),
+        prepared.rank(JSON.stringify({ history, excluded, rows, stored, limit })),
       )
       if (!isIdList(items) || items.length > limit)
         throw new Error('Engine returned an invalid ranking')

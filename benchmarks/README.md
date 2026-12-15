@@ -1,5 +1,22 @@
 # Predicting the next watch
 
+## Serving signed rows
+
+Build the engine with `pnpm build:engine` and run `node benchmarks/serving.ts`. Copy the same script into a checkout of `3522d56` for the baseline. All four result digests matched on an Apple M4 Pro with Node 26.15.0.
+
+Each timed request starts with a fresh catalogue string. Timing covers catalogue lookup, signature checks on misses, model preparation when needed, ranking and result checks. It excludes HTTP, database I/O and string creation. The row strings are reused. Times are medians in milliseconds.
+
+|   Items | Strides | Previous miss |   Miss | Previous repeat | Repeat |
+| ------: | ------: | ------------: | -----: | --------------: | -----: |
+|   1,000 |       1 |         0.147 |  0.114 |           0.010 |  0.010 |
+|   1,000 |      37 |         0.695 |  0.488 |           0.010 |  0.010 |
+|  10,000 |      37 |         0.750 |  0.526 |           0.027 |  0.027 |
+| 180,000 |       — |        85.532 | 80.719 |          82.333 |  0.569 |
+
+The first three cases use 20 history items and the stride patterns below. They clear only the rows before each pair of requests and measure 101 pairs after three warmups. The last case isolates catalogue reuse with one history item and no outgoing edges. It clears the whole cache before each pair and measures 11 pairs after three warmups. The 2,228,891-byte catalogue previously exceeded the cache limit.
+
+Catalogue and row payloads share 6 MiB per open store, with at most 4 MiB each. Catalogues above 200,000 items or 4 MiB use stateless ranking. Decoded indexes, runtime allocations and temporary buffers consume additional memory.
+
 ## Training and preparing database rows
 
 Run `pnpm build:engine` and `node benchmarks/storage.ts`. For the baseline, copy the script into a checkout of `fedf09c` and run the same commands there. Compare the SHA-256 of the catalogue and ordered source IDs and row payloads for each case before comparing timings.

@@ -11,6 +11,8 @@ use wasm_bindgen::prelude::wasm_bindgen;
 #[serde(deny_unknown_fields)]
 struct Request {
     rows: Vec<Row<String>>,
+    #[serde(default)]
+    stored: Vec<(String, String)>,
     history: Vec<String>,
     excluded: Vec<String>,
     limit: usize,
@@ -42,7 +44,15 @@ impl PreparedCatalog {
     }
 
     pub fn rank(&mut self, json: &str) -> Result<String, String> {
-        let request: Request = serde_json::from_str(json).map_err(|_| "invalid query")?;
+        let mut request: Request = serde_json::from_str(json).map_err(|_| "invalid query")?;
+        // Parse each signed row independently before mutating the resident model.
+        if !request.stored.is_empty() && !request.rows.is_empty() {
+            return Err("mixed row formats".into());
+        }
+        for (source, payload) in request.stored {
+            let edges = serde_json::from_str(&payload).map_err(|_| "invalid stored row")?;
+            request.rows.push((source, edges));
+        }
         let model = &mut self.model;
         let result = model
             .load_rows(&request.rows)

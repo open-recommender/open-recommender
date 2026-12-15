@@ -225,7 +225,10 @@ await test('use 200 chronological watches, but exclude the entire retained histo
       assert.equal(input.history.length, 200)
       assert.equal(input.history[0], 'signal')
       assert.equal(input.history.at(-1), 'unknown')
-      assert.deepEqual(new Set(input.excluded), new Set(['old', 'signal', 'unknown', 'blocked']))
+      assert.deepEqual(
+        new Set([...input.history, ...input.excluded]),
+        new Set(['old', 'signal', 'unknown', 'blocked']),
+      )
       assert.deepEqual(input.popular, [])
       assert.deepEqual(input.seed, [])
       assert.ok(prepared)
@@ -376,7 +379,7 @@ await test('warm rows still require current content, signatures and membership',
   const store = open('P', {
     ...engine,
     rank(input, prepared) {
-      batches.push(input.rows.length)
+      batches.push(input.stored?.length ?? input.rows.length)
       return engine.rank(input, prepared)
     },
   })
@@ -423,6 +426,17 @@ await test('a new valid signature replaces resident evidence and oversized rows 
   try {
     assert.deepEqual(top('[["b",1]]'), ['b'])
     assert.deepEqual(top('[["c",1]]'), ['c'])
+    for (const bad of [
+      '[',
+      '[],"limit":7',
+      '[["b",1],["b",1]]',
+      '[["other",1]]',
+      '[["b",0]]',
+      '[["b",-1]]',
+    ]) {
+      assert.throws(() => top(bad), { code: 'unavailable' })
+      assert.deepEqual(top('[["b",1]]'), ['b'])
+    }
     assert.deepEqual(top(' '.repeat(4 * 1024 * 1024) + '[["b",1]]'), ['b'])
     assert.equal(verified.resident?.entries.size, 0)
     assert.deepEqual(top('[["c",1]]'), ['c'])
@@ -480,7 +494,7 @@ await test('prepared and stateless ranking agree for changing histories, ties an
     String(i),
     1 + (i % 7),
   ])
-  const prepared = engine.prepare(catalog)
+  const prepared = engine.prepare(JSON.stringify(catalog))
   try {
     for (const width of [0, 2, 150]) {
       for (let i = 0; i < 60; i++) {
@@ -497,7 +511,14 @@ await test('prepared and stateless ranking agree for changing histories, ties an
           seed: [],
           popular: [],
         }
-        assert.deepEqual(engine.rank(input, prepared), engine.rank(input))
+        const expected = engine.rank(input)
+        assert.deepEqual(engine.rank(input, prepared), expected)
+        const stored: [string, string][] = input.rows.map(([source, edges]) => [
+          source,
+          JSON.stringify(edges),
+        ])
+        assert.deepEqual(engine.rank({ ...input, rows: [], stored }, prepared), expected)
+        assert.throws(() => engine.rank({ ...input, stored }, prepared))
       }
     }
   } finally {
@@ -517,8 +538,12 @@ await test('oversized catalogues take the stateless path and release a previous 
     assert.ok(read(50001).prepared)
     assert.ok(read(100000).prepared)
     assert.ok(read(100001).prepared)
-    assert.equal(read(200000).prepared, undefined)
-    assert.equal(read(20000, 'a'.repeat(110)).prepared, undefined)
+    assert.ok(read(200000).prepared)
+    assert.equal(read(200001).prepared, undefined)
+    const large = read(20000, 'a'.repeat(110))
+    assert.ok(large.prepared)
+    assert.ok(large.resident && large.resident.maxBytes < 4 * 1024 * 1024)
+    assert.equal(read(40000, 'a'.repeat(110)).prepared, undefined)
     assert.ok(read(2).prepared)
   } finally {
     cache.clear()
