@@ -1,0 +1,98 @@
+{
+  "cpu": "Apple M4 Pro",
+  "platform": "macOS arm64",
+  "items": 50000,
+  "eventsPerUser": 50,
+  "runs": [
+    {
+      "events": 1000000,
+      "fitMs": 382,
+      "peakRssBytes": 233947136,
+      "history1": {
+        "p50Ns": 10458,
+        "p95Ns": 16084,
+        "sha256": "af7c03dcf8cda1fcd6cb0f0e44766bddf144e23311da5bee9959f84a03b821a3"
+      },
+      "history50": {
+        "p50Ns": 95792,
+        "p95Ns": 101916,
+        "sha256": "3443c58649aec6dee669c8ad3e92714474f35f0d5342ea42c3b1c1886e3d6290"
+      }
+    },
+    {
+      "events": 1000000,
+      "fitMs": 347,
+      "peakRssBytes": 233553920,
+      "history1": {
+        "p50Ns": 10458,
+        "p95Ns": 16583,
+        "sha256": "af7c03dcf8cda1fcd6cb0f0e44766bddf144e23311da5bee9959f84a03b821a3"
+      },
+      "history50": {
+        "p50Ns": 86000,
+        "p95Ns": 96291,
+        "sha256": "3443c58649aec6dee669c8ad3e92714474f35f0d5342ea42c3b1c1886e3d6290"
+      }
+    },
+    {
+      "events": 1000000,
+      "fitMs": 355,
+      "peakRssBytes": 233668608,
+      "history1": {
+        "p50Ns": 10708,
+        "p95Ns": 16125,
+        "sha256": "af7c03dcf8cda1fcd6cb0f0e44766bddf144e23311da5bee9959f84a03b821a3"
+      },
+      "history50": {
+        "p50Ns": 90625,
+        "p95Ns": 100375,
+        "sha256": "3443c58649aec6dee669c8ad3e92714474f35f0d5342ea42c3b1c1886e3d6290"
+      }
+    },
+    {
+      "events": 10000000,
+      "fitMs": 4286,
+      "peakRssBytes": 1825423360,
+      "history1": {
+        "p50Ns": 98791,
+        "p95Ns": 120250,
+        "sha256": "05137c1be8e31059b6b898bbcdf5f315813bfb723ee1206604b3961f4a8f9f70"
+      },
+      "history50": {
+        "p50Ns": 266500,
+        "p95Ns": 345833,
+        "sha256": "4acb53f01e7ec8595385709beab7fe012dfdfb24d98a5961673fdfcbbddc5429"
+      }
+    },
+    {
+      "events": 10000000,
+      "fitMs": 4318,
+      "peakRssBytes": 2079784960,
+      "history1": {
+        "p50Ns": 98791,
+        "p95Ns": 119000,
+        "sha256": "05137c1be8e31059b6b898bbcdf5f315813bfb723ee1206604b3961f4a8f9f70"
+      },
+      "history50": {
+        "p50Ns": 199583,
+        "p95Ns": 239167,
+        "sha256": "4acb53f01e7ec8595385709beab7fe012dfdfb24d98a5961673fdfcbbddc5429"
+      }
+    },
+    {
+      "events": 10000000,
+      "fitMs": 4128,
+      "peakRssBytes": 2080047104,
+      "history1": {
+        "p50Ns": 97208,
+        "p95Ns": 118792,
+        "sha256": "05137c1be8e31059b6b898bbcdf5f315813bfb723ee1206604b3961f4a8f9f70"
+      },
+      "history50": {
+        "p50Ns": 176666,
+        "p95Ns": 193458,
+        "sha256": "4acb53f01e7ec8595385709beab7fe012dfdfb24d98a5961673fdfcbbddc5429"
+      }
+    }
+  ]
+}

@@ -74,6 +74,8 @@ On a new server `modelVersion` and `trainedAt` are `null` and all `usage` counts
 2. If the original storage is intact, restart with the same storage. Compare model version and usage using the status request above. Usage resets each UTC month.
 3. Replay unanswered events with the same `eventId` and original payload. For recommendations originally sent with an `Idempotency-Key`, retry within 24 hours using the same key, user ID and `limit`. Usage is counted once. Rankings can reflect newer history. If you restored an older backup, follow the cutover steps below before resuming traffic.
 
+**If SQLite training was interrupted**, check `modelVersion` and `trainedAt` in `GET /admin/status` after restart. An interrupted write before commit leaves the previous version in place. If the old version remains, retry training once the write lock clears. If the new version is already visible, check its recommendations first.
+
 For planned stops, send `SIGTERM`. The server stops accepting connections and closes remaining HTTP connections after eight seconds. Allow extra shutdown time for training and storage cleanup. When testing locally, set `PORT=0` to let the OS choose a port and read it from the startup log.
 
 ## Back up and rehearse a restore

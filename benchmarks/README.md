@@ -17,6 +17,20 @@ Run `BENCH_REQUESTS=5000 node benchmarks/http.ts` on `1b2dcb3` and this revision
 
 The same users return five times. The server still reads the current rows from SQLite on every request. Reusing verified rows saves signature checks, parsing and transfer to Wasm at the cost of memory. A workload with little overlap may see less benefit. These measurements do not estimate network latency or recommendation quality.
 
+## Scaling by event count
+
+The [six runs](events.json) use Apple M4 Pro, macOS arm64, Rust 1.100.1 and release builds. Each synthetic user makes 50 independent selections among 50,000 items with seed 42. Alternate the two sizes three times after building. Report per-column medians. The process peak includes input generation, fitting and querying. The fit timer excludes generation. Timed top-ten queries follow 100 warmups and use 1,000 histories per length. Digests include warmups and cover IDs and binary32 scores.
+
+```sh
+cargo build --locked --release --example scale
+for run in 1 2 3; do
+  /usr/bin/time -l target/release/examples/scale 1000000
+  /usr/bin/time -l target/release/examples/scale 10000000
+done
+```
+
+The macOS time command reports peak RSS in bytes. These synthetic workloads measure in-process capacity, not HTTP throughput or accuracy. Repeated transitions, catalog size and platform can change memory demand.
+
 ## Large embedded models
 
 The [large-model measurements](large.json) use the current core and the `--worker` path in `scale.ts`. Each ten-item history is duplicated for one quarter of groups. This creates a sparse model and does not represent the HTTP server or dense real-world histories. Each history length has 20 warmups and 100 timed requests. Fit timing includes the in-process model build. RSS includes the Node process and model.
@@ -138,10 +152,11 @@ Native Rust, the Node Wasm package and Python Embedded independently fit the sam
 
 | Method                  | Hits | Hit@10 | NDCG@10 | Distinct recommended movies |
 | ----------------------- | ---: | -----: | ------: | --------------------------: |
+| Last-item transitions   |   10 |  9.43% | 0.04197 |                         386 |
 | Training popularity     |    9 |  8.49% | 0.04746 |                          76 |
 | PCTM with ML1M settings |    7 |  6.60% | 0.03427 |                         532 |
 
-Each rating counts as one interaction regardless of its star value. Sort by timestamp and break ties by source row order. The timestamp at zero-based rank 80,000 is the global cutoff, March 7, 1998 at 02:21:09 UTC. Training stops strictly before that time, retaining 79,999 ratings, 751 users and 1,616 movies. Score only the first rating per user from the cutoff onward. Of 301 users with a holdout, 192 had no training history and three returning users rated a movie absent from training. Both methods exclude all previously rated movies. Popularity ranks by training count, using ascending numeric movie IDs for ties.
+Each rating counts as one interaction regardless of its star value. Sort by timestamp and break ties by source row order. The timestamp at zero-based rank 80,000 is the global cutoff, March 7, 1998 at 02:21:09 UTC. Training stops strictly before that time, retaining 79,999 ratings, 751 users and 1,616 movies. Score only the first rating per user from the cutoff onward. Of 301 users with a holdout, 192 had no training history and three returning users rated a movie absent from training. All three methods exclude previously rated movies. The transition baseline counts immediate successors of the most recently rated movie within each training history. It breaks ties by training popularity and then ascending numeric ID, so unseen transitions fall back to popularity. Popularity ranks by training count, using ascending numeric movie IDs for ties.
 
 This independent split uses MovieLens 100K and measures next observed ratings for the 106 eligible users. Same-second rating order comes from the file. The result describes one small temporal holdout with a large cold-start share.
 

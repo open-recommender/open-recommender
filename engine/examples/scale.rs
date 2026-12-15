@@ -4,6 +4,11 @@ use sha2::{Digest, Sha256};
 use std::{hint::black_box, time::Instant};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let users = match std::env::args().nth(1).as_deref() {
+        None | Some("1000000") => 20_000,
+        Some("10000000") => 200_000,
+        _ => return Err("expected 1000000 or 10000000 events".into()),
+    };
     let catalog: Vec<_> = (0..50_000).map(|i| format!("item-{i}")).collect();
     let mut state = 42_u32;
     let mut next = || {
@@ -12,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         state ^= state << 5;
         catalog[state as usize % catalog.len()].as_str()
     };
-    let histories: Vec<Vec<_>> = (0..20_000)
+    let histories: Vec<Vec<_>> = (0..users)
         .map(|_| (0..50).map(|_| next()).collect())
         .collect();
     let start = Instant::now();

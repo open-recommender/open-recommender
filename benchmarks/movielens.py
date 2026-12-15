@@ -11,6 +11,7 @@ import sys
 from collections import Counter, defaultdict
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
+from itertools import pairwise
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory
@@ -95,6 +96,21 @@ def popularity(counts, queries):
     results = []
     for query in queries:
         seen = set(query)
+        results.append([item for item in order if item not in seen][:LIMIT])
+    return results
+
+
+def next_item(training, counts, queries):
+    """Rank immediate successors of the last item, filling from training popularity."""
+    transitions = defaultdict(Counter)
+    for history in training:
+        for source, target in pairwise(history):
+            transitions[source][target] += 1
+    results = []
+    for query in queries:
+        seen = set(query)
+        row = transitions[query[-1]]
+        order = sorted(counts, key=lambda item: (-row[item], -counts[item], int(item)))
         results.append([item for item in order if item not in seen][:LIMIT])
     return results
 
@@ -195,6 +211,7 @@ def evaluate(archive, spotify=None, *, spotify_only=False):
         "matchingFloat32Scores": len(queries) * LIMIT,
         "rankingsSha256": ranking_digest(native),
         "popularity": metrics(popularity(counts, queries), targets),
+        "nextItem": metrics(next_item(training, counts, queries), targets),
         "pctm": metrics([[item for item, _ in row] for row in native], targets),
     }
     if spotify is not None:
