@@ -9,7 +9,7 @@ Use Rust 1.100.1 or later. Add the engine from crates.io after the crate is publ
 
 ```toml
 [dependencies]
-recommender-engine = { version = "0.5.3", default-features = false }
+recommender-engine = { version = "0.5.4", default-features = false }
 ```
 
 ```rust
@@ -31,7 +31,7 @@ additional exclusions, and a limit from 1 to 50. The returned recommendations
 contain IDs borrowed from the model and scores for that query. The entire query
 history is excluded, and the result can have fewer items than requested.
 
-To use the local release archive, extract `recommender-engine-0.5.3.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.5.3" }`.
+To use the local release archive, extract `recommender-engine-0.5.4.crate` with `tar -xzf` and point the dependency at the extracted directory using `recommender-engine = { path = "recommender-engine-0.5.4" }`.
 
 Run the embedded example from this repository with
 `cargo run -p recommender-engine --example embedded`.

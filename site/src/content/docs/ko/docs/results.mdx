@@ -49,9 +49,21 @@ Apple M4 Pro 한 대에서 가상 사용자 1,000명의 기록 2만 건을 사�
 
 서버는 저장소 연결마다 모델 한 개의 아이템 인덱스와 기본 점수를 재사용합니다. 아이템 5만 개 또는 목록 크기 2MiB를 초과하면 요청마다 다시 계산합니다. [측정 방법](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#http-response-time) · [결과 원본](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/http.json)
 
-## 아이템 10만 개와 100만 개
+## v0.23
 
-내장 엔진이 합성 데이터로 학습하는 데 아이템 10만 개는 0.16초, 100만 개는 3.24초가 걸렸습니다. 사용자 이력 200개로 추천할 때 추론 p95는 각각 0.10ms와 0.15ms였습니다. 추천 중 최대 메모리 사용량은 135MiB와 525MiB였습니다. Apple M4 Pro에서 아이템 간 관계가 적은 합성 데이터로 한 번씩 측정했습니다. HTTP와 DB 처리 시간은 포함되지 않으며 실제 데이터의 관계가 많으면 달라질 수 있습니다. [측정 방법과 원본](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#large-embedded-models)
+Apple M4 Pro에서 사용자 2만 명이 아이템 5만 개 중 50개씩 선택한 합성 이력 100만 건으로 **Rust 내장 엔진**을 측정했습니다. 아래는 5회 실행의 중앙값입니다. 각 실행에서 이력 길이별로 100회 예열한 뒤 1,000번씩 추천 10개를 요청했습니다.
+
+| 측정 항목            |    v0.22 |    v0.23 |
+| -------------------- | -------: | -------: |
+| 학습 시간            |  1,027ms |    344ms |
+| 프로세스 최대 메모리 | 764.6MiB | 222.8MiB |
+| 이력 1개 추론 p50    |   10.6μs |   10.4μs |
+| 이력 50개 추론 p50   |  613.7μs |   90.8μs |
+| 이력 50개 추론 p95   |  667.5μs |   96.8μs |
+
+p95는 요청의 95%가 그 시간 안에 끝났다는 뜻입니다. 두 버전의 추천 순서와 점수는 같았습니다. HTTP와 DB 시간은 제외했습니다.
+
+**Node.js(Wasm)** 에서는 아이템 100만 개가 소수의 다른 아이템과만 연결된 별도 데이터로 3회씩 측정했습니다. 학습 시간 중앙값은 2.44초에서 1.41초로, 최대 메모리는 529MiB에서 486MiB로 줄었습니다. 이력 200개 추론 p50은 119μs에서 124μs로 소폭 늘었습니다. [측정 방법과 원본](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#v023-comparison)
 
 ## 동시 요청 시험
 

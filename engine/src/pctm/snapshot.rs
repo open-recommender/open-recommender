@@ -58,7 +58,7 @@ impl Pctm {
             edges.sort_unstable_by_key(|&(index, _)| index);
             append_u32(&mut bytes, edges.len())?;
             for (index, evidence) in edges {
-                append_u32(&mut bytes, index)?;
+                bytes.extend(index.to_le_bytes());
                 bytes.extend(evidence.to_le_bytes());
             }
         }
@@ -145,7 +145,7 @@ fn read_row(
     reader: &mut Reader<'_>,
     catalog_size: usize,
     remaining_items: usize,
-) -> Result<Vec<(usize, f32)>, &'static str> {
+) -> Result<super::Edges, &'static str> {
     let count = reader.count()?;
     if !budget::row_fits(reader.0.len(), remaining_items, count, catalog_size) {
         return Err("invalid PCTM snapshot row size");
@@ -153,9 +153,9 @@ fn read_row(
     let mut row = Vec::new();
     let mut previous = None;
     for _ in 0..count {
-        let index = reader.count()?;
+        let index = u32::from_le_bytes(reader.read()?);
         let evidence = f32::from_le_bytes(reader.read()?);
-        if index >= catalog_size || previous.is_some_and(|value| value >= index) {
+        if index as usize >= catalog_size || previous.is_some_and(|value| value >= index) {
             return Err("invalid PCTM snapshot edge index");
         }
         if !crate::bounds::valid_evidence(evidence) {

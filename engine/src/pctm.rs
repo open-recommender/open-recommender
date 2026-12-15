@@ -12,7 +12,9 @@ use std::{
     fmt,
 };
 
-use crate::{Row, profile::Profile, selection::select, training, validate_id};
+#[cfg(feature = "adapters")]
+use crate::Row;
+use crate::{profile::Profile, selection::select, training, validate_id};
 
 #[cfg(all(feature = "adapters", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -67,13 +69,16 @@ pub(super) struct Catalog {
     pub(super) catalog: Vec<(String, u32)>,
 }
 
+// The snapshot and training catalogue both use 32-bit destination indices.
+type Edges = Vec<(u32, f32)>;
+
 /// An immutable model owned by its caller. No user histories or global state.
 #[cfg_attr(all(feature = "adapters", target_arch = "wasm32"), wasm_bindgen)]
 pub struct Pctm {
     profile: Profile,
     catalog: Vec<String>,
     index: HashMap<String, usize>,
-    rows: Vec<Option<Vec<(usize, f32)>>>,
+    rows: Vec<Option<Edges>>,
     log_popularity: Vec<f32>,
     prior_order: Vec<usize>,
 }
@@ -107,13 +112,26 @@ impl Pctm {
         profile: Profile,
         histories: &[impl AsRef<[S]>],
     ) -> Result<Self, PctmError> {
-        let model = training::train_histories(histories, 1, 0, Some(profile))?;
-        let entries = model
-            .rows
-            .iter()
-            .zip(model.frequencies)
-            .map(|(&(id, _), n)| (id, n));
-        let mut fitted = Self::from_sorted(profile, entries, &model.rows)?;
+        let trained = training::train_histories(histories, Some(profile), |_, _, scores| {
+            let mut row = Vec::with_capacity(scores.len());
+            for (id, score, _) in scores {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "PCTM evidence was widened from f32"
+                )]
+                let value = score as f32;
+                if !crate::bounds::valid_evidence(value) {
+                    return Err(PctmError::InvalidModel("invalid transition evidence"));
+                }
+                row.push((
+                    u32::try_from(id).map_err(|_| PctmError::CatalogTooLarge)?,
+                    value,
+                ));
+            }
+            Ok(Some(row))
+        })?;
+        let entries = trained.catalog.into_iter().zip(trained.frequencies);
+        let mut fitted = Self::from_sorted(profile, entries, trained.rows)?;
         fitted.rebuild_order();
         Ok(fitted)
     }
@@ -153,7 +171,7 @@ impl Pctm {
                     .as_ref()
                     .ok_or(PctmError::InvalidModel("missing history row"))?
                 {
-                    add(id, weight * evidence);
+                    add(id as usize, weight * evidence);
                 }
             }
         }
@@ -245,21 +263,23 @@ impl Pctm {
     ) -> Result<Self, PctmError> {
         let mut entries: Vec<_> = data.catalog.iter().collect();
         entries.sort_by_cached_key(|(id, _)| (crate::tie_key(id), id));
-        Self::from_sorted(
+        let mut model = Self::from_sorted(
             data.profile,
             entries.into_iter().map(|(id, n)| (id.as_str(), *n)),
-            rows,
-        )
+            vec![None; data.catalog.len()],
+        )?;
+        model.load_rows(rows)?;
+        Ok(model)
     }
 
     #[expect(
         clippy::cast_possible_truncation,
         reason = "the reference stores float32 evidence and log frequencies"
     )]
-    fn from_sorted<'a, I: AsRef<str>>(
+    fn from_sorted<'a>(
         profile: Profile,
         entries: impl ExactSizeIterator<Item = (&'a str, u32)>,
-        rows: &[Row<I>],
+        rows: Vec<Option<Edges>>,
     ) -> Result<Self, PctmError> {
         let mut index = HashMap::with_capacity(entries.len());
         let mut catalog = Vec::with_capacity(entries.len());
@@ -277,18 +297,17 @@ impl Pctm {
             .into_iter()
             .map(|v| libm::log(v / sum) as f32)
             .collect();
-        let mut model = Self {
+        Ok(Self {
             profile,
-            rows: vec![None; catalog.len()],
+            rows,
             catalog,
             index,
             log_popularity,
             prior_order: Vec::new(),
-        };
-        model.load_rows(rows)?;
-        Ok(model)
+        })
     }
 
+    #[cfg(feature = "adapters")]
     #[expect(
         clippy::cast_possible_truncation,
         reason = "the reference stores float32 evidence"
@@ -314,7 +333,10 @@ impl Pctm {
                 if !seen.insert(id) || !crate::bounds::valid_evidence(value) {
                     return Err(PctmError::InvalidModel("invalid transition evidence"));
                 }
-                values.push((id, value));
+                values.push((
+                    u32::try_from(id).map_err(|_| PctmError::CatalogTooLarge)?,
+                    value,
+                ));
             }
             self.rows[src] = Some(values);
         }
@@ -358,19 +380,8 @@ impl Pctm {
                 return Err(PctmError::ScoreOverflow);
             }
         }
-        let mut ids: Vec<_> = (0..scores.len()).collect();
-        let order = |a: &usize, b: &usize| {
-            blocked[*a]
-                .cmp(&blocked[*b])
-                .then(order::compare(*a, scores[*a], *b, scores[*b]))
-        };
-        if ids.len() > limit {
-            ids.select_nth_unstable_by(limit, order);
-            ids.truncate(limit);
-        }
-        ids.sort_unstable_by(order);
         let mut output = [0; 50];
-        Ok(select(ids, &mut output[..limit], |i| blocked[i])
+        Ok(order::top(&scores, &blocked, &mut output[..limit])
             .iter()
             .map(|&id| Recommendation {
                 id: self.catalog[id].as_str(),

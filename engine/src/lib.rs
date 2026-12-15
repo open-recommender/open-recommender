@@ -25,9 +25,11 @@ use sha2::{Digest, Sha256};
 #[cfg(all(feature = "adapters", target_arch = "wasm32"))]
 use wasm_bindgen::prelude::wasm_bindgen;
 
+#[cfg(feature = "adapters")]
 type Row<I> = (I, Vec<(I, f64)>);
 
-#[cfg_attr(feature = "adapters", derive(serde::Serialize))]
+#[cfg(feature = "adapters")]
+#[derive(serde::Serialize)]
 struct Model<I> {
     rows: Vec<Row<I>>,
     frequencies: Vec<u32>,
