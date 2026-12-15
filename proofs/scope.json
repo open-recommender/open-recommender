@@ -162,11 +162,15 @@
     ],
     "engine/src/pctm/serving.rs::rank": [
       "tested",
-      "63b2903b9c14543a697a454adfbdb789a3169569a90f737d3b63cbef3f6752fd"
+      "934b6173b0a4a902c80e72d670ba6b40a2eb1b636488507d0e0f2e2e4453d868"
     ],
     "engine/src/pctm/serving.rs::reset_rows": [
       "tested",
       "929080d59d1aa9c3f6aa807ae63815827816efb815a491a8443c52584717bf36"
+    ],
+    "engine/src/pctm/serving/retention.rs::finish": [
+      "bounded",
+      "6268993df87edf5a91fc2a146f8f9eb9a68a9b40ca28d5b12760420ff50fae2d"
     ],
     "engine/src/pctm/snapshot.rs::deserialize": [
       "tested",
@@ -236,9 +240,17 @@
       "tested",
       "869d7155a3150d8de6a4cd7696af2891d01dd2f7b39026d33583dd459043a803"
     ],
+    "engine/src/sampling.rs::accepted_index": [
+      "bounded",
+      "2626068a4c0aebe15af14ca50dacfd36b9b280440bd6af202acbb60691a83153"
+    ],
     "engine/src/sampling.rs::bootstrap": [
       "tested",
-      "344c49a891cbfbeb072990f919c75d30a840ff6c5cccb0edf1cb760f1cdfb88e"
+      "cc0fb90e236924ad7969eb8c424877213b86f75508fa98f81801f0e640398ba3"
+    ],
+    "engine/src/sampling.rs::cutoff": [
+      "bounded",
+      "b82175f9395e6fec471e1793fd68103c26716a90be5c49d2a75284cb74f1ad7a"
     ],
     "engine/src/sampling.rs::next_state": [
       "bounded",
@@ -303,6 +315,9 @@
     "proofs/bounds.rs::nonzero_sampler",
     "proofs/bounds.rs::profile_contract",
     "proofs/bounds.rs::query_bounds",
+    "proofs/bounds.rs::row_cleanup",
+    "proofs/bounds.rs::sampler_injective",
+    "proofs/bounds.rs::sampler_slots",
     "proofs/bounds.rs::score_bits",
     "proofs/codec.rs::truncated_word",
     "proofs/codec.rs::word_round_trip",

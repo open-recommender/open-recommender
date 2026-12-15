@@ -1,4 +1,6 @@
 //! Per-store catalogue and priors. The server can opt into signed row reuse.
+mod retention;
+
 use super::{Catalog, Pctm};
 use crate::Row;
 use serde::Deserialize;
@@ -50,14 +52,15 @@ impl PreparedCatalog {
             .map(|items| {
                 serde_json::to_string(&items.iter().map(|item| item.id).collect::<Vec<_>>())
             });
-        if !self.resident || !matches!(result, Ok(Ok(_))) {
-            // Only successful, explicitly resident batches may survive the call.
-            for (source, _) in &request.rows {
-                if let Some(&id) = model.index.get(source) {
-                    model.rows[id] = None;
-                }
-            }
-        }
+        retention::finish(
+            &mut model.rows,
+            request
+                .rows
+                .iter()
+                .filter_map(|(source, _)| model.index.get(source).copied()),
+            self.resident,
+            matches!(result, Ok(Ok(_))),
+        );
         result
             .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string())

@@ -91,3 +91,58 @@ fn nonzero_sampler() {
     kani::assume(state != 0);
     assert_ne!(sampling::next_state(state), 0);
 }
+
+#[kani::proof]
+fn sampler_injective() {
+    let x: u32 = kani::any();
+    let y: u32 = kani::any();
+    kani::assume(x != y);
+    assert_ne!(sampling::next_state(x), sampling::next_state(y));
+}
+
+#[kani::proof]
+fn sampler_slots() {
+    let state: u32 = kani::any();
+    kani::assume(state != 0);
+    check_slots(state, 1);
+    check_slots(state, 2);
+    check_slots(state, 31);
+    check_slots(state, 10_000);
+    check_slots(state, 0x8000_0000);
+    check_slots(state, u32::MAX);
+}
+
+fn check_slots(state: u32, size: u32) {
+    let ceiling = sampling::cutoff(size);
+    match sampling::accepted_index(state, size, ceiling) {
+        Some(index) => {
+            assert!(state <= ceiling);
+            assert!(index < size);
+            assert_eq!(index, (state - 1) % size);
+        }
+        None => assert!(state > ceiling),
+    }
+}
+
+#[path = "../engine/src/pctm/serving/retention.rs"]
+mod retention;
+
+#[kani::proof]
+#[kani::unwind(6)]
+fn row_cleanup() {
+    let before: [Option<u8>; 4] = kani::any();
+    let ids: [usize; 3] = kani::any();
+    kani::assume(ids[0] < 4 && ids[1] < 4 && ids[2] < 4);
+    let resident: bool = kani::any();
+    let success: bool = kani::any();
+    let mut after = before;
+    retention::finish(&mut after, ids.iter().copied(), resident, success);
+    for i in 0..4 {
+        let touched = i == ids[0] || i == ids[1] || i == ids[2];
+        if !touched || (success && resident) {
+            assert_eq!(after[i], before[i]);
+        } else {
+            assert!(after[i].is_none());
+        }
+    }
+}
