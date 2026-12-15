@@ -60,46 +60,47 @@ void test('transition evidence uses the same float32 logarithm as the Linux refe
   )
 })
 
-void test('the HTTP API matches the reference on the same synthetic watches', async (t) => {
-  const now = Date.now()
-  const store = openSqlite({ engine, path: ':memory:' })
-  t.after(store.close)
-  const app = createApp({ store, apiKey: 'viewer', adminKey: 'admin', now: () => now })
-  async function post(path: string, body?: object) {
-    return app.request(path, {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer ' + (path.startsWith('/admin/') ? 'admin' : 'viewer'),
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(body ?? {}),
+for (const profile of ['ml1m', 'ml20m', 'toys', 'sports', 'beauty'] as const) {
+  void test('HTTP training and ranking match the reference for ' + profile, async (t) => {
+    const now = Date.now()
+    const store = openSqlite({ engine: { ...engine, profile }, path: ':memory:' })
+    t.after(store.close)
+    const app = createApp({ store, apiKey: 'viewer', adminKey: 'admin', now: () => now })
+    async function post(path: string, body?: object) {
+      return app.request(path, {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + (path.startsWith('/admin/') ? 'admin' : 'viewer'),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body ?? {}),
+      })
+    }
+    const writes = histories.flatMap((history, user) =>
+      history.map((itemId, i) =>
+        post('/v1/events', {
+          eventId: user + '-' + i,
+          userId: String(user),
+          itemId,
+          occurredAt: new Date(now - 1000 + i).toISOString(),
+        }),
+      ),
+    )
+    for (const write of await Promise.all(writes)) assert.equal(write.status, 201)
+    assert.equal((await post('/admin/train')).status, 200)
+    const response = await post('/v1/recommendations', { userId: '0', limit: 10 })
+    assert.equal(response.status, 200)
+    const body: unknown = await response.json()
+    assert.ok(body !== null && typeof body === 'object' && 'requestId' in body)
+    assert.equal(typeof body.requestId, 'string')
+    assert.deepEqual(body, {
+      requestId: body.requestId,
+      items: expected[profile],
+      strategy: 'personalized',
+      modelVersion: 'v1',
     })
-  }
-  const writes = histories.flatMap((history, user) =>
-    history.map((itemId, i) =>
-      post('/v1/events', {
-        eventId: user + '-' + i,
-        userId: String(user),
-        itemId,
-        occurredAt: new Date(now - 1000 + i).toISOString(),
-      }),
-    ),
-  )
-  for (const write of await Promise.all(writes)) assert.equal(write.status, 201)
-  assert.equal((await post('/admin/train')).status, 200)
-  const response = await post('/v1/recommendations', { userId: '0', limit: 10 })
-  assert.equal(response.status, 200)
-  const body: unknown = await response.json()
-  assert.ok(body !== null && typeof body === 'object' && 'requestId' in body)
-  assert.equal(typeof body.requestId, 'string')
-  assert.deepEqual(body, {
-    requestId: body.requestId,
-    items: expected.ml1m,
-    strategy: 'personalized',
-    modelVersion: 'v1',
   })
-})
-
+}
 void test('training rejects a missing source or a wrong event total before publication', () => {
   const events = ['a', 'b', 'a'].map((item) => ({ userId: 'u', item }))
   for (const [second, firstCount, count] of [
@@ -113,12 +114,14 @@ void test('training rejects a missing source or a wrong event total before publi
         fit(
           {
             ...engine,
-            trainStorage: () =>
-              '[]\n[]\n' +
+            trainStorage: () => [
+              '[]',
+              '[]',
               JSON.stringify([
                 ['a', firstCount],
                 [second, count],
               ]),
+            ],
           },
           events,
         ),
@@ -159,7 +162,7 @@ void test('storage training rejects incomplete frames before publishing', () => 
     '[]\n[["a",1.5]]',
   ]) {
     assert.throws(
-      () => fit({ ...engine, trainStorage: () => frame }, [{ userId: 'u', item: 'a' }]),
+      () => fit({ ...engine, trainStorage: () => frame.split('\n') }, [{ userId: 'u', item: 'a' }]),
       { code: 'unavailable' },
     )
   }

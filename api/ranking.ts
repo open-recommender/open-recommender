@@ -1,4 +1,4 @@
-import type { Engine, Row } from '../runtime/engine.ts'
+import { parseProfile, type Engine, type Row } from '../runtime/engine.ts'
 import { ApiError, DAY, RETENTION } from './store.ts'
 import { integer, text, type signWith } from './policy.ts'
 
@@ -50,7 +50,7 @@ export function fit(engine: Engine, events: Iterable<{ userId: string; item: str
   }
   if (!histories.length) return { records: [], payload: '[]' }
   // Each line is already DB-ready JSON. Only the final catalogue needs decoding.
-  const lines = engine.trainStorage(histories).split('\n')
+  const lines = engine.trainStorage(histories)
   const payload = lines.pop()
   if (!payload || lines.length !== counts.size) throw new ApiError('unavailable')
   const catalog = parsePairs(payload)
@@ -61,7 +61,8 @@ export function fit(engine: Engine, events: Iterable<{ userId: string; item: str
     counts.delete(source)
     return { source, payload: row }
   })
-  return { records, payload }
+  const profile = engine.profile ?? 'ml1m'
+  return { records, payload: profile === 'ml1m' ? payload : profile + '\n' + payload }
 }
 
 function validateEdges(edges: [string, number][], catalog: Map<string, number>) {
@@ -111,7 +112,9 @@ export function readCatalog(
 ) {
   if (!record || hash('ml1m-catalog', version, record.payload) !== record.checksum)
     throw new ApiError('unavailable')
-  const catalog = parsePairs(record.payload)
+  const separator = record.payload.indexOf('\n')
+  const profile = parseProfile(separator < 0 ? 'ml1m' : record.payload.slice(0, separator))
+  const catalog = parsePairs(record.payload.slice(separator + 1))
   const frequencies = new Map(catalog)
   if (
     !catalog.length ||
@@ -119,7 +122,7 @@ export function readCatalog(
     catalog.some(([, n]) => !Number.isSafeInteger(n) || n <= 0)
   )
     throw new ApiError('unavailable')
-  return { catalog, frequencies }
+  return { catalog, frequencies, profile }
 }
 
 // The Rust handle and its verified row keys have exactly the same lifetime.
@@ -196,7 +199,10 @@ export class CatalogCache {
     const mib = 1024 * 1024
     const bytes = Buffer.byteLength(record.payload)
     if (!engine.prepare || bytes > 4 * mib || data.catalog.length > 200_000) return data
-    const prepared = engine.prepare(record.payload)
+    const prepared = engine.prepare(
+      record.payload.slice(record.payload.indexOf('\n') + 1),
+      data.profile,
+    )
     const verified: VerifiedCatalog = { ...data, prepared }
     if (prepared.reset_rows)
       verified.resident = new ResidentRows(
@@ -268,7 +274,7 @@ export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, inp
         limit,
         popular: [],
         seed: [],
-        pctm: { profile: 'ml1m', catalog },
+        pctm: { profile: verified.profile, catalog },
       },
       verified.prepared,
     )

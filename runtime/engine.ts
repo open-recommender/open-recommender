@@ -1,13 +1,27 @@
 import { initSync, rank, train, train_storage, PreparedCatalog } from '../engine/dist/engine.js'
 
 export type Profile = 'ml1m' | 'ml20m' | 'beauty' | 'sports' | 'toys'
+export function parseProfile(value: string = 'ml1m'): Profile {
+  if (
+    value === 'ml1m' ||
+    value === 'ml20m' ||
+    value === 'sports' ||
+    value === 'beauty' ||
+    value === 'toys'
+  )
+    return value
+  throw new Error('Invalid PCTM_PROFILE')
+}
+
 export type Row = [string, [string, number][]]
 export type Strategy = 'personalized' | 'popular' | 'seed' | 'empty'
 export interface Engine {
+  readonly profile?: Profile
   prepare?(
     payload: string,
+    profile?: Profile,
   ): Pick<PreparedCatalog, 'rank' | 'free'> & Partial<Pick<PreparedCatalog, 'reset_rows'>>
-  trainStorage(histories: string[][]): string
+  trainStorage(histories: string[][]): string[]
   train(input: { histories: string[][]; minSupport: number; width: number; profile?: Profile }): {
     rows: Row[]
     frequencies: number[]
@@ -60,7 +74,7 @@ function isIdList(value: unknown): value is string[] {
 
 const engine: Engine = {
   trainStorage(histories) {
-    return train_storage(JSON.stringify(histories))
+    return train_storage(JSON.stringify(histories), this.profile ?? 'ml1m')
   },
   train(input) {
     const result: unknown = JSON.parse(train(JSON.stringify(input)))
@@ -81,8 +95,8 @@ const engine: Engine = {
     }
     throw new Error('Engine returned an invalid model')
   },
-  prepare(payload) {
-    return PreparedCatalog.prepare(`{"profile":"ml1m","catalog":${payload}}`)
+  prepare(payload, profile = 'ml1m') {
+    return PreparedCatalog.prepare(`{"profile":"${profile}","catalog":${payload}}`)
   },
   rank(input, prepared) {
     if (prepared) {
@@ -112,7 +126,10 @@ const engine: Engine = {
 
 // Workers supply a compiled module. Browser and Node callers can pass bytes.
 // The module contains only pure synchronous operations. Never hold project state here.
-export function loadEngine(source: WebAssembly.Module | BufferSource): Engine {
+export function loadEngine(
+  source: WebAssembly.Module | BufferSource,
+  profile: Profile = 'ml1m',
+): Engine {
   initSync({ module: source })
-  return engine
+  return { ...engine, profile }
 }

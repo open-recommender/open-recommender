@@ -2,6 +2,7 @@
 
 import json
 import struct
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,6 +12,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ModelTests(unittest.TestCase):
+    def test_snapshot_file(self):
+        model = Recommender.fit([["A", "B"], ["A", "C"]])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "model.pctm"
+            model.save(path)
+            self.assertEqual(model.serialize(), path.read_bytes())
+            self.assertEqual(Recommender.load(path).serialize(), model.serialize())
+            with self.assertRaises(FileExistsError):
+                model.save(path)
+
     def test_profiles(self):
         fixture = json.loads((ROOT / "benchmarks/pctm-fixture.json").read_text())
         history = fixture["histories"][0]

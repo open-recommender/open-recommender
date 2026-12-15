@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { parentPort, workerData } from 'node:worker_threads'
 import { openSqlite } from './sqlite.ts'
-import { loadEngine } from '../runtime/engine.ts'
+import { loadEngine, parseProfile } from '../runtime/engine.ts'
 
 const input: unknown = workerData
 if (
@@ -18,7 +18,10 @@ if (
 )
   throw new Error('Invalid training job')
 const job = { path: input.path, url: input.url, now: input.now, action: input.action }
-const engine = loadEngine(readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)))
+const engine = loadEngine(
+  readFileSync(new URL('../engine/dist/engine_bg.wasm', import.meta.url)),
+  parseProfile(process.env['PCTM_PROFILE']),
+)
 const store =
   job.url === undefined
     ? openSqlite({ path: job.path, engine })

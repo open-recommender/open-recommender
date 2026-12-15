@@ -11,6 +11,8 @@ import Flow from './_Flow.astro'
 
 **Using the embedded engine?** Skip to [Python, Node.js and Rust](#train-inside-your-app). Your app supplies the histories and calls the training function.
 
+The server defaults to `ml1m`. Set `PCTM_PROFILE` before starting the server and train again to switch. The active model keeps its saved profile until the next successful training run. `ml1m` and `ml20m` score up to 200 recent events. `beauty`, `sports` and `toys` score up to 50.
+
 <Flow
   steps={[
     ['Collect', 'u7 saw A, u9 saw A → C → B'],

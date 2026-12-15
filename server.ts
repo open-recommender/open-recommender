@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { listen } from './api/listen.ts'
 import { createApp } from './api/app.ts'
 import { openHttpSqlite } from './api/sqlite.ts'
-import { loadEngine } from './runtime/engine.ts'
+import { loadEngine, parseProfile } from './runtime/engine.ts'
 import { training } from './api/training.ts'
 
 const {
@@ -18,7 +18,10 @@ const port = Number(PORT)
 if (!Number.isInteger(port) || port < 0 || !PORT.trim() || port > 65535)
   throw new Error('Invalid PORT')
 process.umask(0o077)
-const engine = loadEngine(readFileSync(new URL('./engine/dist/engine_bg.wasm', import.meta.url)))
+const engine = loadEngine(
+  readFileSync(new URL('./engine/dist/engine_bg.wasm', import.meta.url)),
+  parseProfile(process.env['PCTM_PROFILE']),
+)
 async function openStore() {
   if (url === undefined) return openHttpSqlite({ path, engine })
   const { openNetwork } = await import('./api/network.ts')

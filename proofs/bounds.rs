@@ -39,8 +39,9 @@ fn encode_budget() {
     let id: usize = kani::any();
     let edges: usize = kani::any();
     let total = size as u128 + 9 + id as u128 + 8 * edges as u128;
-    let result = budget::append_row(size, id, edges);
-    assert_eq!(result.is_some(), total <= 67_108_864);
+    let limit: usize = kani::any();
+    let result = budget::append_row(limit, size, id, edges);
+    assert_eq!(result.is_some(), total <= limit as u128);
     if let Some(bytes) = result {
         assert_eq!(bytes as u128, total);
     }
@@ -212,6 +213,7 @@ fn reduction_basis() {
 #[kani::unwind(6)]
 fn sparse_budget() {
     let items: usize = kani::any();
+    let single: bool = kani::any();
     let rows: [usize; 4] = kani::any();
     let count: usize = kani::any();
     kani::assume(count <= rows.len());
@@ -220,7 +222,7 @@ fn sparse_budget() {
         total += rows[i] as u128;
     }
     assert_eq!(
-        budget::sparse_edges(items, rows[..count].iter().copied()).map(|n| n as u128),
-        (total < (items / 4) as u128).then_some(total)
+        budget::sparse_edges(items, single, rows[..count].iter().copied()).map(|n| n as u128),
+        (total < (if single { items >> 5 } else { items >> 2 }) as u128).then_some(total)
     );
 }

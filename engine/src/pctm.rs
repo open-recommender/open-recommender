@@ -86,9 +86,10 @@ pub struct Pctm {
 #[cfg(feature = "adapters")]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Fit {
+struct Fit<'a> {
     profile: Profile,
-    histories: Vec<Vec<String>>,
+    #[serde(borrow)]
+    histories: Vec<Vec<training::Item<'a>>>,
 }
 
 #[cfg(feature = "adapters")]
@@ -347,6 +348,7 @@ impl Pctm {
         if !self.prior_order.is_empty()
             && let Some(edges) = budget::sparse_edges(
                 self.catalog.len(),
+                history.len() == 1,
                 history
                     .iter()
                     .rev()

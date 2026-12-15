@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Recommender } from '@open-recommender/core'
@@ -115,4 +118,24 @@ void test('v1 reads a v0.23 ml1m snapshot without retraining', async () => {
   } finally {
     model.dispose()
   }
+})
+
+void test('streamed files use v1 bytes and reject corruption and overwrite', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pctm-'))
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const path = join(dir, 'model')
+  using model = await Recommender.fit(fixture.histories, 'ml20m')
+  model.save(path)
+  assert.throws(() => {
+    model.save(path)
+  })
+  const bytes = readFileSync(path)
+  assert.deepEqual(new Uint8Array(bytes), model.serialize())
+  using loaded = await Recommender.load(path)
+  assert.deepEqual(loaded.serialize(), model.serialize())
+  bytes.writeUInt8(bytes.readUInt8(10) ^ 1, 10)
+  writeFileSync(path, bytes)
+  await assert.rejects(Recommender.load(path))
 })

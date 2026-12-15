@@ -1,3 +1,4 @@
+import { closeSync, fstatSync, openSync, readSync, writeSync, unlinkSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { Pctm, initSync } from '#engine'
 
@@ -47,6 +48,36 @@ export class Recommender {
     ready ??= initialize()
     await ready
     return new Recommender(call(() => Pctm.deserialize(bytes)))
+  }
+
+  /** Read a trusted snapshot from disk without buffering the entire file. */
+  static async load(path: string) {
+    ready ??= initialize()
+    await ready
+    const fd = openSync(path, 'r')
+    try {
+      const { size } = fstatSync(fd)
+      if (size > 512 * 1024 * 1024) throw new RangeError('Snapshot exceeds 512 MiB')
+      return new Recommender(call(() => Pctm.load({ read: (chunk) => readSync(fd, chunk) }, size)))
+    } finally {
+      closeSync(fd)
+    }
+  }
+
+  /** Stream to a new private file. Existing files are never overwritten. */
+  save(path: string): void {
+    const model = this.#active()
+    const fd = openSync(path, 'wx', 0o600)
+    try {
+      call(() => {
+        model.save({ write: (chunk) => writeSync(fd, chunk) })
+      })
+    } catch (error) {
+      unlinkSync(path)
+      throw error
+    } finally {
+      closeSync(fd)
+    }
   }
 
   /** Copy this model into a portable snapshot independent of its lifetime. */
