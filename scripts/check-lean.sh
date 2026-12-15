@@ -32,6 +32,7 @@ check Reduction Reduction.lanes
 check Retention Retention.rollback
 
 check Sparse Sparse.scores
+check Sparse Sparse.candidates
 check Sparse Sparse.truncate
 check Snapshot Snapshot.roundTrip
 

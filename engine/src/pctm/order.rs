@@ -5,6 +5,18 @@ pub(super) fn compare(a: usize, left: f32, b: usize, right: f32) -> Ordering {
     right.total_cmp(&left).then(a.cmp(&b))
 }
 
+/// Rank distinct, eligible candidates without allocating a dense score array.
+pub(super) fn sparse_top(candidates: &mut [(usize, f32)], limit: usize) -> &[(usize, f32)] {
+    let order = |a: &(usize, f32), b: &(usize, f32)| compare(a.0, a.1, b.0, b.1);
+    let best = if candidates.len() > limit {
+        candidates.select_nth_unstable_by(limit, order).0
+    } else {
+        candidates
+    };
+    best.sort_unstable_by(order);
+    best
+}
+
 /// Keep the best eligible IDs in order as each catalogue index arrives once.
 pub(super) fn top<'a>(scores: &[f32], blocked: &[bool], output: &'a mut [usize]) -> &'a [usize] {
     let mut len = 0;

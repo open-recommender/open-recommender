@@ -3,6 +3,7 @@
 //! JSON adapters for training and ranking.
 
 mod bounds;
+#[cfg(feature = "adapters")]
 mod eligibility;
 mod evidence;
 mod kernel;
@@ -15,6 +16,7 @@ mod profile;
 mod ranking;
 #[cfg(all(feature = "adapters", any(test, target_arch = "wasm32")))]
 mod sampling;
+#[cfg(feature = "adapters")]
 mod selection;
 mod training;
 mod transitions;
