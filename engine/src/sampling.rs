@@ -1,4 +1,6 @@
 //! Deterministic paired resampling for the offline evaluator.
+use std::convert::TryFrom;
+
 pub fn next_state(mut state: u32) -> u32 {
     state ^= state << 13;
     state ^= state >> 17;
