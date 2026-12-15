@@ -49,10 +49,11 @@ export function fit(engine: Engine, events: Iterable<{ userId: string; item: str
     history.push(item)
   }
   if (!histories.length) return { records: [], payload: '[]' }
-  // Each line is already DB-ready JSON. Only the final catalogue needs decoding.
+  // Only the final catalogue needs decoding.
   const lines = engine.trainStorage(histories)
   const payload = lines.pop()
-  if (!payload || lines.length !== counts.size) throw new ApiError('unavailable')
+  if (typeof payload !== 'string' || !payload || lines.length !== counts.size)
+    throw new ApiError('unavailable')
   const catalog = parsePairs(payload)
   if (catalog.length !== lines.length) throw new ApiError('unavailable')
   const records = catalog.map(([source, count], i) => {
@@ -89,6 +90,8 @@ function parsePairs(payload: string) {
   return pairs
 }
 
+type StoredRow = { source: string; payload: string | Uint8Array; checksum: string }
+
 type RecordData = { payload: string; checksum: string }
 
 type VerifiedCatalog = ReturnType<typeof readCatalog> & {
@@ -102,7 +105,7 @@ interface Ranking {
   limit: number
   excluded: string[]
   verified: VerifiedCatalog
-  records: (RecordData & { source: string })[]
+  records: StoredRow[]
 }
 
 export function readCatalog(
@@ -122,18 +125,26 @@ export function readCatalog(
     catalog.some(([, n]) => !Number.isSafeInteger(n) || n <= 0)
   )
     throw new ApiError('unavailable')
-  return { catalog, frequencies, profile }
+  // Match Profile::max_history. Exclusions still use every retained event.
+  const historyLimit = profile === 'ml1m' || profile === 'ml20m' ? 200 : 50
+  return { catalog, frequencies, profile, historyLimit }
 }
 
 // The Rust handle and its verified row keys have exactly the same lifetime.
 // A hit needs byte-identical DB content, even if the stored signature is unchanged.
 class ResidentRows {
-  readonly entries = new Map<string, RecordData>()
+  readonly entries = new Map<string, StoredRow>()
   bytes = 0
 
   readonly reset: (retain: boolean) => void
   readonly maxBytes: number
-  constructor(reset: (retain: boolean) => void, maxBytes: number) {
+  readonly evict: ((ids: string[]) => void) | undefined
+  constructor(
+    reset: (retain: boolean) => void,
+    maxBytes: number,
+    evict: ((ids: string[]) => void) | undefined,
+  ) {
+    this.evict = evict
     this.maxBytes = maxBytes
     this.reset = reset
     reset(true)
@@ -149,7 +160,18 @@ class ResidentRows {
     const pending = []
     for (const row of records) {
       const old = this.entries.get(row.source)
-      if (old && old.payload === row.payload && old.checksum === row.checksum) continue
+      if (
+        old &&
+        old.checksum === row.checksum &&
+        (old.payload === row.payload ||
+          (old.payload instanceof Uint8Array &&
+            row.payload instanceof Uint8Array &&
+            Buffer.compare(old.payload, row.payload) === 0))
+      ) {
+        this.entries.delete(row.source)
+        this.entries.set(row.source, old)
+        continue
+      }
       if (old) {
         this.clear()
         return records
@@ -162,10 +184,26 @@ class ResidentRows {
   remember(rows: Ranking['records']) {
     for (const row of rows) {
       this.bytes += Buffer.byteLength(row.payload)
-      this.entries.set(row.source, { payload: row.payload, checksum: row.checksum })
+      // Copy binary views so a small cached row never retains a complete training frame.
+      this.entries.set(
+        row.source,
+        typeof row.payload === 'string' ? row : { ...row, payload: new Uint8Array(row.payload) },
+      )
     }
-    // Flush whole batches, never evict a row in the middle of a query.
-    if (this.bytes > this.maxBytes || this.entries.size > 16384) this.clear()
+    // Eviction happens only after the entire query has succeeded.
+    if (this.bytes <= this.maxBytes && this.entries.size <= 16384) return
+    if (!this.evict) {
+      this.clear()
+      return
+    }
+    const expired: string[] = []
+    for (const [id, record] of this.entries) {
+      if (this.bytes <= this.maxBytes && this.entries.size <= 16384) break
+      this.bytes -= Buffer.byteLength(record.payload)
+      this.entries.delete(id)
+      expired.push(id)
+    }
+    this.evict(expired)
   }
 }
 
@@ -208,29 +246,54 @@ export class CatalogCache {
       verified.resident = new ResidentRows(
         prepared.reset_rows.bind(prepared),
         Math.min(4 * mib, 6 * mib - bytes),
+        prepared.evict_rows?.bind(prepared),
       )
     this.#entry = { version, payload: record.payload, checksum: record.checksum, verified }
     return verified
   }
 }
 
-function signedRow(
-  hash: ReturnType<typeof signWith>,
-  version: number,
-  record: RecordData & { source: string },
-) {
+function signedRow(hash: ReturnType<typeof signWith>, version: number, record: StoredRow) {
   if (hash('ml1m-row', version, record.source, record.payload) !== record.checksum)
     throw new ApiError('unavailable')
-  return record.payload
+  const { payload } = record
+  // Verify each row boundary before concatenating a signed batch for Wasm.
+  if (payload instanceof Uint8Array) {
+    const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength)
+    if (
+      payload.length < 5 ||
+      payload[0] !== 1 ||
+      5 + 8 * view.getUint32(1, true) !== payload.length
+    )
+      throw new ApiError('unavailable')
+  }
+  return payload
 }
 
 export function readEdges(
   hash: ReturnType<typeof signWith>,
   version: number,
-  record: RecordData & { source: string },
+  record: StoredRow,
   frequencies: Map<string, number>,
+  catalog: [string, number][],
 ) {
-  const edges = parsePairs(signedRow(hash, version, record))
+  const payload = signedRow(hash, version, record)
+  if (payload instanceof Uint8Array) {
+    const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength)
+    const edges: [string, number][] = []
+    let previous = -1
+    for (let offset = 5; offset < payload.length; offset += 8) {
+      const index = view.getUint32(offset, true)
+      const score = view.getFloat32(offset + 4, true)
+      const target = catalog[index]
+      if (!target || index <= previous || !Number.isFinite(score) || score <= 0)
+        throw new ApiError('unavailable')
+      edges.push([target[0], score])
+      previous = index
+    }
+    return edges
+  }
+  const edges = parsePairs(payload)
   validateEdges(edges, frequencies)
   return edges
 }
@@ -253,23 +316,49 @@ function additionalExclusions({ history, excluded, records, verified }: Ranking)
   return extra
 }
 
+function rankingRows(
+  hash: ReturnType<typeof signWith>,
+  version: number,
+  verified: VerifiedCatalog,
+  pending: StoredRow[],
+) {
+  const { catalog, frequencies } = verified
+  const rows: Row[] = []
+  const stored: [string, string][] = []
+  const sources: string[] = []
+  const chunks: Uint8Array[] = []
+  for (const record of pending) {
+    if (
+      !verified.prepared ||
+      (typeof record.payload !== 'string' && !verified.prepared.rank_packed)
+    ) {
+      rows.push([record.source, readEdges(hash, version, record, frequencies, catalog)])
+      continue
+    }
+    const payload = signedRow(hash, version, record)
+    if (typeof payload === 'string') stored.push([record.source, payload])
+    else {
+      sources.push(record.source)
+      chunks.push(payload)
+    }
+  }
+  return {
+    rows,
+    ...(stored.length ? { stored } : {}),
+    ...(chunks.length ? { packed: { sources, bytes: Buffer.concat(chunks) } } : {}),
+  }
+}
+
 export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {
   const { version, history, limit, excluded, verified, records } = input
   const { catalog, frequencies } = verified
   const extra = additionalExclusions(input)
   const pending = verified.resident?.missing(records) ?? records
-  const rows: Row[] = []
-  const stored: [string, string][] = []
-  for (const record of pending) {
-    if (verified.prepared) stored.push([record.source, signedRow(hash, version, record)])
-    else rows.push([record.source, readEdges(hash, version, record, frequencies)])
-  }
   try {
     const result = engine.rank(
       {
         history,
-        rows,
-        ...(stored.length ? { stored } : {}),
+        ...rankingRows(hash, version, verified, pending),
         excluded: extra,
         limit,
         popular: [],

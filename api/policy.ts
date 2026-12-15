@@ -9,8 +9,17 @@ export function validateOptions(id: string, limits: Limits) {
 }
 
 export function signWith(secret: string) {
-  return (...parts: (number | string)[]) =>
-    createHmac('sha256', secret).update(JSON.stringify(parts)).digest('hex')
+  return (...parts: (number | string | Uint8Array)[]) => {
+    const mac = createHmac('sha256', secret)
+    const payload = parts.at(-1)
+    if (payload instanceof Uint8Array) {
+      mac
+        .update('binary-v1')
+        .update(JSON.stringify(parts.slice(0, -1)))
+        .update(payload)
+    } else mac.update(JSON.stringify(parts))
+    return mac.digest('hex')
+  }
 }
 
 export function digest(value: string) {

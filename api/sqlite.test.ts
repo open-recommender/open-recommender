@@ -379,7 +379,7 @@ await test('warm rows still require current content, signatures and membership',
   const store = open('P', {
     ...engine,
     rank(input, prepared) {
-      batches.push(input.stored?.length ?? input.rows.length)
+      batches.push(input.packed?.sources.length ?? input.stored?.length ?? input.rows.length)
       return engine.rank(input, prepared)
     },
   })
@@ -393,6 +393,7 @@ await test('warm rows still require current content, signatures and membership',
   db.exec('CREATE TEMP TABLE original AS SELECT * FROM model')
   for (const mutation of [
     "UPDATE model SET checksum='invalid'",
+    'UPDATE model SET payload=zeroblob(length(payload))',
     "UPDATE model SET payload='corrupted'",
     "DELETE FROM model WHERE source='A'",
   ]) {
@@ -401,7 +402,7 @@ await test('warm rows still require current content, signatures and membership',
     db.exec('DELETE FROM model; INSERT INTO model SELECT * FROM original')
     assert.deepEqual(store.recommend(query, NOW), first)
   }
-  assert.equal(store.status(NOW).usage.recommendations, 5)
+  assert.equal(store.status(NOW).usage.recommendations, 6)
 })
 
 await test('a new valid signature replaces resident evidence and oversized rows are transient', () => {
@@ -631,4 +632,89 @@ await test('snapshot refuses an orphaned SQLite sidecar without modifying it', (
     assert.equal(existsSync(target), false)
     assert.equal(readFileSync(target + suffix, 'utf8'), 'old')
   }
+})
+
+await test('opening SQLite v2 preserves signed JSON rows until retraining writes binary rows', (t) => {
+  const { path, open } = database(t)
+  const first = openSqlite({ engine, path })
+  first.track(interaction('A'), NOW)
+  first.track(interaction('B', 1, 'other'), NOW)
+  first.train(NOW)
+  const expected = first.recommend(query, NOW)
+  first.close()
+  using db = new DatabaseSync(path)
+  const secret = db.prepare('SELECT secret FROM projects').get()?.['secret']
+  assert.equal(typeof secret, 'string')
+  const hash = signWith(String(secret))
+  db.exec(`DROP TABLE model;
+  CREATE TABLE model(project TEXT NOT NULL,source TEXT NOT NULL,version INTEGER NOT NULL,
+  payload TEXT NOT NULL,checksum TEXT NOT NULL,PRIMARY KEY(project,version,source),
+  FOREIGN KEY(project,version) REFERENCES model_catalog(project,version) ON DELETE CASCADE,
+  FOREIGN KEY(project,source) REFERENCES items(project,id)) STRICT;
+  PRAGMA user_version=2`)
+  for (const id of ['A', 'B'])
+    db.prepare("INSERT INTO model VALUES('default',?,1,'[]',?)").run(
+      id,
+      hash('ml1m-row', 1, id, '[]'),
+    )
+  const store = open('default')
+  assert.deepEqual(store.recommend(query, NOW), expected)
+  assert.equal(db.prepare('PRAGMA user_version').get()?.['user_version'], 3)
+  store.train(NOW)
+  assert.equal(
+    db.prepare("SELECT count(*) AS n FROM model WHERE typeof(payload)='blob'").get()?.['n'],
+    2,
+  )
+  assert.deepEqual(store.recommend(query, NOW).items, expected.items)
+})
+
+await test('the row cache evicts the least recently used rows within its byte budget', () => {
+  const cache = new CatalogCache()
+  const hash = signWith('eviction')
+  const payload = '[["a",1],["b",1],["c",1]]'
+  const verified = cache.read(engine, hash, 1, {
+    payload,
+    checksum: hash('ml1m-catalog', 1, payload),
+  })
+  const data = ' '.repeat(1500000) + '[]'
+  const read = (source: string) =>
+    rankModel(engine, hash, {
+      version: 1,
+      history: [source],
+      excluded: [source],
+      limit: 1,
+      verified,
+      records: [{ source, payload: data, checksum: hash('ml1m-row', 1, source, data) }],
+    })
+  try {
+    const first = read('a')
+    const second = read('b')
+    assert.deepEqual(read('a'), first)
+    read('c')
+    assert.ok(verified.resident)
+    assert.deepEqual([...verified.resident.entries.keys()], ['a', 'c'])
+    assert.ok(verified.resident.bytes <= verified.resident.maxBytes)
+    assert.deepEqual(read('b'), second)
+    assert.deepEqual([...verified.resident.entries.keys()], ['c', 'b'])
+  } finally {
+    cache.clear()
+  }
+})
+
+await test('short profiles load 50 recent rows and exclude older interactions', (t) => {
+  const { open } = database(t)
+  const lengths: number[] = []
+  const store = open('short', {
+    ...engine,
+    profile: 'sports',
+    rank(input, prepared) {
+      lengths.push(input.history.length)
+      return engine.rank(input, prepared)
+    },
+  })
+  for (let i = 0; i < 60; i++) store.track(interaction(String(i), 60 - i), NOW)
+  store.track(interaction('eligible', 1, 'other'), NOW)
+  store.train(NOW)
+  assert.deepEqual(store.recommend(query, NOW).items, ['eligible'])
+  assert.deepEqual(lengths, [50])
 })

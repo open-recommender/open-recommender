@@ -13,7 +13,7 @@ function checkSnapshot(source: DatabaseSync) {
   source.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN')
   if (
     source.prepare('PRAGMA encoding').get()?.['encoding'] !== 'UTF-8' ||
-    source.prepare('PRAGMA user_version').get()?.['user_version'] !== 2 ||
+    ![2, 3].includes(Number(source.prepare('PRAGMA user_version').get()?.['user_version'])) ||
     source.prepare('PRAGMA integrity_check').get()?.['integrity_check'] !== 'ok' ||
     source.prepare('PRAGMA foreign_key_check').get()
   )
@@ -52,11 +52,11 @@ function checkModel(
   }
   if (!book || books.length !== 1 || book['version'] !== version || project['personalized'] !== 1)
     throw new Error('Missing active model')
-  const { frequencies } = readCatalog(hash, version, {
+  const { frequencies, catalog } = readCatalog(hash, version, {
     payload: text(book['payload']),
     checksum: text(book['checksum']),
   })
-  checkRows(source, hash, version, frequencies)
+  checkRows(source, hash, version, frequencies, catalog)
 }
 
 function checkRows(
@@ -64,6 +64,7 @@ function checkRows(
   hash: ReturnType<typeof signWith>,
   version: number,
   frequencies: Map<string, number>,
+  catalog: [string, number][],
 ) {
   const missing = new Set(frequencies.keys())
   for (const row of source.prepare('SELECT * FROM model').iterate()) {
@@ -74,10 +75,11 @@ function checkRows(
       version,
       {
         source: item,
-        payload: text(row['payload']),
+        payload: row['payload'] instanceof Uint8Array ? row['payload'] : text(row['payload']),
         checksum: text(row['checksum']),
       },
       frequencies,
+      catalog,
     )
   }
   if (missing.size) throw new Error('Incomplete model')
@@ -203,7 +205,7 @@ if (!file || process.argv.length !== 3) {
   } catch {
     process.exitCode = 1
     process.stderr.write(
-      'Expected a valid standalone SQLite v2 snapshot with one default project.\n',
+      'Expected a valid standalone SQLite v2 or v3 snapshot with one default project.\n',
     )
   }
 }

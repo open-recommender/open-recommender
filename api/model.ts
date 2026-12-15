@@ -83,7 +83,7 @@ export function rank(project: Project, user: string, limit: number, now: number)
     : null
   const history = verified
     ? queries.history
-        .all({ user, cutoff })
+        .all({ user, cutoff, limit: verified.historyLimit })
         .map((row) => text(row.item))
         .toReversed()
     : []

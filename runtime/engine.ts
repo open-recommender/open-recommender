@@ -20,8 +20,9 @@ export interface Engine {
   prepare?(
     payload: string,
     profile?: Profile,
-  ): Pick<PreparedCatalog, 'rank' | 'free'> & Partial<Pick<PreparedCatalog, 'reset_rows'>>
-  trainStorage(histories: string[][]): string[]
+  ): Pick<PreparedCatalog, 'rank' | 'free'> &
+    Partial<Pick<PreparedCatalog, 'reset_rows' | 'rank_packed' | 'evict_rows'>>
+  trainStorage(histories: string[][]): (string | Uint8Array)[]
   train(input: { histories: string[][]; minSupport: number; width: number; profile?: Profile }): {
     rows: Row[]
     frequencies: number[]
@@ -32,12 +33,13 @@ export interface Engine {
       history: string[]
       rows: Row[]
       stored?: [string, string][]
+      packed?: { sources: string[]; bytes: Uint8Array }
       popular: string[]
       seed: string[]
       excluded: string[]
       limit: number
     },
-    prepared?: Pick<PreparedCatalog, 'rank'>,
+    prepared?: Pick<PreparedCatalog, 'rank'> & Partial<Pick<PreparedCatalog, 'rank_packed'>>,
   ): { items: string[]; strategy: Strategy }
 }
 
@@ -72,9 +74,39 @@ function isIdList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string')
 }
 
+function rankPrepared(
+  input: Parameters<Engine['rank']>[0],
+  prepared: NonNullable<Parameters<Engine['rank']>[1]>,
+): ReturnType<Engine['rank']> {
+  const { history, excluded, rows, stored, limit } = input
+  const json = JSON.stringify({ history, excluded, rows, stored, limit })
+  const items: unknown = JSON.parse(
+    input.packed && prepared.rank_packed
+      ? prepared.rank_packed(json, input.packed.sources, input.packed.bytes)
+      : prepared.rank(json),
+  )
+  if (!isIdList(items) || items.length > limit)
+    throw new Error('Engine returned an invalid ranking')
+  return { items, strategy: items.length ? 'personalized' : 'empty' }
+}
+
 const engine: Engine = {
   trainStorage(histories) {
-    return train_storage(JSON.stringify(histories), this.profile ?? 'ml1m')
+    const frame = train_storage(JSON.stringify(histories), this.profile ?? 'ml1m')
+    const view = new DataView(frame.buffer, frame.byteOffset, frame.length)
+    const end = view.getUint32(frame.length - 4, true)
+    if (end > frame.length - 4) throw new Error('Invalid training frame')
+    const rows: (string | Uint8Array)[] = []
+    for (let offset = 0; offset < end;) {
+      const next = offset + 5 + 8 * view.getUint32(offset + 1, true)
+      if (frame[offset] !== 1 || next > end) throw new Error('Invalid training row')
+      rows.push(frame.subarray(offset, next))
+      offset = next
+    }
+    rows.push(
+      new TextDecoder('utf-8', { fatal: true }).decode(frame.subarray(end, frame.length - 4)),
+    )
+    return rows
   },
   train(input) {
     const result: unknown = JSON.parse(train(JSON.stringify(input)))
@@ -99,15 +131,7 @@ const engine: Engine = {
     return PreparedCatalog.prepare(`{"profile":"${profile}","catalog":${payload}}`)
   },
   rank(input, prepared) {
-    if (prepared) {
-      const { history, excluded, rows, stored, limit } = input
-      const items: unknown = JSON.parse(
-        prepared.rank(JSON.stringify({ history, excluded, rows, stored, limit })),
-      )
-      if (!isIdList(items) || items.length > limit)
-        throw new Error('Engine returned an invalid ranking')
-      return { items, strategy: items.length ? 'personalized' : 'empty' }
-    }
+    if (prepared) return rankPrepared(input, prepared)
     const result: unknown = JSON.parse(rank(JSON.stringify(input)))
     if (
       typeof result === 'object' &&

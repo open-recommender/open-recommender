@@ -15,7 +15,8 @@ function checkCopy(path: string) {
   using db = new DatabaseSync(path)
   // Only the application may upgrade a restored v1 database.
   const version = db.prepare('PRAGMA user_version').get()?.['user_version']
-  if (version !== 1 && version !== 2) throw new Error('Unsupported database version')
+  if (version !== 1 && version !== 2 && version !== 3)
+    throw new Error('Unsupported database version')
   if (!db.prepare('SELECT 1 FROM projects LIMIT 1').get()) throw new Error('No projects found')
   const check = db.prepare('PRAGMA integrity_check').get()
   if (check?.['integrity_check'] !== 'ok' || db.prepare('PRAGMA foreign_key_check').get())

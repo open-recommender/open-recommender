@@ -43,6 +43,54 @@ impl PreparedCatalog {
         self.resident = resident;
     }
 
+    /// Release only the rows evicted by the owning store after ranking.
+    pub fn evict_rows(&mut self, sources: Vec<String>) {
+        let model = &mut self.model;
+        let indices = sources
+            .into_iter()
+            .filter_map(|id| model.index.get(&id).copied());
+        retention::finish(&mut model.rows, indices, false, true);
+    }
+
+    /// Verify the complete signed batch before installing any row. Target
+    /// indices use the same SHA-256 catalogue order as the training writer.
+    pub fn rank_packed(
+        &mut self,
+        json: &str,
+        sources: Vec<String>,
+        bytes: &[u8],
+    ) -> Result<String, String> {
+        use super::codec::{Reader, read_row};
+        let mut reader = Reader(bytes);
+        let mut pending = Vec::with_capacity(sources.len());
+        let mut seen = std::collections::HashSet::new();
+        for source in sources {
+            let &id = self.model.index.get(&source).ok_or("unknown source")?;
+            if self.model.rows[id].is_some() || !seen.insert(id) {
+                return Err("duplicate source".into());
+            }
+            if reader.read()? != [1] {
+                return Err("unsupported row version".into());
+            }
+            let edges = read_row(&mut reader, self.model.catalog.len(), 0)?;
+            pending.push((id, edges));
+        }
+        if !reader.0.is_empty() {
+            return Err("trailing bytes in stored rows".into());
+        }
+        for (id, edges) in pending {
+            self.model.rows[id] = Some(edges);
+        }
+        let result = self.rank(json);
+        retention::finish(
+            &mut self.model.rows,
+            seen.into_iter(),
+            self.resident,
+            result.is_ok(),
+        );
+        result
+    }
+
     pub fn rank(&mut self, json: &str) -> Result<String, String> {
         let mut request: Request = serde_json::from_str(json).map_err(|_| "invalid query")?;
         // Parse each signed row independently before mutating the resident model.
@@ -80,6 +128,39 @@ impl PreparedCatalog {
 #[cfg(test)]
 mod tests {
     use super::PreparedCatalog;
+
+    #[test]
+    fn binary_rows_are_atomic_and_can_be_evicted() -> Result<(), String> {
+        let mut handle =
+            PreparedCatalog::prepare(r#"{"profile":"ml1m","catalog":[["a",1],["b",1]]}"#)?;
+        handle.reset_rows(true);
+        let query = r#"{"history":["a"],"excluded":[],"rows":[],"limit":1}"#;
+        let row = [1, 0, 0, 0, 0];
+        for invalid in [&row[..4], &[2, 0, 0, 0, 0][..], &[1, 0, 0, 0, 0, 42][..]] {
+            assert!(
+                handle
+                    .rank_packed(query, vec!["a".into()], invalid)
+                    .is_err()
+            );
+            assert!(handle.rank(query).is_err());
+        }
+        assert!(
+            handle
+                .rank_packed(query, vec!["a".into(), "b".into()], &row)
+                .is_err()
+        );
+        assert!(handle.rank(query).is_err());
+        let both = [row, row].concat();
+        assert_eq!(
+            handle.rank_packed(query, vec!["a".into(), "b".into()], &both)?,
+            r#"["b"]"#
+        );
+        handle.evict_rows(vec!["b".to_owned()]);
+        assert!(handle.rank(query).is_ok());
+        handle.evict_rows(vec!["a".to_owned()]);
+        assert!(handle.rank(query).is_err());
+        Ok(())
+    }
 
     #[test]
     fn reset_clears_every_three_row_occupancy() -> Result<(), String> {

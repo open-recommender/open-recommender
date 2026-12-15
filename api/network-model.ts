@@ -24,6 +24,11 @@ export function utf8(value: unknown) {
   return value.toString('utf8')
 }
 
+function storedPayload(value: unknown) {
+  if (!Buffer.isBuffer(value)) throw new ApiError('unavailable')
+  return value[0] === 1 ? value : value.toString('utf8')
+}
+
 export async function state(tx: Session, id: string, now: number, lock: boolean) {
   const [row] = await tx.execute(
     sql`SELECT revision,personalized,version,trained_at,trained_revision
@@ -162,7 +167,7 @@ async function ranked(
     verified,
     records: rows.map((row) => ({
       source: utf8(row['source']),
-      payload: utf8(row['payload']),
+      payload: storedPayload(row['payload']),
       checksum: text(row['checksum']),
     })),
   })
@@ -182,7 +187,7 @@ export async function recommend(
   const recent = verified
     ? await tx.execute(
         sql`SELECT item FROM reco_events
-    WHERE project=${id} AND viewer=${userHash} AND watched>${cutoff} ORDER BY watched DESC,event_id DESC LIMIT 200`,
+    WHERE project=${id} AND viewer=${userHash} AND watched>${cutoff} ORDER BY watched DESC,event_id DESC LIMIT ${verified.historyLimit}`,
         'objects',
       )
     : []

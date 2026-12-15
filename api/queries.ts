@@ -232,7 +232,7 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
         ),
       )
       .orderBy(desc(events.occurredAt), desc(events.event))
-      .limit(200)
+      .limit(param('limit'))
       .prepare(),
     excluded: db
       .select({ id: events.item })
@@ -252,7 +252,11 @@ export function prepare(db: NodeSQLiteDatabase, id: string) {
       )
       .prepare(),
     relations: db
-      .select({ source: model.source, payload: model.payload, checksum: model.checksum })
+      .select({
+        source: model.source,
+        payload: sql<string | Uint8Array>`${model.payload}`,
+        checksum: model.checksum,
+      })
       .from(model)
       .where(
         and(
