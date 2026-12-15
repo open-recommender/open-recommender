@@ -189,3 +189,21 @@ fn id_boundary() {
         len != 0 && len < 129
     );
 }
+
+#[path = "../engine/src/kernel/reduction.rs"]
+mod reduction;
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn reduction_basis() {
+    let active: usize = kani::any();
+    kani::assume(active < 9);
+    let mut weights = [0.0_f32; 9];
+    weights[active] = 1.0;
+    assert_eq!(reduction::weight_sum(&weights).to_bits(), 1.0_f32.to_bits());
+    let before = weights;
+    reduction::normalize(&mut weights);
+    for i in 0..9 {
+        assert_eq!(weights[i].to_bits(), before[i].to_bits());
+    }
+}

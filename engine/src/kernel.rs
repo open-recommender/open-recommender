@@ -1,5 +1,8 @@
 //! Distance and history kernels using the reference summation order.
+mod reduction;
+
 use crate::profile::Profile;
+use reduction::{normalize, tail_weight, weight_sum};
 
 impl Profile {
     pub(super) fn distances(self) -> Vec<f32> {
@@ -50,42 +53,6 @@ impl Profile {
 )]
 fn power(base: f32, exponent: f64) -> f32 {
     libm::pow(f64::from(base), exponent) as f32
-}
-
-// NumPy reduces short vectors in eight lanes. Matching the summation order
-// matters when the popularity term and the last two candidates nearly tie.
-fn weight_sum(values: &[f32]) -> f32 {
-    if values.len() > 128 {
-        let boundary = (values.len() / 2) / 8 * 8;
-        return weight_sum(&values[..boundary]) + weight_sum(&values[boundary..]);
-    }
-    let (groups, rest) = values.as_chunks::<8>();
-    let mut lanes = [0.0; 8];
-    for group in groups {
-        for (lane, &value) in lanes.iter_mut().zip(group) {
-            *lane += value;
-        }
-    }
-    let left = (lanes[0] + lanes[1]) + (lanes[2] + lanes[3]);
-    let right = (lanes[4] + lanes[5]) + (lanes[6] + lanes[7]);
-    let grouped = left + right;
-    rest.iter().fold(grouped, |sum, value| sum + value)
-}
-
-fn normalize(weights: &mut [f32]) {
-    let sum = weight_sum(weights);
-    for w in weights {
-        *w /= sum;
-    }
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "the reference divides the tail mass before converting to float32"
-)]
-fn tail_weight(tail: usize) -> f32 {
-    ((1.0 - 0.8) / tail as f64) as f32
 }
 
 /// Check every kernel input reachable from a published profile, including empty histories.

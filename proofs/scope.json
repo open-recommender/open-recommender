@@ -36,25 +36,25 @@
       "tested",
       "30281982560f2ab1a955dc434abed1416b7ecb5723789214e28d0610b4241066"
     ],
-    "engine/src/kernel.rs::normalize": [
-      "tested",
-      "7daed946c5eb823c2325a164f4378d4ee16360f9b6718fd108a7b82c11aa66d6"
-    ],
     "engine/src/kernel.rs::power": [
       "tested",
       "c091ad651f98f5071e5492ee1fe49df49242e698a8181b6aac6bdf27e60f4621"
     ],
-    "engine/src/kernel.rs::tail_weight": [
-      "tested",
-      "937a8922e3aefa3b0b2ff004a1000aeff327c2c34f1a2b26432f2be27c435b73"
-    ],
-    "engine/src/kernel.rs::weight_sum": [
-      "tested",
-      "2302ea20d25c24e78a7a25abdbc03e17390fd0af4f3b67111f074b858db56e9c"
-    ],
     "engine/src/kernel.rs::weights": [
       "tested",
       "3d40c911919ae054fb5ebc03789a4ff39a8566a837a40f49df1071a76c5d6d51"
+    ],
+    "engine/src/kernel/reduction.rs::normalize": [
+      "bounded",
+      "e1f0d55c65bf20599e3e1223f18abb3cd7e11e7173e05f6d67062b1f9ca27e01"
+    ],
+    "engine/src/kernel/reduction.rs::tail_weight": [
+      "tested",
+      "8ea53232437140c6cf587b2c07d897902ae2e3e11e740a536fe5e4e94f645d97"
+    ],
+    "engine/src/kernel/reduction.rs::weight_sum": [
+      "bounded",
+      "8c6b3db5e321cbe8ea2eb3c90edeefee87bef714eb15c13a5180bd48acd17e3f"
     ],
     "engine/src/lib.rs::rank": [
       "tested",
@@ -321,6 +321,7 @@
     "proofs/bounds.rs::profile_contract",
     "proofs/bounds.rs::profile_names",
     "proofs/bounds.rs::query_bounds",
+    "proofs/bounds.rs::reduction_basis",
     "proofs/bounds.rs::row_cleanup",
     "proofs/bounds.rs::sampler_injective",
     "proofs/bounds.rs::sampler_slots",

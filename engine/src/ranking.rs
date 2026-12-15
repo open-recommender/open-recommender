@@ -154,3 +154,19 @@ pub(super) fn rank(request: &Request) -> Result<Recommendation, String> {
         strategy,
     })
 }
+
+#[test]
+fn every_fallback_window_has_normalized_mass() {
+    for length in 0..=WINDOW {
+        let values: Vec<_> = weights(length).collect();
+        assert_eq!(values.len(), length);
+        assert!(values.iter().all(|&v| v > 0.0 && v <= 1.0));
+        if length > 0 {
+            assert!((values.iter().sum::<f64>() - 1.0).abs() <= 8.0 * f64::EPSILON);
+        }
+        if length > 7 {
+            assert!((values[..7].iter().sum::<f64>() - 0.8).abs() <= 8.0 * f64::EPSILON);
+            assert!((values[7..].iter().sum::<f64>() - 0.2).abs() <= 8.0 * f64::EPSILON);
+        }
+    }
+}

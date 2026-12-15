@@ -58,6 +58,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cargo test --locked --release --test contracts finite_pipeline -- --ignored --exact |
+            tee "$RUNNER_TEMP/pipeline.txt"
+          grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/pipeline.txt"
           cargo test --locked --release --lib kernel::exhaustive_kernel_bounds -- --exact |
             tee "$RUNNER_TEMP/kernels.txt"
           grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/kernels.txt"
@@ -82,7 +85,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for harness in query_bounds score_bits encode_budget decode_budget profile_contract nonzero_sampler sampler_injective sampler_slots row_cleanup profile_names id_boundary; do
+          for harness in query_bounds score_bits encode_budget decode_budget profile_contract nonzero_sampler sampler_injective sampler_slots row_cleanup profile_names id_boundary reduction_basis; do
             kani proofs/bounds.rs --exact --harness "$harness"
           done
           kani proofs/transitions.rs --exact --harness successor_window

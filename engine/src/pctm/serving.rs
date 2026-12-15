@@ -72,6 +72,29 @@ mod tests {
     use super::PreparedCatalog;
 
     #[test]
+    fn reset_clears_every_three_row_occupancy() -> Result<(), String> {
+        let mut handle =
+            PreparedCatalog::prepare(r#"{"profile":"ml1m","catalog":[["a",1],["b",2],["c",3]]}"#)?;
+        for previous in [false, true] {
+            for next in [false, true] {
+                for mask in 0..8 {
+                    handle.reset_rows(previous);
+                    for (i, row) in handle.model.rows.iter_mut().enumerate() {
+                        if mask & (1 << i) != 0 {
+                            *row = Some(vec![(0, 1.0)]);
+                        }
+                    }
+                    handle.reset_rows(next);
+                    assert_eq!(handle.resident, next);
+                    assert_eq!(handle.model.rows.len(), 3);
+                    assert!(handle.model.rows.iter().all(Option::is_none));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn resident_rows_are_opt_in_and_resettable() -> Result<(), String> {
         let mut model =
             PreparedCatalog::prepare(r#"{"profile":"ml1m","catalog":[["a",1],["b",2]]}"#)?;
