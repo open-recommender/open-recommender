@@ -34,6 +34,26 @@
 (assert retained)
 (check-sat)
 (pop)
+; Combined retained payload budget in bytes. Index and allocator costs are separate.
+(declare-const catalogue Int)
+(declare-const rows Int)
+(define-fun cap () Int (ite (<= catalogue 2097152) 4194304 (- 6291456 catalogue)))
+(push)
+(assert (and (<= 0 catalogue 4194304) (<= 0 rows cap)))
+(check-sat)
+(assert (or (> (+ rows catalogue) 6291456) (> rows 4194304) (< cap 2097152)))
+(check-sat)
+(pop)
+; Any ID omitted from exclusions must already be in the scoring history.
+(declare-const inHistory Bool)
+(declare-const excluded Bool)
+(declare-const omitted Bool)
+(push)
+(assert (=> omitted (and inHistory excluded)))
+(check-sat)
+(assert (distinct (or inHistory excluded) (or inHistory (and excluded (not omitted)))))
+(check-sat)
+(pop)
 ; For this source, availability in the live query is checked even on hits.
 ; The store discards the whole handle on a catalogue or version mismatch.
 (declare-fun signRow (Int Int Int) Int)

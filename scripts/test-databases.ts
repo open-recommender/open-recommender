@@ -82,7 +82,7 @@ await test('PCTM matches SQLite through the 200-event boundary and exact UTF-8 I
         ...Array<string>(195).fill('new'),
       ])
       assert.deepEqual(
-        new Set(input.excluded),
+        new Set([...input.history, ...input.excluded]),
         new Set(['A', 'A ', 'a', 'é', '\uE000', '𐀀', 'blocked', 'new']),
       )
       assert.ok(prepared)

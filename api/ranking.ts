@@ -82,14 +82,6 @@ function isPair(pair: unknown): pair is [string, number] {
   )
 }
 
-function decode(
-  record: { payload: string; checksum: string } | undefined,
-  sign: (payload: string) => string,
-) {
-  if (!record || sign(record.payload) !== record.checksum) throw new ApiError('unavailable')
-  return parsePairs(record.payload)
-}
-
 function parsePairs(payload: string) {
   const pairs: unknown = JSON.parse(payload)
   if (!Array.isArray(pairs) || !pairs.every(isPair)) throw new ApiError('unavailable')
@@ -117,7 +109,9 @@ export function readCatalog(
   version: number,
   record: RecordData | undefined,
 ) {
-  const catalog = decode(record, (data) => hash('ml1m-catalog', version, data))
+  if (!record || hash('ml1m-catalog', version, record.payload) !== record.checksum)
+    throw new ApiError('unavailable')
+  const catalog = parsePairs(record.payload)
   const frequencies = new Map(catalog)
   if (
     !catalog.length ||
@@ -135,7 +129,9 @@ class ResidentRows {
   bytes = 0
 
   readonly reset: (retain: boolean) => void
-  constructor(reset: (retain: boolean) => void) {
+  readonly maxBytes: number
+  constructor(reset: (retain: boolean) => void, maxBytes: number) {
+    this.maxBytes = maxBytes
     this.reset = reset
     reset(true)
   }
@@ -166,7 +162,7 @@ class ResidentRows {
       this.entries.set(row.source, { payload: row.payload, checksum: row.checksum })
     }
     // Flush whole batches, never evict a row in the middle of a query.
-    if (this.bytes > 4 * 1024 * 1024 || this.entries.size > 16384) this.clear()
+    if (this.bytes > this.maxBytes || this.entries.size > 16384) this.clear()
   }
 }
 
@@ -196,15 +192,30 @@ export class CatalogCache {
     this.clear()
     if (!record) throw new ApiError('unavailable')
     const data = readCatalog(hash, version, record)
-    // Bound retained input even for exceptionally long IDs. Larger models still work uncached.
-    if (!engine.prepare || Buffer.byteLength(record.payload) > 2 * 1024 * 1024) return data
-    const prepared = engine.prepare(data.catalog)
+    // Share the existing 6 MiB payload budget. Bound the Rust index separately.
+    const mib = 1024 * 1024
+    const bytes = Buffer.byteLength(record.payload)
+    if (!engine.prepare || bytes > 4 * mib || data.catalog.length > 200_000) return data
+    const prepared = engine.prepare(record.payload)
     const verified: VerifiedCatalog = { ...data, prepared }
     if (prepared.reset_rows)
-      verified.resident = new ResidentRows(prepared.reset_rows.bind(prepared))
+      verified.resident = new ResidentRows(
+        prepared.reset_rows.bind(prepared),
+        Math.min(4 * mib, 6 * mib - bytes),
+      )
     this.#entry = { version, payload: record.payload, checksum: record.checksum, verified }
     return verified
   }
+}
+
+function signedRow(
+  hash: ReturnType<typeof signWith>,
+  version: number,
+  record: RecordData & { source: string },
+) {
+  if (hash('ml1m-row', version, record.source, record.payload) !== record.checksum)
+    throw new ApiError('unavailable')
+  return record.payload
 }
 
 export function readEdges(
@@ -213,7 +224,7 @@ export function readEdges(
   record: RecordData & { source: string },
   frequencies: Map<string, number>,
 ) {
-  const edges = decode(record, (data) => hash('ml1m-row', version, record.source, data))
+  const edges = parsePairs(signedRow(hash, version, record))
   validateEdges(edges, frequencies)
   return edges
 }
@@ -222,32 +233,52 @@ export function rankFallback(engine: Engine, limit: number, popular: string[], s
   return engine.rank({ history: [], rows: [], excluded: [], limit, popular, seed })
 }
 
-export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {
-  const { version, history, limit, excluded, verified, records } = input
-  const { catalog, frequencies } = verified
+function additionalExclusions({ history, excluded, records, verified }: Ranking) {
+  const { frequencies } = verified
   // An interaction recorded after fitting may have no row. Every trained source must have one, even with no transitions.
   const expected = new Set(history.filter((item) => frequencies.has(item)))
+  // Rust blocks history too. Avoid scanning a longer exclusion list just to save a few IDs.
+  const extra =
+    excluded.length <= history.length ? excluded.filter((id) => !expected.has(id)) : excluded
   for (const record of records) {
     if (!expected.delete(text(record.source))) throw new ApiError('unavailable')
   }
   if (expected.size) throw new ApiError('unavailable')
+  return extra
+}
+
+export function rankModel(engine: Engine, hash: ReturnType<typeof signWith>, input: Ranking) {
+  const { version, history, limit, excluded, verified, records } = input
+  const { catalog, frequencies } = verified
+  const extra = additionalExclusions(input)
   const pending = verified.resident?.missing(records) ?? records
-  const rows: Row[] = pending.map((record) => [
-    record.source,
-    readEdges(hash, version, record, frequencies),
-  ])
+  const rows: Row[] = []
+  const stored: [string, string][] = []
+  for (const record of pending) {
+    if (verified.prepared) stored.push([record.source, signedRow(hash, version, record)])
+    else rows.push([record.source, readEdges(hash, version, record, frequencies)])
+  }
   try {
     const result = engine.rank(
-      { history, rows, excluded, limit, popular: [], seed: [], pctm: { profile: 'ml1m', catalog } },
+      {
+        history,
+        rows,
+        ...(stored.length ? { stored } : {}),
+        excluded: extra,
+        limit,
+        popular: [],
+        seed: [],
+        pctm: { profile: 'ml1m', catalog },
+      },
       verified.prepared,
     )
 
     validateRanking(result, frequencies, excluded, limit)
     verified.resident?.remember(pending)
     return result
-  } catch (error) {
+  } catch {
     verified.resident?.clear()
-    throw error
+    throw new ApiError('unavailable')
   }
 }
 
