@@ -7,14 +7,15 @@ import os
 import socket
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from shutil import which
+from struct import pack
 from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from open_recommender import OpenRecommender, RecommendationError
+from open_recommender import OpenRecommender, RecommendationError, Recommender
 
 ROOT = Path(__file__).resolve().parents[2]
 HOST = "127.0.0.1"
@@ -52,6 +53,73 @@ def exercise(port: int, api_key: str, admin_key: str) -> None:
         assert error.request_id  # noqa: S101
     else:
         raise AssertionError("The server accepted an incorrect API key")
+
+    parity(client, base_url, admin_key)
+
+
+def parity(client: OpenRecommender, base_url: str, admin_key: str) -> None:
+    # The first event was already recorded by exercise(), including its retry.
+    histories = [["item-a"], ["a", "b", "c", "a"], ["a", "b", "d"], ["c", "d", "b"], ["b", "a"]]
+    start = datetime.now(timezone.utc) - timedelta(minutes=1)
+    for user, history in enumerate(histories[1:], 1):
+        for offset, item in enumerate(history):
+            when = (start + timedelta(seconds=offset)).isoformat(timespec="milliseconds")
+            client.track(
+                str(user), item, event_id=str(uuid4()), occurred_at=when.replace("+00:00", "Z")
+            )
+    request = Request(  # noqa: S310 - loopback test server.
+        f"{base_url}/admin/train", method="POST", headers={"Authorization": f"Bearer {admin_key}"}
+    )
+    with urlopen(request, timeout=10) as response:  # noqa: S310 - loopback test server.
+        if not json.load(response)["modelVersion"]:
+            raise AssertionError("Missing trained model")
+
+    queries = [
+        {"history": history, "limit": limit, "withScores": True}
+        for history in histories
+        for limit in (1, 3, 50)
+    ]
+    queries.append({"history": ["unknown", "a"], "limit": 2, "excluded": ["b"], "withScores": True})
+    wasm = """
+        import {Recommender} from '@open-recommender/core'
+        import {readFileSync} from 'node:fs'
+        const [fit, ...queries] = readFileSync(0, 'utf8').trim().split('\\n').map(s => JSON.parse(s))
+        const model = await Recommender.fit(fit.histories, fit.profile)
+        for (const {history, limit, excluded} of queries)
+          console.log(JSON.stringify(model.recommendWithScores(history, {limit, excluded})))
+        model.dispose()
+    """
+    cargo, node = which("cargo"), which("node")
+    if not cargo or not node:
+        raise RuntimeError("Missing Cargo or Node")
+    for profile in ("ml1m", "ml20m", "beauty", "sports", "toys"):
+        model = Recommender.fit(histories, profile=profile)
+        inputs = [{"histories": histories, "profile": profile}, *queries]
+        lines = "".join(json.dumps(row) + "\n" for row in inputs)
+        expected = []
+        for i, query in enumerate(queries):
+            items = model.recommend_with_scores(
+                query["history"], limit=query["limit"], excluded=query.get("excluded", [])
+            )
+            expected.append([(item, pack("<f", score)) for item, score in items])
+            if profile == "ml1m" and "excluded" not in query:
+                user_id = "user" if i < 3 else str(i // 3)
+                if client.recommend(user_id, query["limit"]) != [item for item, _ in items]:
+                    raise AssertionError(f"HTTP mismatch for {query}")
+        for cmd in (
+            [cargo, "run", "--locked", "--quiet", "--bin", "recommender-engine", "--", "pctm"],
+            [node, "--input-type=module", "-e", wasm],
+        ):
+            output = subprocess.check_output(  # noqa: S603 - fixed test commands.
+                cmd, cwd=ROOT, input=lines, text=True, timeout=120
+            )
+            actual = [
+                [(item, pack("<f", score)) for item, score in json.loads(row)]
+                for row in output.splitlines()
+            ]
+            if actual != expected:
+                raise AssertionError(f"{profile} mismatch in {cmd[0]}")
+    print("Matched 80 scored queries across Rust, Wasm and Python and 15 HTTP rankings")
 
 
 def wait_for_server(server: subprocess.Popen[bytes], port: int, log_path: Path) -> None:

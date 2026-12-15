@@ -38,6 +38,12 @@ Run `bash scripts/check-lean.sh` with Lean 4.29.0. CI checks named theorems and 
 - [Snapshot.roundTrip](Snapshot.lean) proves the v1 byte layout preserves profile tags, IDs, prior bits and all indexed score bits. Lengths and fields must fit their encoded widths. Any deterministic 32-byte digest suffices for this round trip. This does not prove checksum security, canonical sorting, UTF-8 validity, or acceptance of invalid data by the production parser.
 - [Binary32 scoring](float.smt2) checks signed zero, final prior addition and the sign of accumulation under round-to-nearest ties-to-even. Products of finite positive evidence and a weight in [0, 1] stay finite and nonnegative. Accumulation can overflow and the engine rejects nonfinite scores. The separate exhaustive release test covers 2,139,095,041 inputs, including both zeros, for log evidence alone. It requires finite nonnegative outputs, strictly positive outputs for positive inputs and at most one binary32 step from the rounded host reference. It does not establish bit equality to NumPy on other platforms.
 
+## Differential checks
+
+- `bash scripts/check-lean.sh` compares Rust selection and transition counters with executable Lean references on all 364 sequences of length 0–5 over three IDs. This covers eight exclusion sets, five limits and 36 source, destination and distance buckets per sequence. These 27,664 comparisons are finite tests.
+- `cargo test --locked --test snapshot` mutates 10,000 payloads with a fixed seed and recomputes checksums. Accepted payloads must round-trip and respect query limits, exclusions and score validity.
+- After building, `bash scripts/pack-python.sh` compares ordered IDs and binary32 score bits for 80 queries across native Rust, Wasm and the installed Python wheel. A local SQLite HTTP server trains on the same events and must return identical IDs for 15 personalized ml1m queries. HTTP exposes no score. Cold starts use a separate fallback.
+
 ## How to read a pass
 
 - Anneal checks selected compiler-captured bodies on x86-64 Linux with empty caller memory. All three contracts admit every boolean input. Lean kernel replay relies on the pinned capture, MIR semantics and foundation. No receipt attests to the deployed Wasm binary.
