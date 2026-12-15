@@ -5,6 +5,12 @@ description: Release notes, license and ways to contribute to OpenRecommender.
 
 OpenRecommender is open-source software that suggests what someone might choose next. It learns from ordered purchases, reads or plays using PCTM, a ranking method published by Spotify Research. The project provides a server you run yourself and an engine you can run inside your own application. [How recommendations work](../ranking/).
 
+## v0.22.0
+
+We compare ranked IDs and scores across Rust, Node.js (Wasm) and Python for all five profiles. The HTTP check compares ordered IDs for the server’s `ml1m` profile.
+
+Milestones v0.18–v0.21 track evidence per Rust function and verify the PCTM training policy. CI compares 27,664 selection and transition results against Lean and exercises the reader with 10,000 mutated snapshots. [Verification scope](https://github.com/open-recommender/open-recommender/blob/main/proofs/README.md)
+
 ## v0.17.0
 
 The release test now exercises the log evidence function on every finite nonnegative 32-bit float, including negative zero. We compare complete rankings with Spotify separately.

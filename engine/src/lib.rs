@@ -7,6 +7,8 @@ mod eligibility;
 mod evidence;
 mod kernel;
 mod pctm;
+#[cfg(feature = "adapters")]
+mod policy;
 mod prior;
 mod profile;
 #[cfg(feature = "adapters")]

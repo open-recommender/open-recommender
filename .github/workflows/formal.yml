@@ -21,7 +21,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: bash scripts/check-proof-scope.sh
+        env:
+          SCOPE_BASE: ${{ github.event.pull_request.base.sha }}
       - run: rustfmt --edition 2024 --check proofs/*.rs
       - name: Check general Lean contracts
         shell: bash
@@ -85,11 +88,12 @@ jobs:
           cargo anneal setup </dev/null
           cargo anneal verify --request engine/proof-request.json --receipt-out "$RUNNER_TEMP/eligibility-receipt.json"
           cargo anneal verify --request engine/prior-request.json --receipt-out "$RUNNER_TEMP/prior-receipt.json"
+          cargo anneal verify --request engine/policy-request.json --receipt-out "$RUNNER_TEMP/policy-receipt.json"
       - name: Reject invalid proof receipts
         shell: bash
         run: |
           set -euo pipefail
-          for unit in eligibility prior; do
+          for unit in eligibility prior policy; do
             receipt="$RUNNER_TEMP/$unit-receipt.json"
             bash scripts/test-receipt.sh "$receipt" "$unit"
             jq '{scope, request_sha256, capture_sha256, specification_manifest_sha256, assumptions, deferred}' "$receipt"
@@ -102,5 +106,6 @@ jobs:
           path: |
             ${{ runner.temp }}/eligibility-receipt.json
             ${{ runner.temp }}/prior-receipt.json
+            ${{ runner.temp }}/policy-receipt.json
           if-no-files-found: error
           retention-days: 30

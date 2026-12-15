@@ -14,7 +14,7 @@ Select **City garden** in the demo. The watched video disappears and **Seedlings
 | Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
 | A recommendation list to improve        | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
-Build the v0.17.0 server and TypeScript SDK and the v0.7.2 Python package from source. The embedded Node.js and Rust packages are at v0.5.2. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
+Build the v0.22.0 server and TypeScript SDK and the v0.7.3 Python package from source. The embedded Node.js and Rust packages are at v0.5.3. Update the server and clients together. Rename `watchedAt` to `occurredAt` in requests and JSONL files. The [v0.1.0 archives](https://github.com/open-recommender/open-recommender/releases/tag/v0.1.0) are an earlier release.
 
 [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
 
@@ -52,7 +52,7 @@ pnpm build:core
 npm pack ./core --ignore-scripts
 ```
 
-Install the resulting `open-recommender-core-0.5.2.tgz` in your app with `npm install /path/to/open-recommender-core-0.5.2.tgz`.
+Install the resulting `open-recommender-core-0.5.3.tgz` in your app with `npm install /path/to/open-recommender-core-0.5.3.tgz`.
 
 Save this as `recommend.mjs` in your app and run `node recommend.mjs`. Expect C followed by B.
 
@@ -76,7 +76,7 @@ See the [embedded engine guide](https://open-recommender.github.io/open-recommen
 
 ### Use Python
 
-Python v0.7.2 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
+Python v0.7.3 supports CPython 3.10–3.14 and is installed from the `main` checkout using Rust 1.100.1. It is not published to a registry.
 
 ```sh
 python -m pip install ./python
@@ -228,7 +228,7 @@ Each reloaded server image also runs against the three disposable database engin
 
 Run `pnpm release:check` in the same checkout with jq and an authenticated GitHub CLI. It compares the full checksum list and source archive, then checks the latest lint and formal workflow attempts for that commit on the upstream `main` branch. A missing step, skipped check or unavailable Anneal receipt stops verification.
 
-GitHub retains both receipts for 30 days. Keep the verified receipts, workflow links and package checksums from `dist/verification/<commit>/` with your release records. The command only reads from GitHub. It does not publish or sign the files.
+GitHub retains all three receipts for 30 days. Keep the verified receipts, workflow links and package checksums from `dist/verification/<commit>/` with your release records. The command only reads from GitHub. It does not publish or sign the files.
 
 ## License
 

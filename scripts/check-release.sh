@@ -67,10 +67,10 @@ check_workflow formal 'Check general Lean contracts' 'Run bash scripts/check-pro
 run=$(jq -er .id "$stage/formal.json")
 attempt=$(jq -er .run_attempt "$stage/formal.json")
 gh run download "$run" --repo "github.com/$repo" --name "proofs-$attempt" --dir "$stage/proof"
-for unit in eligibility prior; do
+for unit in eligibility prior policy; do
   bash scripts/check-receipt.sh "$stage/proof/$unit-receipt.json" "$unit"
 done
 evidence="dist/verification/$revision/$run-$attempt"
 mkdir -p "$evidence"
-cp "$stage/lint.json" "$stage/formal.json" "$stage/proof/"{eligibility,prior}-receipt.json "$release/SHA256SUMS" "$evidence/"
+cp "$stage/lint.json" "$stage/formal.json" "$stage/proof/"{eligibility,prior,policy}-receipt.json "$release/SHA256SUMS" "$evidence/"
 echo "Checked $revision. Evidence saved in $evidence."

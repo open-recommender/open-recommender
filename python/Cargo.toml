@@ -4,7 +4,7 @@
 name = "open-recommender-python"
 description = "Python bindings for the OpenRecommender PCTM engine"
 repository = "https://github.com/open-recommender/open-recommender"
-version = "0.7.2"
+version = "0.7.3"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
@@ -15,7 +15,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 pyo3 = { version = "=0.30.1", features = ["abi3-py310"] }
-recommender-engine = { path = "../engine", default-features = false, version = "=0.5.2" }
+recommender-engine = { path = "../engine", default-features = false, version = "=0.5.3" }
 
 [lints.rust]
 unsafe_code = "forbid"

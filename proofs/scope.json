@@ -1,0 +1,297 @@
+{
+  "functions": {
+    "engine/src/bounds.rs::valid_evidence": [
+      "bounded",
+      "95a24e45b4019cba1491cf6e129ac988f5eeefaf51f318c0eaf2b97a1e9362c9"
+    ],
+    "engine/src/bounds.rs::valid_id_len": [
+      "bounded",
+      "c877f3aa1ffd0f75a53d6ba5f0e2359475f2e6f6753ae8d264b0d31b064ea9a3"
+    ],
+    "engine/src/bounds.rs::valid_limit": [
+      "bounded",
+      "b561e76051cebfa940c1b7f40d12534c70556a8a2512f0c82fc276e1acc14616"
+    ],
+    "engine/src/bounds.rs::valid_log_prior": [
+      "bounded",
+      "2aa815dec65b77c42eaeaf11e204e8b4c18b86350f4ccad27ba91758b6647f59"
+    ],
+    "engine/src/eligibility.rs::eligible": [
+      "proved",
+      "8fd588387cd2a82f0d3828a299ade3e7f1f3999634ef6700bda97016e74e8bd3"
+    ],
+    "engine/src/evidence.rs::log_evidence": [
+      "tested",
+      "9816745744c3e758518d3fff5f14116b6e8172eefcda4be0b88c80353cb6e754"
+    ],
+    "engine/src/evidence.rs::reduce": [
+      "tested",
+      "f2d5a571c47381382a3de70186654d388624d7f82607f31fe1b0ba1323bec9ee"
+    ],
+    "engine/src/kernel.rs::distances": [
+      "tested",
+      "30281982560f2ab1a955dc434abed1416b7ecb5723789214e28d0610b4241066"
+    ],
+    "engine/src/kernel.rs::normalize": [
+      "tested",
+      "7daed946c5eb823c2325a164f4378d4ee16360f9b6718fd108a7b82c11aa66d6"
+    ],
+    "engine/src/kernel.rs::power": [
+      "tested",
+      "c091ad651f98f5071e5492ee1fe49df49242e698a8181b6aac6bdf27e60f4621"
+    ],
+    "engine/src/kernel.rs::tail_weight": [
+      "tested",
+      "937a8922e3aefa3b0b2ff004a1000aeff327c2c34f1a2b26432f2be27c435b73"
+    ],
+    "engine/src/kernel.rs::weight_sum": [
+      "tested",
+      "2302ea20d25c24e78a7a25abdbc03e17390fd0af4f3b67111f074b858db56e9c"
+    ],
+    "engine/src/kernel.rs::weights": [
+      "tested",
+      "5b4fe37717874c3620edeabe1d1ac9fe81cc89ff0e94f3290f50b0dada7909bd"
+    ],
+    "engine/src/lib.rs::rank": [
+      "tested",
+      "24af3144c270d8cef40592fbee3a8de99c1c6497898c965cb6e077c2e224d208"
+    ],
+    "engine/src/lib.rs::tie_key": [
+      "tested",
+      "0d3f64886797f3315335bc51b729ebf711cfa3f569e3849b7429923728e18409"
+    ],
+    "engine/src/lib.rs::train": [
+      "tested",
+      "b4297a695bc620f55dfa8414232cf02368fb7a1f7b7edcd317090a044d4960eb"
+    ],
+    "engine/src/lib.rs::validate_id": [
+      "tested",
+      "25887b2b5ec3eba485afed072de5994b3b096c23e350168895a49819f36d792f"
+    ],
+    "engine/src/main.rs::main": [
+      "tested",
+      "eb88706bf6eea3d4fdb7c7d5bd99937ef5e673ccedfae83062dc4831fcd38914"
+    ],
+    "engine/src/pctm.rs::fit": [
+      "tested",
+      "d1850478ad0b9df550e9a171f4e6c7dec78a4f648bdb0432d6e9913e54d1b22d"
+    ],
+    "engine/src/pctm.rs::fit_histories": [
+      "tested",
+      "8d3b7294a80a0e065fa55435dbef62dfd23f8cfa6ac169a76e93b9231a468c5e"
+    ],
+    "engine/src/pctm.rs::fmt": [
+      "tested",
+      "c826a573b8f5813ac2318f2d8dbfd0a78d15680320810c7a376a3f158685a5be"
+    ],
+    "engine/src/pctm.rs::from_rows": [
+      "tested",
+      "a5392c24f3515164a5e35e92e6c36651923081836ef1a55f7c86ed795f3e02f5"
+    ],
+    "engine/src/pctm.rs::from_sorted": [
+      "tested",
+      "62eeb3669880f46875667246aa95d7e98ab95677eca1f325d39d6591fff1de16"
+    ],
+    "engine/src/pctm.rs::load_rows": [
+      "tested",
+      "2fe87b6ff90c35f8bc15adccfe8c1c0794920c37758053cffbc42df8b8d27d4d"
+    ],
+    "engine/src/pctm.rs::prior": [
+      "tested",
+      "00e965c9eff8cc5423143e35ac56ce978ba619cfbf9ed01207c39b5bc352abfa"
+    ],
+    "engine/src/pctm.rs::rank": [
+      "tested",
+      "3b96efe5020dd8edd2cf8504770b070fba560366c23079569998e8fb3faa4b6d"
+    ],
+    "engine/src/pctm.rs::rebuild_order": [
+      "tested",
+      "d82bb661acd84d070f5b83fa739b0377f3677f654d379f8c6d1a1d955aa36f73"
+    ],
+    "engine/src/pctm.rs::recommend": [
+      "tested",
+      "c69d226f9ef37f85c7168fe40178198d725e25badd1cdf5365962d2670369024"
+    ],
+    "engine/src/pctm.rs::recommend_items": [
+      "tested",
+      "ad0455b6f9dbf849a1982fcadebeb1cef3b6094ef10cf42ef08102d1c5f110e5"
+    ],
+    "engine/src/pctm.rs::sparse": [
+      "tested",
+      "ff24fd17e927f1e537a4a5718185587eed344b367369434b9fb776b5988cadc9"
+    ],
+    "engine/src/pctm.rs::visit": [
+      "tested",
+      "65e30260417bf61116e7afc4e8f2369b350fa6cc28a4c54a8bb414d7bc0d64b0"
+    ],
+    "engine/src/pctm/budget.rs::append_row": [
+      "bounded",
+      "6d8fd1576bb8615cf2479bde40512324b17472e3c233ba966f1f2ddbcdd412e2"
+    ],
+    "engine/src/pctm/budget.rs::row_fits": [
+      "bounded",
+      "e92ee97bc9b366af6a5826de4a29717a67bf9290fcc66924d29fd950d44c5c48"
+    ],
+    "engine/src/pctm/codec.rs::append_u32": [
+      "bounded",
+      "781c4aa568fdc1ddcfb9e0b9fcf185e868857428c08fdd127f3a99732fd88e52"
+    ],
+    "engine/src/pctm/codec.rs::count": [
+      "bounded",
+      "f3bef5f2b3916fcfae18fdc23d64a72cac88f4ed1bf310fe746522488ffe5552"
+    ],
+    "engine/src/pctm/codec.rs::read": [
+      "bounded",
+      "0d6ac19d1427c50d8a80d0505e93b5ae7a4a1960bbbabdfabae0c31ad72500d8"
+    ],
+    "engine/src/pctm/codec.rs::take": [
+      "bounded",
+      "59a425407f4da8df6bb55461370da0cbe8e76a852c54726382f73c00775d1fc1"
+    ],
+    "engine/src/pctm/order.rs::compare": [
+      "bounded",
+      "166f38c58d9c21fd52976b82d0e94130fd28e3b9fee9afdc6e8580593dae068c"
+    ],
+    "engine/src/pctm/serving.rs::prepare": [
+      "tested",
+      "b252b8e33316392df561eb73b343ca05a48ee0483c85e0bd234702dfc47a1f10"
+    ],
+    "engine/src/pctm/serving.rs::rank": [
+      "tested",
+      "6e611ca383d473448755d7ac03da84e78707626628a4eca2d597a3f527ce9e33"
+    ],
+    "engine/src/pctm/snapshot.rs::deserialize": [
+      "tested",
+      "7fe0c7efe0d905fdaad7f8e8e743837f3fc18822f48f43244bba41353d753254"
+    ],
+    "engine/src/pctm/snapshot.rs::read_model": [
+      "tested",
+      "66d130fa575d8a5b990099344f4b67bb7a509490681908b3836cff02a7af0bb8"
+    ],
+    "engine/src/pctm/snapshot.rs::read_row": [
+      "tested",
+      "9914fd090c57e8d6ad0c5a12f7bb0b08d20a6c3526eb4db18a717f44da3f7ec0"
+    ],
+    "engine/src/pctm/snapshot.rs::serialize": [
+      "tested",
+      "58d1ce0186c27377b9a65dd006b30392d1dcaaf5e39c9315ce4670cacae1f01c"
+    ],
+    "engine/src/policy.rs::valid_policy": [
+      "proved",
+      "03abfbfadd27a00a5596086d08b6ca2da376efea3c8da1775923e8b32dd64e07"
+    ],
+    "engine/src/prior.rs::valid_prior": [
+      "proved",
+      "995f41a52a83ebfdd7e6dc45feb262dcb3c58580d5811b76b789d3109e947279"
+    ],
+    "engine/src/profile.rs::from_str": [
+      "tested",
+      "c49c64865b1eac876af5f66cc74c38e57826e45f5a414084eac920442fde861d"
+    ],
+    "engine/src/profile.rs::from_tag": [
+      "bounded",
+      "e6c3bb481e3ec95400299eb00bd2318754379aa6be839f6cd8a9262bfea95904"
+    ],
+    "engine/src/profile.rs::max_history": [
+      "bounded",
+      "2f7a4277264e4b154e1951eb899a845a222d68ff8453a1b095e6d6ee81a851b1"
+    ],
+    "engine/src/profile.rs::popularity": [
+      "bounded",
+      "571aa80ee6c76c72972ede741de12d935ff1ca2c2fd6f86ac31404941918bc3b"
+    ],
+    "engine/src/profile.rs::tag": [
+      "bounded",
+      "a8dd704e3b598020e27311be6ab4ee2196ff5e4d53b43b88eafc4036e8bf03df"
+    ],
+    "engine/src/profile.rs::tau": [
+      "bounded",
+      "c408178e280d8edf14b9dbe947b2129d595b36d1705f6a8173d0e902ec6a9ecf"
+    ],
+    "engine/src/profile.rs::try_from": [
+      "tested",
+      "a2141c58ed257c927faab3ec4edf7ba8bfdd0116bb077ef10cb4460c16aaccef"
+    ],
+    "engine/src/ranking.rs::index_rows": [
+      "tested",
+      "79d6c33ac625549707f9d3ea9564c625c7558a984f86428b622de2798b8df789"
+    ],
+    "engine/src/ranking.rs::rank": [
+      "tested",
+      "1f8a1a6cac38a2f2e0e9d802eb9dd740306a077f58f3f31397a81f5d2e5f885a"
+    ],
+    "engine/src/ranking.rs::score": [
+      "tested",
+      "fadc49b8d3b890cce721670343da78e2fdd2f16c22ccfe58b440e31f0e717091"
+    ],
+    "engine/src/ranking.rs::weights": [
+      "tested",
+      "869d7155a3150d8de6a4cd7696af2891d01dd2f7b39026d33583dd459043a803"
+    ],
+    "engine/src/selection.rs::select": [
+      "bounded",
+      "65b398ddbe9d13963befd18189dbfcdce7adf8c8bb14afa0324fa0d453fe2ba3"
+    ],
+    "engine/src/training.rs::accumulate": [
+      "tested",
+      "09e65ccb9375bf2f66fd93ff64b74c02b5168e7af0c288c4cfb7c3f48ddb35c7"
+    ],
+    "engine/src/training.rs::index_histories": [
+      "tested",
+      "8d68c95ac442acf7a7260f7bd7dc6c8af0de4e4383a22b2ae20bb6a2d02eca00"
+    ],
+    "engine/src/training.rs::train": [
+      "tested",
+      "efc27e5c56901a2630432ac0a9033d68807a1f712ba3804137565302de232ec8"
+    ],
+    "engine/src/training.rs::train_histories": [
+      "tested",
+      "fce9f546c0da56377c933ff8ad120961d02b51972be02f03ee88183da02caa39"
+    ],
+    "engine/src/transitions.rs::add": [
+      "bounded",
+      "dfa12d821e33a0c02802baf14c12bd444fd01e0b37cc5d56e27d90c029a0b7e3"
+    ],
+    "engine/src/transitions.rs::successors": [
+      "bounded",
+      "66f11a1a5e453bd271ef4e4ffaaeb4350ff72c6b6bab7c33d3a23ef484195dcd"
+    ],
+    "python/src/lib.rs::deserialize": [
+      "tested",
+      "6009e84b4fb1416975190aa28d0a4b68fff31608dc1788f2f9d7231be8a08f2f"
+    ],
+    "python/src/lib.rs::fit": [
+      "tested",
+      "df5b3c9952c48b151f595bd00de16dab37016ced87cb516a2f771dea5908c09a"
+    ],
+    "python/src/lib.rs::native": [
+      "tested",
+      "deba0e88b7978c51279ba003c4589d397b2b58431742d6e03ee47db317b71856"
+    ],
+    "python/src/lib.rs::recommend": [
+      "tested",
+      "18f5cefccecb43e01243e887f980ea5864f2aba5bf937eb7aa7e8e81a0566c3f"
+    ],
+    "python/src/lib.rs::recommend_with_scores": [
+      "tested",
+      "06806b758042cfc8f8967a8c9d44eae002b7f6712e509fc77b6284881a04661e"
+    ],
+    "python/src/lib.rs::serialize": [
+      "tested",
+      "53327129a5ab99ad92f6719a7dcc63b61269aed4533bbaa8e7a8f990d66fba20"
+    ]
+  },
+  "harnesses": [
+    "proofs/bounds.rs::decode_budget",
+    "proofs/bounds.rs::encode_budget",
+    "proofs/bounds.rs::profile_contract",
+    "proofs/bounds.rs::query_bounds",
+    "proofs/bounds.rs::score_bits",
+    "proofs/codec.rs::truncated_word",
+    "proofs/codec.rs::word_round_trip",
+    "proofs/order.rs::score_order",
+    "proofs/ranking.rs::ranking_contract",
+    "proofs/transitions.rs::repeat_support",
+    "proofs/transitions.rs::successor_window"
+  ]
+}
