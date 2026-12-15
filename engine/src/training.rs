@@ -109,7 +109,7 @@ pub(super) fn train(request: &Request) -> Result<Model<&str>, String> {
         &request.histories,
         request.profile,
         |catalog, size, mut scores| {
-            scores.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            sort_scores(&mut scores);
             if request.width != 0 {
                 scores.truncate(request.width);
             }
@@ -196,4 +196,9 @@ pub(super) fn train_histories<'a, S: AsRef<str> + 'a, R>(
         frequencies,
         rows,
     })
+}
+
+#[cfg(feature = "adapters")]
+pub(super) fn sort_scores(scores: &mut [(usize, f64, usize)]) {
+    scores.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
 }

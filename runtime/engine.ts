@@ -1,4 +1,4 @@
-import { initSync, rank, train, PreparedCatalog } from '../engine/dist/engine.js'
+import { initSync, rank, train, train_storage, PreparedCatalog } from '../engine/dist/engine.js'
 
 export type Profile = 'ml1m' | 'ml20m' | 'beauty' | 'sports' | 'toys'
 export type Row = [string, [string, number][]]
@@ -7,6 +7,7 @@ export interface Engine {
   prepare?(
     catalog: [string, number][],
   ): Pick<PreparedCatalog, 'rank' | 'free'> & Partial<Pick<PreparedCatalog, 'reset_rows'>>
+  trainStorage(histories: string[][]): string
   train(input: { histories: string[][]; minSupport: number; width: number; profile?: Profile }): {
     rows: Row[]
     frequencies: number[]
@@ -57,6 +58,9 @@ function isIdList(value: unknown): value is string[] {
 }
 
 const engine: Engine = {
+  trainStorage(histories) {
+    return train_storage(JSON.stringify(histories))
+  },
   train(input) {
     const result: unknown = JSON.parse(train(JSON.stringify(input)))
     if (

@@ -1,3 +1,5 @@
+#[path = "../engine/src/storage.rs"]
+mod storage;
 #[path = "../engine/src/transitions.rs"]
 mod transitions;
 
@@ -33,4 +35,21 @@ fn repeat_support() {
     assert_eq!(pair.support, if a == b { 1 } else { 2 });
     let expected = (if k == i { 2.0 } else { 0.0 }) + (if k == j { 1.0 } else { 0.0 });
     assert_eq!(pair.contributions[k], expected);
+}
+
+#[kani::proof]
+fn storage_target() {
+    let old: Option<usize> = kani::any();
+    let source: usize = kani::any();
+    let bits: u64 = kani::any();
+    let score = f64::from_bits(bits);
+    let mut stamp = old;
+    let accepted = storage::claim_target(&mut stamp, source, score);
+    // Independent binary64 range: positive subnormals through the largest finite number.
+    let positive = (1..0x7ff0_0000_0000_0000).contains(&bits);
+    assert_eq!(accepted, positive && old != Some(source));
+    assert_eq!(stamp, if accepted { Some(source) } else { old });
+    if accepted {
+        assert!(!storage::claim_target(&mut stamp, source, 1.0));
+    }
 }

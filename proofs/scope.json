@@ -272,6 +272,14 @@
       "bounded",
       "65b398ddbe9d13963befd18189dbfcdce7adf8c8bb14afa0324fa0d453fe2ba3"
     ],
+    "engine/src/storage.rs::claim_target": [
+      "bounded",
+      "d8851f3fd8b233c5d2eb688bdde99b650d9fbf0de7607ae22539a735729e6a35"
+    ],
+    "engine/src/storage.rs::train_storage": [
+      "tested",
+      "a83a5e592e9ff197cbb6430bcf093917cbb61fea6f222858d5904979a5fc8f09"
+    ],
     "engine/src/training.rs::accumulate": [
       "tested",
       "09e65ccb9375bf2f66fd93ff64b74c02b5168e7af0c288c4cfb7c3f48ddb35c7"
@@ -280,9 +288,13 @@
       "tested",
       "8d68c95ac442acf7a7260f7bd7dc6c8af0de4e4383a22b2ae20bb6a2d02eca00"
     ],
+    "engine/src/training.rs::sort_scores": [
+      "tested",
+      "24630c7bb4756fa9fe3e7cc1de2154e47ff22fadc425be883ff3fbc5019af8bb"
+    ],
     "engine/src/training.rs::train": [
       "tested",
-      "a04675921f7837c804dc320e7d360dbed83c35eb414171f102e970e64779967d"
+      "93ac74bc3b83c8b999e5ff0b83059662bba1cf0c885f890bf7fcf940b0e83383"
     ],
     "engine/src/training.rs::train_histories": [
       "tested",
@@ -342,6 +354,7 @@
     "proofs/order.rs::score_order",
     "proofs/ranking.rs::ranking_contract",
     "proofs/transitions.rs::repeat_support",
+    "proofs/transitions.rs::storage_target",
     "proofs/transitions.rs::successor_window"
   ]
 }

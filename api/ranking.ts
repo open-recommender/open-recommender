@@ -36,8 +36,7 @@ export function modelState(
 
 export function fit(engine: Engine, events: Iterable<{ userId: string; item: string }>) {
   const histories: string[][] = []
-  const sources = new Set<string>()
-  let eventsSeen = 0
+  const counts = new Map<string, number>()
   let history: string[] = []
   let user: string | undefined
   for (const { userId, item } of events) {
@@ -46,31 +45,23 @@ export function fit(engine: Engine, events: Iterable<{ userId: string; item: str
       history = []
       histories.push(history)
     }
-    sources.add(item)
-    eventsSeen++
+    counts.set(item, (counts.get(item) ?? 0) + 1)
     history.push(item)
   }
   if (!histories.length) return { records: [], payload: '[]' }
-  const { rows, frequencies } = engine.train({
-    histories,
-    minSupport: 1,
-    width: 0,
-    profile: 'ml1m',
+  // Each line is already DB-ready JSON. Only the final catalogue needs decoding.
+  const lines = engine.trainStorage(histories).split('\n')
+  const payload = lines.pop()
+  if (!payload || lines.length !== counts.size) throw new ApiError('unavailable')
+  const catalog = parsePairs(payload)
+  if (catalog.length !== lines.length) throw new ApiError('unavailable')
+  const records = catalog.map(([source, count], i) => {
+    const row = lines[i]
+    if (!row || counts.get(source) !== count) throw new ApiError('unavailable')
+    counts.delete(source)
+    return { source, payload: row }
   })
-  const catalog = new Map<string, number>()
-  let total = 0
-  for (const [i, [source]] of rows.entries()) {
-    const count = frequencies[i]
-    if (!count || !sources.delete(source)) throw new ApiError('unavailable')
-    catalog.set(source, count)
-    total += count
-  }
-  if (sources.size || total !== eventsSeen) throw new ApiError('unavailable')
-  const records = rows.map(([source, edges]) => {
-    validateEdges(edges, catalog)
-    return { source, payload: JSON.stringify(edges) }
-  })
-  return { records, payload: JSON.stringify([...catalog]) }
+  return { records, payload }
 }
 
 function validateEdges(edges: [string, number][], catalog: Map<string, number>) {
@@ -96,7 +87,11 @@ function decode(
   sign: (payload: string) => string,
 ) {
   if (!record || sign(record.payload) !== record.checksum) throw new ApiError('unavailable')
-  const pairs: unknown = JSON.parse(record.payload)
+  return parsePairs(record.payload)
+}
+
+function parsePairs(payload: string) {
+  const pairs: unknown = JSON.parse(payload)
   if (!Array.isArray(pairs) || !pairs.every(isPair)) throw new ApiError('unavailable')
   return pairs
 }
