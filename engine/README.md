@@ -108,8 +108,10 @@ kani proofs/codec.rs
 cargo anneal setup
 cargo anneal verify --request engine/proof-request.json --receipt-out target/eligibility-receipt.json
 cargo anneal verify --request engine/prior-request.json --receipt-out target/prior-receipt.json
+cargo anneal verify --request engine/policy-request.json --receipt-out target/policy-receipt.json
 bash scripts/test-receipt.sh target/eligibility-receipt.json eligibility
 bash scripts/test-receipt.sh target/prior-receipt.json prior
+bash scripts/test-receipt.sh target/policy-receipt.json policy
 ```
 
 The [frequency check](../proofs/frequencies.smt2) models one append to an item’s position list. It checks the counting invariant and the u32 boundary. Tests exercise the actual index and row order.
@@ -118,8 +120,8 @@ For PCTM, Z3 must print `sat` then `unsat` twice. Each pair checks that the assu
 
 Kani 0.68.0 checks the production selection loop with zero to four ordered symbolic 16-bit IDs, two symbolic exclusions and any machine-sized limit. Other harnesses check query bounds, transition windows, repeat counts, binary32 classification and ordering, snapshot budgets, field decoding and profile settings. The general Lean theorems cover the list algorithms and byte format under the [stated assumptions](../proofs/README.md#general-contracts).
 
-Anneal 0.2.0-alpha.18 verifies two selected functions on x86-64 Linux. The eligibility contract covers all four combinations of exclusion and duplication. The prior contract covers all eight combinations of the three flags. Both require termination and the exact decision. Each isolated request selects body 0. CI checks the selected name, source and Lean hashes, sandbox, kernel replay and absence of taints, admissions and specification warnings.
+Anneal 0.2.0-alpha.18 verifies three selected functions on x86-64 Linux. The eligibility contract covers all four combinations of exclusion and duplication. The prior contract covers all eight combinations of the three flags. The policy contract rules out pruning for PCTM profiles. All require termination and the exact decision. Each isolated request selects body 0. CI checks the selected name, source and Lean hashes, sandbox, kernel replay and absence of taints, admissions and specification warnings.
 
-The verifier assumes a faithful compiler capture and experimental MIR semantics. It does not prove that the deployed Wasm binary matches the captured source. Floating-point scoring, ID conversion and storage rely on parity and integration tests. Only trust receipts from a known verifier run. The [release check](../README.md#verify-an-official-release) retrieves both receipts from the matching workflow attempt.
+The verifier assumes a faithful compiler capture and experimental MIR semantics. It does not prove that the deployed Wasm binary matches the captured source. Floating-point scoring, ID conversion and storage rely on parity and integration tests. Only trust receipts from a known verifier run. The [release check](../README.md#verify-an-official-release) retrieves all three receipts from the matching workflow attempt.
 
 The [embedded arithmetic checks](../proofs/embedded.smt2) cover the untouched-candidate cutoff under a common total order and the byte budget for one validated snapshot row. They do not prove the decoder or Rust implementation. Separate tests compare sparse and full ranking score bits, mutate rehashed snapshots and exchange v1 files between native Rust and the packaged Node module.

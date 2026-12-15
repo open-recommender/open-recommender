@@ -177,3 +177,16 @@ fn frequencies_follow_rows_and_count_every_occurrence() -> Check {
     }
     Ok(())
 }
+
+#[test]
+fn profile_preserves_all_transitions() {
+    for profile in [None, Some("ml1m")] {
+        for width in [0, 1] {
+            for support in [1, 2] {
+                let input = json!({"histories":[["A","B"]],"profile":profile,"width":width,"minSupport":support});
+                let allowed = profile.is_none() || (width, support) == (0, 1);
+                assert_eq!(train(&input.to_string()).is_ok(), allowed);
+            }
+        }
+    }
+}

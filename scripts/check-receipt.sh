@@ -12,9 +12,9 @@ eligibility)
   root=eligible
   dir=engine/proof
   ;;
-prior)
-  root=valid_prior
-  dir=engine/proof/prior
+prior | policy)
+  root=valid_$unit
+  dir=engine/proof/$unit
   ;;
 *)
   echo 'Unknown proof target' >&2; exit 1

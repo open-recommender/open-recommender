@@ -95,7 +95,11 @@ pub(super) fn train(request: &Request) -> Result<Model<&str>, String> {
     if request.min_support == 0 {
         return Err("minSupport must be positive".to_owned());
     }
-    if request.profile.is_some() && (request.width != 0 || request.min_support != 1) {
+    if !crate::policy::valid_policy(
+        request.profile.is_some(),
+        request.width == 0,
+        request.min_support == 1,
+    ) {
         return Err("PCTM requires full rows and minSupport 1".to_owned());
     }
     train_histories(

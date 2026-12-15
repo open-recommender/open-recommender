@@ -176,6 +176,10 @@
       "tested",
       "58d1ce0186c27377b9a65dd006b30392d1dcaaf5e39c9315ce4670cacae1f01c"
     ],
+    "engine/src/policy.rs::valid_policy": [
+      "proved",
+      "03abfbfadd27a00a5596086d08b6ca2da376efea3c8da1775923e8b32dd64e07"
+    ],
     "engine/src/prior.rs::valid_prior": [
       "proved",
       "995f41a52a83ebfdd7e6dc45feb262dcb3c58580d5811b76b789d3109e947279"
@@ -238,7 +242,7 @@
     ],
     "engine/src/training.rs::train": [
       "tested",
-      "225aebef16d749d5a5106dd1f54e9eb3bb26368e30d6d779ef13c8679208392d"
+      "efc27e5c56901a2630432ac0a9033d68807a1f712ba3804137565302de232ec8"
     ],
     "engine/src/training.rs::train_histories": [
       "tested",
