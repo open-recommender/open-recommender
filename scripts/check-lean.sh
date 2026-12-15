@@ -30,3 +30,16 @@ check Training Training.counts
 check Sparse Sparse.scores
 check Sparse Sparse.truncate
 check Snapshot Snapshot.roundTrip
+
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+{
+  cat proofs/Selection.lean
+  sed '/^import Std$/d' proofs/Training.lean
+  cat proofs/Vectors.lean
+} >"$stage/Compare.lean"
+lean -DwarningAsError=true --run "$stage/Compare.lean" >"$stage/expected"
+rustc --edition 2024 -Dwarnings proofs/vectors.rs -o "$stage/compare"
+"$stage/compare" >"$stage/actual"
+test "$(wc -l <"$stage/expected")" -eq 27664
+cmp "$stage/expected" "$stage/actual"

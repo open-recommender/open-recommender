@@ -72,7 +72,9 @@ def main():
         raise SystemExit("Anneal scope differs from reviewed functions")
     harnesses = []
     for path in Path("proofs").glob("*.rs"):
-        for name in re.findall(r"^fn (\w+)\(\)", path.read_text(), re.M):
+        for name in re.findall(
+            r"^#\[kani::proof\]\n(?:#\[.*\]\n)*fn (\w+)\(\)", path.read_text(), re.M
+        ):
             harnesses.append(f"{path}::{name}")
             if not re.search(rf"\b{re.escape(name)}\b", workflow):
                 raise SystemExit(f"Missing Kani job for {name}")
