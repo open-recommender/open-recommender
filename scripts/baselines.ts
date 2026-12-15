@@ -1,4 +1,4 @@
-import { digest } from '../api/policy.ts'
+import { baseline_keys } from '../engine/dist/engine.js'
 import { DAY, RETENTION, type InteractionEvent } from '../api/store.ts'
 import { paired } from './paired.ts'
 
@@ -21,13 +21,24 @@ function count(counts: Counts, item: string) {
   counts.set(item, (counts.get(item) ?? 0) + 1)
 }
 
+function tieKeys(catalog: Set<string>, week: Counts, transitions: boolean) {
+  const ids = transitions ? [...catalog] : [...week.keys()]
+  const bytes = baseline_keys(JSON.stringify(ids))
+  if (bytes.length !== ids.length * 32) throw new Error('Invalid baseline tie keys')
+  const keys = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const ties = new Map<string, Buffer>()
+  for (const [i, id] of ids.entries()) ties.set(id, keys.subarray(i * 32, (i + 1) * 32))
+  return ties
+}
+
 function ordered(counts: Counts, ties: Map<string, Buffer>) {
+  if (counts.size < 2) return [...counts.keys()]
   return Array.from(counts, ([item, n]) => {
-    const tie = ties.get(item) ?? Buffer.from(digest(item), 'hex')
-    ties.set(item, tie)
-    return { item, n, tie }
+    const tie = ties.get(item)
+    if (!tie) throw new Error('Missing tie key')
+    return { item, n, tie, prefix: tie.readUInt32BE() }
   })
-    .toSorted((a, b) => b.n - a.n || Buffer.compare(a.tie, b.tie))
+    .toSorted((a, b) => b.n - a.n || a.prefix - b.prefix || Buffer.compare(a.tie, b.tie))
     .map(({ item }) => item)
 }
 
@@ -70,7 +81,7 @@ function fit(timelines: Timelines, cutoff: number, transitions = true) {
     }
     if (last !== undefined) users.set(user, { seen, last })
   }
-  const ties = new Map<string, Buffer>()
+  const ties = tieKeys(catalog, week, transitions)
   const weekly = ordered(week, ties)
   const daily = ordered(day, ties)
   const successors = new Map(Array.from(next, ([item, counts]) => [item, ordered(counts, ties)]))
@@ -152,10 +163,11 @@ export function validate(
 ) {
   const grouped = Map.groupBy(rows, (event) => event.userId)
   // Keep summation and tie resolution independent of input file order.
-  const timelines = new Map(
-    [...grouped].toSorted(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b))),
-  )
-  for (const [user, timeline] of timelines) timelines.set(user, timeline.toSorted(chronological))
+  const users = Array.from(grouped, ([id, timeline]) => ({ id, timeline, key: Buffer.from(id) }))
+  const timelines: Timelines = new Map()
+  for (const { id, timeline } of users.toSorted((a, b) => Buffer.compare(a.key, b.key))) {
+    timelines.set(id, timeline.toSorted(chronological))
+  }
   const selection = choose(timelines, from)
   return {
     ...selection,

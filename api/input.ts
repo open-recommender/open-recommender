@@ -34,7 +34,8 @@ function identifier(value: unknown) {
     !value ||
     value.includes('\0') ||
     !value.isWellFormed() ||
-    encoder.encode(value).length > 128
+    // A well-formed UTF-16 code unit needs at most three UTF-8 bytes.
+    (value.length * 3 > 128 && encoder.encode(value).length > 128)
   ) {
     invalid()
   }

@@ -2,6 +2,8 @@
 //! [`Pctm::recommend`]. The command line and WebAssembly module also share
 //! JSON adapters for training and ranking.
 
+#[cfg(all(feature = "adapters", any(test, target_arch = "wasm32")))]
+mod baselines;
 mod bounds;
 #[cfg(feature = "adapters")]
 mod eligibility;

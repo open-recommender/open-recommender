@@ -1,11 +1,10 @@
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { timestamp } from '../api/input.ts'
 import { openSqlite } from '../api/sqlite.ts'
 import { RETENTION, type InteractionEvent, type Recommendation } from '../api/store.ts'
 import { loadEngine } from '../runtime/engine.ts'
 import { chronological, credit, validate } from './baselines.ts'
-import { events, InputError } from './events.ts'
+import { events, InputError, sameInteraction } from './events.ts'
 import { byHistory, paired } from './paired.ts'
 
 type LocalStore = ReturnType<typeof openSqlite>
@@ -15,21 +14,12 @@ function rememberFirst(first: Map<string, InteractionEvent>, event: InteractionE
   if (!previous || chronological(event, previous) < 0) first.set(event.userId, event)
 }
 
-function duplicate(seen: Map<string, string>, event: InteractionEvent, position: number) {
-  const payload = JSON.stringify([event.userId, event.itemId, event.occurredAt])
-  const hash = createHash('sha256').update(payload).digest('base64')
-  const previous = seen.get(event.eventId)
-  if (previous && previous !== hash) throw new InputError(`Conflicting event at line ${position}`)
-  seen.set(event.eventId, hash)
-  return previous !== undefined
-}
-
 async function split(store: LocalStore, file: string, cutoff: number, from?: number) {
   const rows: InteractionEvent[] = []
   const catalog = new Set<string>()
   const histories = new Map<string, { items: Set<string>; eventCount: number }>()
   const first = new Map<string, InteractionEvent>()
-  const seen = new Map<string, string>()
+  const seen = new Map<string, InteractionEvent>()
   let duplicates = 0
   let outsideRetention = 0
   let trainingEvents = 0
@@ -37,10 +27,14 @@ async function split(store: LocalStore, file: string, cutoff: number, from?: num
     const outside = event.occurredAt <= cutoff - RETENTION
     if (outside) outsideRetention++
     if (event.occurredAt <= (from ?? cutoff) - RETENTION) continue
-    if (duplicate(seen, event, event.position)) {
+    const previous = seen.get(event.eventId)
+    if (previous) {
+      if (!sameInteraction(previous, event))
+        throw new InputError(`Conflicting event at line ${event.position}`)
       if (!outside) duplicates++
       continue
     }
+    seen.set(event.eventId, event)
     if (event.occurredAt >= cutoff) {
       rememberFirst(first, event)
       continue

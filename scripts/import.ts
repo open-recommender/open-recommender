@@ -1,18 +1,15 @@
 import { createHash } from 'node:crypto'
 import { RETENTION, type InteractionEvent } from '../api/store.ts'
 import { OpenRecommender } from '../sdk/index.ts'
-import { events, InputError } from './events.ts'
+import { events, InputError, sameInteraction } from './events.ts'
 
 type Row = InteractionEvent & { position: number }
 
 function checkRow(row: Row, previous: Row | undefined, now: number) {
-  const { position, userId, itemId, occurredAt } = row
+  const { position, occurredAt } = row
   if (occurredAt <= now - RETENTION || occurredAt > now + 300_000)
     throw new InputError(`Timestamp outside retention at line ${position}`)
-  if (
-    previous &&
-    (previous.userId !== userId || previous.itemId !== itemId || previous.occurredAt !== occurredAt)
-  )
+  if (previous && !sameInteraction(row, previous))
     throw new InputError(`Conflicting event at lines ${previous.position} and ${position}`)
 }
 
