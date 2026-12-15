@@ -32,7 +32,7 @@ docker volume create "$id" >/dev/null
 
 start() {
   docker run --pull never --detach --name "$id" -p 127.0.0.1::8787 -v "$id:/data" \
-    -e API_KEY -e ADMIN_KEY -e DB_PATH="/data/$1" "$image" >/dev/null
+    -e API_KEY -e ADMIN_KEY -e DB_PATH="/data/$1" "${2:-$image}" >/dev/null
   BASE_URL="http://$(docker port "$id" 8787/tcp)"
   export BASE_URL
   for _ in {1..50}; do
@@ -45,7 +45,8 @@ start() {
   return 1
 }
 for scenario in retries pctm; do
-  start "$scenario.sqlite"
+  # Optionally create state and a backup using the previous release.
+  start "$scenario.sqlite" "${UPGRADE_FROM_IMAGE:-$image}"
   node "$consumer/scripts/smoke.ts" write "$scenario"
   docker exec "$id" node scripts/snapshot.ts backup "/data/$scenario-backup.sqlite"
   docker rm -f "$id" >/dev/null

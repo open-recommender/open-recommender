@@ -2,7 +2,7 @@
 
 Install from the repository root with `python -m pip install ./python` using CPython 3.10–3.14 and Rust 1.100.1. A matching prebuilt wheel needs no Rust toolchain.
 
-Upgrade the HTTP server to v0.6.0 before using this client.
+For HTTP use, pair this client with the v1 server. The embedded engine runs independently.
 
 ```python
 from open_recommender import Recommender

@@ -1,6 +1,6 @@
 {
   "name": "@open-recommender/core",
-  "version": "0.5.4",
+  "version": "1.0.0",
   "description": "Train and rank PCTM recommendations locally in Node.js with Rust and WebAssembly.",
   "keywords": [
     "pctm",

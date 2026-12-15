@@ -2,13 +2,11 @@
 
 Train once and recommend locally in Node.js with a bundled Rust/Wasm engine. No server, database, or API key is required.
 
-Use Node.js 26.15 or later. Install from npm after the package is published.
+Use Node.js 26.15 or later. [Build the package from source](https://open-recommender.github.io/open-recommender/embedded/#nodejs) while registry publication is pending. In your app directory, install the archive and run the example as an ES module.
 
 ```sh
-npm install @open-recommender/core@0.5.4
+npm install --offline ./open-recommender-core-1.0.0.tgz
 ```
-
-To install from a local release archive, run `npm install --offline ./open-recommender-core-0.5.4.tgz`. Run the example as an ES module.
 
 ```js
 import { Recommender } from '@open-recommender/core'

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+bash scripts/check-versions.sh
 
 repo=open-recommender/open-recommender
 revision=$(git rev-parse HEAD)
@@ -14,6 +15,15 @@ version=$(node -p 'require("./core/package.json").version')
 # Recompute the complete manifest. Checking only the supplied entries allows omissions.
 (
   cd "$release"
+  # Reject extras as well as missing files before the release directory is uploaded.
+  shopt -s dotglob nullglob
+  files=(*)
+  [[ ${#files[@]} == 12 ]] || {
+    echo 'Unexpected release files' >&2; exit 1
+  }
+  for file in "${files[@]}"; do
+    [[ -f "$file" && ! -L "$file" ]] || exit 1
+  done
   printf '%s\n' "$revision" | cmp - REVISION
   shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz \
     "open-recommender-core-$version.tgz" "recommender-engine-$version.crate" \
@@ -56,14 +66,26 @@ check_workflow() {
     ' "$@"
 }
 
-check_workflow lint 'Run cargo test --locked --no-default-features' 'Run cargo test --workspace --locked' 'Run pnpm build' 'Run pnpm build:docs' \
-  'Check out the PCTM reference' 'Compare Rust and Wasm with Spotify PCTM' \
+check_workflow lint 'Run bash scripts/check-versions.sh' 'Run cargo test --locked --no-default-features' 'Run cargo test --workspace --locked' 'Run pnpm build' 'Run pnpm build:docs' \
+  'Retain checked Python distributions' 'Check out the PCTM reference' 'Compare Rust and Wasm with Spotify PCTM' \
   'Run pnpm check' 'Run pnpm test' 'Run bash scripts/pack-embedded.sh' 'Run bash scripts/pack-python.sh' 'Run pnpm test:docker' 'Run pnpm test:databases' 'Run pnpm lint' 'Run pnpm run audit:deps'
 check_workflow formal 'Check general Lean contracts' 'Run bash scripts/check-proof-scope.sh' 'Run kani proofs/ranking.rs --exact --harness ranking_contract' \
   'Verify binary32 scoring and sweep log evidence' 'Verify PCTM score equivalence over the reals' 'Verify transactional storage contracts' \
   'Verify production bounds and snapshot contracts' 'Verify production predicates with Anneal' \
   'Reject invalid proof receipts' 'Save verified receipts'
 
+lint_run=$(jq -er .id "$stage/lint.json")
+lint_attempt=$(jq -er .run_attempt "$stage/lint.json")
+gh run download "$lint_run" --repo "github.com/$repo" --name "python-linux-x64-$lint_attempt" --dir "$stage/linux"
+(
+  cd "$stage/linux"
+  printf '%s\n' "$revision" | cmp - REVISION
+  shopt -s nullglob dotglob
+  files=(*)
+  wheels=(./open_recommender-"$version"-cp310-abi3-manylinux*_x86_64.whl)
+  [[ ${#files[@]} == 4 && ${#wheels[@]} == 1 ]]
+  shasum -a 256 REVISION "${wheels[0]}" "./open_recommender-$version.tar.gz" | cmp - SHA256SUMS
+)
 run=$(jq -er .id "$stage/formal.json")
 attempt=$(jq -er .run_attempt "$stage/formal.json")
 gh run download "$run" --repo "github.com/$repo" --name "proofs-$attempt" --dir "$stage/proof"
@@ -71,6 +93,7 @@ for unit in eligibility prior policy; do
   bash scripts/check-receipt.sh "$stage/proof/$unit-receipt.json" "$unit"
 done
 evidence="dist/verification/$revision/$run-$attempt"
-mkdir -p "$evidence"
+mkdir -p "$evidence/python-linux-x64"
+cp "$stage/linux/"* "$evidence/python-linux-x64/"
 cp "$stage/lint.json" "$stage/formal.json" "$stage/proof/"{eligibility,prior,policy}-receipt.json "$release/SHA256SUMS" "$evidence/"
 echo "Checked $revision. Evidence saved in $evidence."

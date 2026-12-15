@@ -98,3 +98,21 @@ void test('v1 bytes remain readable when the encoder changes', async () => {
     model.dispose()
   }
 })
+
+void test('v1 reads a v0.23 ml1m snapshot without retraining', async () => {
+  // Exported by @open-recommender/core 0.5.4 at 417901b from [[A,B],[A,C]].
+  const bytes = Buffer.from(
+    'UENUTQEAAwAAAAFBg+hYvwIAAAABAAAAHjmiPAIAAAAeOaI8AUOJWqC/AAAAAAFCiVqgvwAAAADG6UsgwrFNN3VrIX8pXukg/iBCiVwyaBrI64Tv7OaBOw==',
+    'base64',
+  )
+  const model = await Recommender.deserialize(bytes)
+  try {
+    assert.deepEqual(model.recommendWithScores(['A']), [
+      ['C', 0.5209078],
+      ['B', 0.5209078],
+    ])
+    assert.deepEqual(Buffer.from(model.serialize()), bytes)
+  } finally {
+    model.dispose()
+  }
+})

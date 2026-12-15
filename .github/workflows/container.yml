@@ -34,6 +34,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh release download "v$version" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -p REVISION -p amd64.tar.gz -p arm64.tar.gz
           echo "$MANIFEST  SHA256SUMS" | sha256sum --check -
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$version" --jq .sha)" = "$GITHUB_SHA"
           for file in REVISION ./amd64.tar.gz ./arm64.tar.gz; do
             awk -v f="$file" '$2 == f' SHA256SUMS | sha256sum --check -
           done
@@ -43,6 +44,7 @@ jobs:
             local="open-recommender:$version-${GITHUB_SHA:0:12}-$arch"
             test "$(docker inspect -f '{{.Os}}/{{.Architecture}}' "$local")" = "linux/$arch"
             test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$local")" = "$GITHUB_SHA"
+            test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$local")" = "$version"
           done
           echo "VERSION=$version" >>"$GITHUB_ENV"
       - name: Push the multi-platform version

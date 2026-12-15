@@ -54,6 +54,7 @@ jobs:
           install_tool uv https://github.com/astral-sh/uv/releases/download/0.13.10/uv-x86_64-unknown-linux-musl.tar.gz 5597970380083a340b7983af05a84824b4db1c62b7059c796935b7fd6dc95fd2
           install_tool wasm-bindgen https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: bash scripts/check-versions.sh
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo test --locked --no-default-features
       - run: cargo test --workspace --locked
