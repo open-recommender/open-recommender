@@ -60,7 +60,7 @@ check_workflow lint 'Run cargo test --locked --no-default-features' 'Run cargo t
   'Check out the PCTM reference' 'Compare Rust and Wasm with Spotify PCTM' \
   'Run pnpm check' 'Run pnpm test' 'Run bash scripts/pack-embedded.sh' 'Run bash scripts/pack-python.sh' 'Run pnpm test:docker' 'Run pnpm test:databases' 'Run pnpm lint' 'Run pnpm run audit:deps'
 check_workflow formal 'Check general Lean contracts' 'Run bash scripts/check-proof-scope.sh' 'Run kani proofs/ranking.rs --exact --harness ranking_contract' \
-  'Verify PCTM score equivalence over the reals' 'Verify transactional storage contracts' \
+  'Verify binary32 scoring and sweep log evidence' 'Verify PCTM score equivalence over the reals' 'Verify transactional storage contracts' \
   'Verify production bounds and snapshot contracts' 'Verify production predicates with Anneal' \
   'Reject invalid proof receipts' 'Save verified receipts'
 

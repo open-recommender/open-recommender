@@ -1,0 +1,51 @@
+; Compare the final dense and sparse additions using IEEE binary32,
+; round-to-nearest ties-to-even. p is the already rounded prior product.
+(set-logic QF_FP)
+(define-sort F () (_ FloatingPoint 8 24))
+(define-fun zero () F (_ +zero 8 24))
+(define-fun finite ((x F)) Bool (not (or (fp.isNaN x) (fp.isInfinite x))))
+(declare-const p F)
+(declare-const acc F)
+(assert (and (finite p) (finite acc) (not (fp.isNegative acc))))
+(define-fun dense () F (fp.add RNE acc p))
+(define-fun sparse () F (fp.add RNE acc (fp.add RNE zero p)))
+; Structural equality distinguishes signed zeros. Cover a negative-zero product.
+(push)
+(assert (= p (_ -zero 8 24)))
+(check-sat)
+(assert (distinct dense sparse))
+(check-sat)
+(pop)
+; For every other product the inner addition is an identity, so the
+; two outer additions have identical operands.
+(push)
+(assert (distinct p (_ -zero 8 24)))
+(check-sat)
+(assert (distinct p (fp.add RNE zero p)))
+(check-sat)
+(pop)
+; A finite nonnegative contribution cannot turn a nonnegative +0-based
+; accumulator negative or NaN. Positive overflow must still be rejected.
+(declare-const term F)
+(assert (and (finite term) (fp.geq term zero)))
+(define-fun updated () F (fp.add RNE acc term))
+(push)
+(assert (fp.isInfinite updated))
+(check-sat)
+(pop)
+(assert (or (fp.isNegative updated) (fp.isNaN updated)))
+(check-sat)
+(reset)
+(set-logic QF_FP)
+; Finite nonnegative kernel weight and positive evidence, including
+; underflow to zero. A non-finite result is handled by the score guard.
+(define-sort F () (_ FloatingPoint 8 24))
+(define-fun zero () F (_ +zero 8 24))
+(declare-const weight F)
+(declare-const evidence F)
+(assert (and (fp.geq weight zero) (fp.leq weight ((_ to_fp 8 24) #x3f800000))
+             (fp.gt evidence zero) (not (fp.isInfinite evidence))))
+(define-fun term () F (fp.mul RNE weight evidence))
+(check-sat)
+(assert (or (fp.isNaN term) (fp.isInfinite term) (fp.lt term zero)))
+(check-sat)

@@ -43,6 +43,14 @@ jobs:
           z3 -T:10 proofs/embedded.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
           z3 -T:10 proofs/catalog.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
           z3 -T:10 proofs/frequencies.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
+      - name: Verify binary32 scoring and sweep log evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          z3 -T:30 proofs/float.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\nsat\nunsat\nsat\nunsat\n') -
+          cargo test --locked --release --lib evidence::exhaustive_log_evidence -- --ignored --exact --nocapture |
+            tee "$RUNNER_TEMP/log-evidence.txt"
+          grep -F 'test result: ok. 1 passed;' "$RUNNER_TEMP/log-evidence.txt"
       - name: Verify transactional storage contracts
         shell: bash
         run: |

@@ -79,3 +79,30 @@ fn matches_numpy_on_linux_for_near_ties_and_range_boundaries() {
         assert_eq!(log_evidence(f32::from_bits(input)).to_bits(), output);
     }
 }
+
+/// Exercise every nonnegative finite binary32 input in a release build.
+/// The host f64 log1p is a numerical cross-check, not an exact real oracle.
+#[test]
+#[ignore = "full binary32 sweep runs in the formal workflow"]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "round the host f64 reference to binary32"
+)]
+fn exhaustive_log_evidence() {
+    let mut worst = 0;
+    for bits in (0..0x7f80_0000).chain([0x8000_0000]) {
+        let x = f32::from_bits(bits);
+        let actual = log_evidence(x);
+        assert!(actual.is_finite() && actual >= 0.0, "input {bits:#x}");
+        if x == 0.0 {
+            assert!(actual == 0.0);
+        } else {
+            assert!(actual > 0.0, "input {bits:#x}");
+            let reference = f64::from(x).ln_1p() as f32;
+            let distance = actual.to_bits().abs_diff(reference.to_bits());
+            assert!(distance <= 1, "input {bits:#x} differs by {distance} steps");
+            worst = worst.max(distance);
+        }
+    }
+    println!("Checked 2,139,095,041 inputs. Maximum distance {worst} binary32 steps.");
+}
