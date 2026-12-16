@@ -29,10 +29,13 @@ function storedPayload(value: unknown) {
   return value[0] === 1 ? value : value.toString('utf8')
 }
 
-export async function state(tx: Session, id: string, now: number, lock: boolean) {
+export async function state(tx: Session, id: string, now: number, lock?: 'share' | 'update') {
+  let clause = sql.empty()
+  if (lock === 'share') clause = sql`FOR SHARE`
+  if (lock === 'update') clause = sql`FOR UPDATE`
   const [row] = await tx.execute(
     sql`SELECT revision,personalized,version,trained_at,trained_revision
-    FROM reco_projects WHERE id=${id} ${lock ? sql`FOR UPDATE` : sql.empty()}`,
+    FROM reco_projects WHERE id=${id} ${clause}`,
     'objects',
   )
   if (!row) throw new ApiError('unavailable')
@@ -131,20 +134,21 @@ export function ids(items: string[]) {
   )
 }
 
-async function activeCatalog({ tx, id, hash, engine, cache }: Project, version: number) {
+async function activeCatalog({ tx, id, hash, engine, cache, pg }: Project, version: number) {
+  const payload = pg ? sql`convert_from(payload, 'UTF8')` : sql`payload`
   const [catalog] = await tx.execute(
-    sql`SELECT payload,checksum FROM reco_catalog WHERE project=${id} AND version=${version}`,
+    sql`SELECT ${payload} AS payload,checksum FROM reco_catalog WHERE project=${id} AND version=${version}`,
     'objects',
   )
   if (!catalog) throw new ApiError('unavailable')
   return cache.read(engine, hash, version, {
-    payload: utf8(catalog['payload']),
+    payload: pg ? text(catalog['payload']) : utf8(catalog['payload']),
     checksum: text(catalog['checksum']),
   })
 }
 
 async function ranked(
-  { tx, id, engine, hash }: Project,
+  { tx, id, engine, hash, pg }: Project,
   version: number,
   verified: ReturnType<CatalogCache['read']>,
   history: string[],
@@ -155,8 +159,9 @@ async function ranked(
     UNION SELECT id FROM reco_items WHERE project=${id} AND blocked=1`,
     'objects',
   )
+  const payload = pg ? sql`encode(payload, 'base64')` : sql`payload`
   const rows = await tx.execute(
-    sql`SELECT source,payload,checksum FROM reco_model WHERE project=${id} AND source IN (${ids(history)})`,
+    sql`SELECT source,${payload} AS payload,checksum FROM reco_model WHERE project=${id} AND source IN (${ids(history)})`,
     'objects',
   )
   return rankModel(engine, hash, {
@@ -167,7 +172,7 @@ async function ranked(
     verified,
     records: rows.map((row) => ({
       source: utf8(row['source']),
-      payload: storedPayload(row['payload']),
+      payload: storedPayload(pg ? Buffer.from(text(row['payload']), 'base64') : row['payload']),
       checksum: text(row['checksum']),
     })),
   })

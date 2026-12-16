@@ -76,6 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           z3 -T:10 proofs/storage.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\nsat\nunsat\nsat\nunsat\nsat\nunsat\nsat\nunsat\n') -
+          z3 -T:10 proofs/postgres.smt2 | diff -u <(printf 'sat\nunsat\nsat\nunsat\n') -
       - name: Install and verify Kani
         shell: bash
         run: |

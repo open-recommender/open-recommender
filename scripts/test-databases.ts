@@ -175,6 +175,22 @@ await test('concurrent connections and reopening preserve quotas, retries, and t
   await assert.rejects(() => store.track(same, now + RETENTION), { code: 'invalid_timestamp' })
 })
 
+await test('parallel recommendations count every success and respect blocks across connections', async (t) => {
+  const first = await connect(t, 'parallel')
+  const second = await connect(t, 'parallel')
+  const request = { userId: query.userId, limit: 1, key: undefined }
+  await first.store.seed(['a', 'b'], now)
+  const replies = await Promise.all(
+    Array.from({ length: 32 }, (_, i) =>
+      (i % 2 === 0 ? first.store : second.store).recommend(request, now),
+    ),
+  )
+  for (const reply of replies) assert.deepEqual(reply.items, ['a'])
+  await second.store.block('a', now)
+  assert.deepEqual((await first.store.recommend(request, now)).items, ['b'])
+  assert.equal((await second.store.status(now)).usage.recommendations, 33)
+})
+
 await test('failed seed and rank operations roll back; deletion and disabling invalidate the model', async (t) => {
   const project = 'lifecycle'
   const brokenEngine: Engine = {
@@ -191,6 +207,12 @@ await test('failed seed and rank operations roll back; deletion and disabling in
     code: 'quota_exceeded',
   })
   await assert.rejects(() => broken.recommend(query, now), { code: 'unavailable' })
+  await assert.rejects(
+    () => broken.recommend({ userId: query.userId, limit: 1, key: undefined }, now),
+    {
+      code: 'unavailable',
+    },
+  )
   assert.deepEqual((await broken.status(now)).usage, { events: 0, recommendations: 0, items: 2 })
 
   const { store } = await connect(t, project)

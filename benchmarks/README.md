@@ -501,3 +501,19 @@ node benchmarks/scale.ts --worker core 1000000
 Alternate native binaries for five runs each, reversing the order each round. Report medians of the per-run measurements. The ml1m model sees 20,000 synthetic histories of 50 uniform draws from 50,000 IDs. Input generation precedes the fit timer. Each history length uses 100 warmups and 1,000 timed top-ten queries. The two hashes cover ordered IDs and little-endian score bits including warmups. macOS reports peak process RSS in bytes, including inputs, fitting and queries.
 
 Run the Node worker three times per build on the sparse dataset described above. Its serving peak includes setup and fit, before serialization. The worker digest covers ordered results with scores for all four history lengths. These synthetic timings exclude HTTP and database access. The dense buffer uses O(K) space with O(NK) worst-case comparisons and shifts for N items and K at most 50. Ascending scores can require many shifts.
+
+## PostgreSQL scale-out
+
+[Measured batches](postgres.json) compare the same shared-lock server with two PostgreSQL transfer formats. The control uses the default hex representation of binary fields. The other runs return the catalog as UTF-8 and transition rows as Base64, decode before verification and retain the original signed bytes in storage. The two formats returned identical ordered top 10 IDs for all 6,000 measured requests against the previous JSON model reference.
+
+| Servers | Control requests/s | New requests/s | Control p95 (ms) | New p95 (ms) |
+| ------: | -----------------: | -------------: | ---------------: | -----------: |
+|       1 |              118.9 |          148.3 |            166.7 |        139.6 |
+|       2 |              199.4 |          240.0 |            124.9 |        106.8 |
+|       4 |              270.6 |          290.3 |            109.9 |        108.5 |
+
+On one Apple M4 Pro, Node 26.15.0 servers and PostgreSQL 18 shared a Docker Linux network namespace. PostgreSQL used tmpfs. Each server used the default four-connection pool. The client reused 16 loopback HTTP connections split evenly across servers. There were no retries, quotas, external load balancers or concurrent event writes.
+
+Train the ml20m profile on all 20,000,263 MovieLens 20M ratings in per-user time order, retaining file order for ties. For each history length (1, 5, 20, 50, 200), select 100 evenly spaced users with enough events and replay the last events inside the retention window. Keep this lookup fixture separate from the training data. Request user index `(137 * i) % 500` in length-major order. After 32 warmups, time 167, 167 and 166 requests in succession through JSON parsing. Run 1, 2 and 4 instances for each pass in control, new, new, control order. Each cell is the median of six batch measurements, with nearest-rank p95 computed per batch.
+
+The catalog field took 345,580 bytes instead of 691,162. Summed over the 27,600 source lookups, encoded transition fields took 1,577,577,123 bytes instead of 2,335,653,344. These SQL field lengths exclude protocol overhead. A short single-host run cannot predict cross-host latency, durable storage costs or sustained capacity. In a separate lock experiment with the app on macOS and the database behind Docker port forwarding, adding servers increased p95. Check tail latency on your own network.
