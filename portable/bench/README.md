@@ -1,0 +1,39 @@
+# Go and Java embedded recommendations
+
+Apple M4 Pro, macOS ARM64, 24 GB RAM. Node 26.15.0 drove loopback HTTP. The two apps ran one at a time. Go 1.27.5 used wazero 1.12.0. OpenJDK 23 used Chicory 1.7.5 with runtime compilation and a 1 GiB heap ceiling.
+
+The model used all 1,000,209 [MovieLens 1M](https://grouplens.org/datasets/movielens/1m/) ratings as ordered item IDs, with no rating values. A native Rust build fitted the model and wrote the 29 MiB v1 snapshot. For each history length (1, 20, 200), sample 100 users with enough history. Each query asks for 10 items and applies two explicit exclusions. Check the ordered IDs and the exact binary32 scores after JSON decoding.
+
+| Runtime | Concurrent requests | Requests/s | p95 (ms) | p99 (ms) | Process RSS (MiB) |
+| ------- | ------------------: | ---------: | -------: | -------: | ----------------: |
+| Go      |                   1 |       3505 |     0.59 |     0.61 |               241 |
+| Go      |                   8 |       5004 |     2.29 |     2.58 |               241 |
+| Go      |                  32 |       5061 |     6.96 |     7.06 |               241 |
+| Java    |                   1 |        710 |     3.66 |     3.82 |               355 |
+| Java    |                   8 |        792 |    18.73 |    21.93 |               356 |
+| Java    |                  32 |        800 |    74.16 |    79.92 |               353 |
+
+Startup through socket readiness took 0.53 s for Go and 4.76 s for Java. These are single observations and include snapshot loading. The first request took 3.56 ms and 77.70 ms respectively. After startup, each app answered 300 reference requests and three rounds of 300 requests per concurrency level. The table gives medians of the three rounds. The timer includes HTTP and response parsing. Process RSS is sampled after each run. A single model instance serializes inference. The numbers describe the full examples, including their HTTP servers and runtime choices.
+
+The [Java interpreter run](java-interpreter.ndjson) is an exploratory comparison. At 32 concurrent requests it handled roughly 29 requests/s. The compiled mode was selected for the Java implementation. See the [Go samples](go.ndjson) and [Java samples](java.ndjson) for final runs.
+
+## Reproduce
+
+Use the repository root. Rebuild the common WASM or use the checked-in bytes. Fetch the dataset from GroupLens and build the fixture with native Rust.
+
+```sh
+mkdir -p .tools/portable
+curl -fsSL https://files.grouplens.org/datasets/movielens/ml-1m.zip -o .tools/portable/ml-1m.zip
+unzip -p .tools/portable/ml-1m.zip ml-1m/ratings.dat > .tools/portable/ratings.dat
+cargo run --locked --release --manifest-path portable/wasm/Cargo.toml --example reference -- \
+  .tools/portable/ratings.dat .tools/portable/fixture
+(cd portable/go && go build -o ../../.tools/portable/go-app ./cmd/recommend)
+mvn -f portable/java/pom.xml package dependency:build-classpath -Dmdep.outputFile=target/classpath
+node portable/bench/http.ts .tools/portable/fixture .tools/portable/go-app
+java_dir=portable/java/target
+node portable/bench/http.ts .tools/portable/fixture java -Xms128m -Xmx1g \
+  -cp "$java_dir/test-classes:$java_dir/open-recommender-1.0.0.jar:$(cat "$java_dir/classpath")" \
+  io.github.openrecommender.ExampleApp
+```
+
+The ratings archive SHA-256 was `a6898adb50b9ca05aa231689da44c217cb524e7ebd39d264c56e2832f2c54e20`. The native snapshot SHA-256 was `e288214c189673fc6df028da44221e3a8d11affe015be80fc03387e151fcad3f`.
