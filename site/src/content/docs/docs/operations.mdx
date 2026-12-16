@@ -57,6 +57,31 @@ An empty or invalid `DATABASE_URL` stops startup. The storage backend is selecte
 
 The Docker integration tests (`pnpm test:databases`) cover PostgreSQL 18, MySQL 8.4 and MariaDB 11.8.
 
+### Scale out with PostgreSQL
+
+When recommendation traffic grows, start a second server against the same PostgreSQL database. With the first server above running, use the same terminal to start another on port 8788. Keep the image, keys, `DATABASE_URL` and `PCTM_PROFILE` identical across instances. If you use the default profile, leave it unset everywhere.
+
+```sh
+docker run --rm -d --name open-recommender-2 \
+  -p 127.0.0.1:8788:8787 -e API_KEY -e ADMIN_KEY -e DATABASE_URL -e PCTM_PROFILE open-recommender:local
+```
+
+Add both servers to your load balancer and split recommendation traffic between them. Keep admin routes private. Allow up to four database connections per server for the main pool, plus headroom for training and maintenance.
+
+Ordinary recommendations for a project can run concurrently. Requests with an `Idempotency-Key` or a recommendation quota still run in sequence. Reuse the same key when retrying to avoid counting a request twice.
+
+#### Measure the effect of another server
+
+| Servers | Recommendations per second | p95 response time |
+| ------: | -------------------------: | ----------------: |
+|       1 |                        148 |             140ms |
+|       2 |                        240 |             107ms |
+|       4 |                        290 |             109ms |
+
+We requested a top 10 from a model trained on MovieLens 20M over 16 concurrent connections. Moving from two servers to four increased throughput while p95 stayed about the same. Roughly 95 of every 100 responses arrived within the p95 time.
+
+This short, read-heavy test ran on one M4 Pro with the app and PostgreSQL 18 sharing a Linux network namespace. Before scaling your deployment, include event writes and training and compare database round trips, throughput and p95. [Method and limits](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#postgresql-scale-out)
+
 ## Check the running project
 
 Run the status command in the terminal you used for setup. In a new terminal, load the server’s existing `ADMIN_KEY` as an environment variable. For a remote server, replace the local address with its HTTPS address.

@@ -141,19 +141,22 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
   const { db, id, hash, close, pg } = await connectNetwork(url, projectId)
 
   const cache = new CatalogCache()
-  // The project row serializes decisions across processes. A failed check rolls back
-  // the whole write, including catalog registration, usage and retry receipts.
-  function locked<T>(now: number, run: (project: Project, current: State) => Promise<T>) {
+  // Writers exclude readers until the entire decision commits, including retry receipts.
+  function locked<T>(
+    now: number,
+    run: (project: Project, current: State) => Promise<T>,
+    lock: 'share' | 'update' = 'update',
+  ) {
     // A client waiting for the lock must see the previous commit, even if the
     // database default uses a transaction-wide snapshot.
     return db.transaction(
-      async (tx) => run({ tx, id, hash, engine, pg, cache }, await state(tx, id, now, true)),
+      async (tx) => run({ tx, id, hash, engine, pg, cache }, await state(tx, id, now, lock)),
       { isolationLevel: 'read committed' },
     )
   }
 
   async function train(now: number, scheduled = false) {
-    const before = await state(db, id, now, false)
+    const before = await state(db, id, now)
     if (scheduled && !before.due) return { modelVersion: before.modelVersion }
     const snapshot = await trainSnapshot(db, id, engine, now)
     return locked(now, async (project, current) => {
@@ -190,8 +193,26 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
         await tx.execute(sql`UPDATE reco_projects SET revision=revision+1 WHERE id=${id}`)
         return { duplicate: false }
       }),
-    recommend: (query, now) =>
-      locked(now, async (project, current) => {
+    recommend: (query, now) => {
+      // PostgreSQL readers can overlap when no retry or quota decision depends on usage.
+      if (pg && query.key === undefined && limits.recommendations === undefined) {
+        return locked(
+          now,
+          async (project, current) => {
+            const user = hash('user', query.userId)
+            await active(project, user, now)
+            const result = await recommend(project, user, query.limit, now, current)
+            // Hold the usage row only for the final increment and commit.
+            await project.tx
+              .execute(sql`INSERT INTO reco_usage(project,period,events,recommendations)
+            VALUES(${id},${month(now)},0,1)
+            ON CONFLICT(project,period) DO UPDATE SET recommendations=reco_usage.recommendations+1`)
+            return result
+          },
+          'share',
+        )
+      }
+      return locked(now, async (project, current) => {
         const { tx } = project
         const userHash = hash('user', query.userId)
         await active(project, userHash, now)
@@ -219,7 +240,8 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
           }
         }
         return recommend(project, userHash, query.limit, now, current)
-      }),
+      })
+    },
     seed: (items, now) => locked(now, (project) => seed(project, items, limits.items)),
     block: (item, now) =>
       locked(now, async (project) => {
@@ -279,7 +301,7 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
     async maintain(now: number) {
       const due = await locked(now, async (project) => {
         await cleanup(project, now)
-        if ((await state(project.tx, id, now, false)).due) return true
+        if ((await state(project.tx, id, now)).due) return true
         await refresh(project, now)
         return false
       })

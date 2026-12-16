@@ -57,6 +57,31 @@ docker run --rm -d --name open-recommender \
 
 Docker 통합 테스트(`pnpm test:databases`)는 PostgreSQL 18, MySQL 8.4, MariaDB 11.8에서 실행됩니다.
 
+### PostgreSQL에서 서버 늘리기
+
+추천 요청이 몰리면 같은 PostgreSQL 데이터베이스를 사용하는 서버를 하나 더 띄워 보세요. 위의 서버가 실행 중인 상태에서 같은 터미널에서 아래 명령을 실행하면 두 번째 서버가 8788번 포트에서 요청을 받습니다. 모든 서버에 같은 이미지와 키, `DATABASE_URL`, `PCTM_PROFILE`을 사용하세요. 프로필을 지정하지 않았다면 모든 서버에서 기본값을 유지하세요.
+
+```sh
+docker run --rm -d --name open-recommender-2 \
+  -p 127.0.0.1:8788:8787 -e API_KEY -e ADMIN_KEY -e DATABASE_URL -e PCTM_PROFILE open-recommender:local
+```
+
+로드 밸런서에 두 서버를 등록하고 추천 요청을 나눠 보내세요. 관리자 경로는 외부에 공개하지 마세요. 서버당 기본 DB 연결 풀은 최대 4개입니다. 학습과 유지보수에 쓸 연결도 남겨 두세요.
+
+같은 프로젝트의 일반 추천 요청은 동시에 실행할 수 있습니다. `Idempotency-Key`가 있거나 추천 횟수 한도가 설정된 요청은 순서대로 처리합니다. 재시도 시 중복 집계를 막으려면 같은 키를 계속 사용하세요.
+
+#### 서버 추가 효과 측정하기
+
+| 서버 수 | 초당 추천 요청 | 응답 시간 p95 |
+| ------: | -------------: | ------------: |
+|       1 |            148 |         140ms |
+|       2 |            240 |         107ms |
+|       4 |            290 |         109ms |
+
+MovieLens 20M으로 학습한 모델에 동시 연결 16개로 상위 10개를 요청했습니다. 서버 2개에서 4개로 늘리면 초당 처리량은 늘었지만 느린 요청의 응답 시간은 비슷했습니다. p95는 요청 100건 중 약 95건이 응답을 받은 시간입니다.
+
+이 수치는 한 대의 M4 Pro에서 앱과 PostgreSQL 18을 같은 Linux 네트워크에 둔 짧은 읽기 중심 실험의 결과입니다. 실제 배포 전에는 이벤트 기록과 학습도 함께 실행하고 DB 왕복 시간, 처리량, p95를 비교하세요. [측정 방법과 한계](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#postgresql-scale-out)
+
 ## 운영 중인 프로젝트 확인
 
 위에서 서버를 시작한 터미널에서 상태를 확인하세요. 새 터미널이라면 서버를 시작할 때 사용한 `ADMIN_KEY`를 환경 변수로 불러오세요. 원격 서버라면 아래 주소를 서버의 HTTPS 주소로 바꾸세요.

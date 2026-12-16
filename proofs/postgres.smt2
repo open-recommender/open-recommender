@@ -1,0 +1,51 @@
+; One project, two unkeyed readers without quotas, one exclusive change.
+; Model lock grants and commits as distinct instants. The usage row serializes
+; increments, even for the first INSERT of a month. Arithmetic assumes no overflow.
+(set-logic QF_LIA)
+(declare-const a Int)
+(declare-const b Int)
+(declare-const chargeA Int)
+(declare-const chargeB Int)
+(declare-const doneA Int)
+(declare-const doneB Int)
+(declare-const writer Int)
+(declare-const published Int)
+(assert (distinct a b chargeA chargeB doneA doneB writer published))
+(assert (< a chargeA doneA))
+(assert (< b chargeB doneB))
+(assert (< writer published))
+; The project lock is held through commit. Two SHARE locks may overlap.
+(define-fun outside ((start Int) (end Int)) Bool
+  (or (< end writer) (< published start)))
+(assert (outside a doneA))
+(assert (outside b doneB))
+(assert (or (< doneA chargeB) (< doneB chargeA)))
+(declare-const used Int)
+(declare-const okA Bool)
+(declare-const okB Bool)
+(assert (>= used 0))
+; A rolled-back increment is invisible to the next updater.
+(define-fun seenA () Int (+ used (ite (and okB (< doneB chargeA)) 1 0)))
+(define-fun seenB () Int (+ used (ite (and okA (< doneA chargeB)) 1 0)))
+(define-fun final () Int
+  (ite (and okA (or (not okB) (> doneA doneB))) (+ seenA 1)
+       (ite okB (+ seenB 1) used)))
+(push)
+; Exhibit overlapping reads and two successful updates in reverse arrival order.
+(assert (and (< a b doneB chargeA) okA okB (= used 0)))
+(check-sat)
+(pop)
+(push)
+(assert (not (= final (+ used (ite okA 1 0) (ite okB 1 0)))))
+(check-sat)
+(pop)
+; A block, deletion or publication cannot split the model and eligibility reads.
+(declare-const model Int)
+(declare-const eligible Int)
+(assert (< a model eligible doneA))
+(push)
+(assert (< doneA writer published b))
+(check-sat)
+(pop)
+(assert (xor (< model published) (< eligible published)))
+(check-sat)

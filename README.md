@@ -135,6 +135,8 @@ docker exec -i open-recommender node scripts/import.ts - < recent.jsonl
 
 SQLite is the default. To use PostgreSQL, MySQL or MariaDB, export a `DATABASE_URL` for a dedicated database and add `-e DATABASE_URL` to `docker run`. Use `postgresql://`, `mysql://` or `mariadb://`. A supplied URL takes precedence over `DB_PATH`. The server creates its own `reco_` tables. Changing the URL does not move existing data.
 
+For multiple server instances, point them at the same PostgreSQL database and use the same PCTM profile. PostgreSQL can serve concurrent recommendations for one project when requests omit the idempotency key and the project has no recommendation quota. Writes, retries with a key and quota checks still take an exclusive project lock. Measure latency with your database and network before adding instances.
+
 To move a self-hosted SQLite project, stop all writers and take a fresh standalone backup with `scripts/snapshot.ts backup` while `DATABASE_URL` is unset. Then set `DATABASE_URL` for the empty destination and run `node scripts/migrate.ts SNAPSHOT` before its first server start. See the [SQLite transfer guide](site/src/content/docs/docs/operations.mdx#move-a-sqlite-project) for Docker commands and checks before switching traffic.
 
 See [database configuration](site/src/content/docs/docs/operations.mdx) for TLS, backups and Docker networking. You can also keep your application's data store separate and call the HTTP API from your backend.
@@ -215,6 +217,8 @@ Each run backs up the database, replaces the application container, then restore
 To add an engine, implement the [project store](api/store.ts). The [Drizzle connections](api/network-db.ts) share [transaction rules](api/network.ts) and parameterized SQL across the network drivers. The synchronous SQLite store keeps its prepared statements. Both paths use the same [watch rules](api/policy.ts), [PCTM scoring and model validation](api/ranking.ts). Add the engine to the [database tests](scripts/test-databases.sh) and run the same [contract](scripts/test-databases.ts) before documenting support.
 
 Run `z3 -T:10 proofs/storage.smt2` for the storage model. Expect six `sat`, `unsat` pairs. They cover charging under serialized retries, shared SQLite commits and replay after a lost response, stale publication after a change, retention of late and future watches, and the popularity order when moving SQLite ranks to a descending sort. The model assumes atomic transactions, project locks and collision-free hashes. The integration tests exercise the drivers and database engines separately.
+
+Run `z3 -T:10 proofs/postgres.smt2` for two concurrent recommendations and one exclusive project change. Expect two `sat`, `unsat` pairs. Under PostgreSQL lock compatibility and atomic counter updates, the model checks that each committed request adds one and that a writer cannot publish between model lookup and eligibility checks. It assumes one billing period and no overflow. It does not prove SQL execution, fairness or deadlock freedom.
 
 The required checks also run the [authors’ PCTM code on synthetic histories](benchmarks/README.md#reproduce-locally) and [verify the score reduction](engine/README.md#verification-scope). Python also provides an embedded engine and HTTP client. If your model predates v0.23, run `POST /admin/train` once after upgrading to regenerate its transition scores.
 

@@ -1,0 +1,254 @@
+[
+  {
+    "run": "control",
+    "servers": 1,
+    "requests": 167,
+    "rps": 120,
+    "p95Ms": 164.34
+  },
+  {
+    "run": "control",
+    "servers": 1,
+    "requests": 167,
+    "rps": 126.5,
+    "p95Ms": 157.79
+  },
+  {
+    "run": "control",
+    "servers": 1,
+    "requests": 166,
+    "rps": 116.8,
+    "p95Ms": 170.95
+  },
+  {
+    "run": "control",
+    "servers": 2,
+    "requests": 167,
+    "rps": 182.5,
+    "p95Ms": 127.41
+  },
+  {
+    "run": "control",
+    "servers": 2,
+    "requests": 167,
+    "rps": 205.7,
+    "p95Ms": 127.95
+  },
+  {
+    "run": "control",
+    "servers": 2,
+    "requests": 166,
+    "rps": 203.1,
+    "p95Ms": 124.58
+  },
+  {
+    "run": "control",
+    "servers": 4,
+    "requests": 167,
+    "rps": 249.4,
+    "p95Ms": 113.5
+  },
+  {
+    "run": "control",
+    "servers": 4,
+    "requests": 167,
+    "rps": 261.8,
+    "p95Ms": 123.33
+  },
+  {
+    "run": "control",
+    "servers": 4,
+    "requests": 166,
+    "rps": 273.2,
+    "p95Ms": 107.11
+  },
+  {
+    "run": "wire",
+    "servers": 1,
+    "requests": 167,
+    "rps": 149.4,
+    "p95Ms": 138.03
+  },
+  {
+    "run": "wire",
+    "servers": 1,
+    "requests": 167,
+    "rps": 154.2,
+    "p95Ms": 133.48
+  },
+  {
+    "run": "wire",
+    "servers": 1,
+    "requests": 166,
+    "rps": 147.3,
+    "p95Ms": 137.01
+  },
+  {
+    "run": "wire",
+    "servers": 2,
+    "requests": 167,
+    "rps": 247.8,
+    "p95Ms": 107.58
+  },
+  {
+    "run": "wire",
+    "servers": 2,
+    "requests": 167,
+    "rps": 238.9,
+    "p95Ms": 108.87
+  },
+  {
+    "run": "wire",
+    "servers": 2,
+    "requests": 166,
+    "rps": 241.8,
+    "p95Ms": 105.58
+  },
+  {
+    "run": "wire",
+    "servers": 4,
+    "requests": 167,
+    "rps": 284.3,
+    "p95Ms": 101.93
+  },
+  {
+    "run": "wire",
+    "servers": 4,
+    "requests": 167,
+    "rps": 315.4,
+    "p95Ms": 99.44
+  },
+  {
+    "run": "wire",
+    "servers": 4,
+    "requests": 166,
+    "rps": 293.8,
+    "p95Ms": 112.96
+  },
+  {
+    "run": "wire2",
+    "servers": 1,
+    "requests": 167,
+    "rps": 145,
+    "p95Ms": 142.06
+  },
+  {
+    "run": "wire2",
+    "servers": 1,
+    "requests": 167,
+    "rps": 149.2,
+    "p95Ms": 141.14
+  },
+  {
+    "run": "wire2",
+    "servers": 1,
+    "requests": 166,
+    "rps": 141.7,
+    "p95Ms": 147.32
+  },
+  {
+    "run": "wire2",
+    "servers": 2,
+    "requests": 167,
+    "rps": 232.7,
+    "p95Ms": 106
+  },
+  {
+    "run": "wire2",
+    "servers": 2,
+    "requests": 167,
+    "rps": 241.1,
+    "p95Ms": 111.08
+  },
+  {
+    "run": "wire2",
+    "servers": 2,
+    "requests": 166,
+    "rps": 232.7,
+    "p95Ms": 105.47
+  },
+  {
+    "run": "wire2",
+    "servers": 4,
+    "requests": 167,
+    "rps": 285.6,
+    "p95Ms": 107.78
+  },
+  {
+    "run": "wire2",
+    "servers": 4,
+    "requests": 167,
+    "rps": 289.9,
+    "p95Ms": 109.31
+  },
+  {
+    "run": "wire2",
+    "servers": 4,
+    "requests": 166,
+    "rps": 290.6,
+    "p95Ms": 114.45
+  },
+  {
+    "run": "control2",
+    "servers": 1,
+    "requests": 167,
+    "rps": 112,
+    "p95Ms": 177.42
+  },
+  {
+    "run": "control2",
+    "servers": 1,
+    "requests": 167,
+    "rps": 122.6,
+    "p95Ms": 167.8
+  },
+  {
+    "run": "control2",
+    "servers": 1,
+    "requests": 166,
+    "rps": 117.8,
+    "p95Ms": 165.69
+  },
+  {
+    "run": "control2",
+    "servers": 2,
+    "requests": 167,
+    "rps": 196.6,
+    "p95Ms": 124.97
+  },
+  {
+    "run": "control2",
+    "servers": 2,
+    "requests": 167,
+    "rps": 193.9,
+    "p95Ms": 124.79
+  },
+  {
+    "run": "control2",
+    "servers": 2,
+    "requests": 166,
+    "rps": 202.2,
+    "p95Ms": 110.27
+  },
+  {
+    "run": "control2",
+    "servers": 4,
+    "requests": 167,
+    "rps": 267.9,
+    "p95Ms": 112.6
+  },
+  {
+    "run": "control2",
+    "servers": 4,
+    "requests": 167,
+    "rps": 285.8,
+    "p95Ms": 91.71
+  },
+  {
+    "run": "control2",
+    "servers": 4,
+    "requests": 166,
+    "rps": 286,
+    "p95Ms": 99.13
+  }
+]
