@@ -31,7 +31,7 @@ version=$(node -p 'require("./core/package.json").version')
     ./amd64.tar.gz ./arm64.tar.gz ./docs.tar.gz ./go-module.tar.gz ./site.tar.gz ./source.tar.gz | cmp - SHA256SUMS
 )
 git archive --format=tar.gz --prefix=open-recommender/ "$revision" | cmp - "$release/source.tar.gz"
-git archive --format=tar.gz --prefix=open-recommender-go/ "$revision:portable/go" | cmp - "$release/go-module.tar.gz"
+git archive --format=tar.gz "$revision" portable/go | cmp - "$release/go-module.tar.gz"
 cmp portable/java/pom.xml "$release/open-recommender-java.pom"
 unzip -p "$release/open-recommender-java.jar" pctm.wasm | cmp - portable/go/pctm.wasm
 cmp LICENSE "$release/LICENSE"

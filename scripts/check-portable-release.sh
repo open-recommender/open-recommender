@@ -7,14 +7,14 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 tar -xzf "$out/go-module.tar.gz" -C "$scratch"
 unzip -p "$out/open-recommender-java.jar" pctm.wasm >"$scratch/java.wasm"
-cmp "$scratch/java.wasm" "$scratch/open-recommender-go/pctm.wasm"
+cmp "$scratch/java.wasm" "$scratch/portable/go/pctm.wasm"
 
 mkdir "$scratch/go-app"
 (
   cd "$scratch/go-app"
   module=github.com/open-recommender/open-recommender/portable/go
   go mod init example.test/consumer
-  go mod edit "-require=$module@v$version" "-replace=$module=../open-recommender-go"
+  go mod edit "-require=$module@v$version" "-replace=$module=../portable/go"
   cat >main.go <<'GO'
 package main
 
