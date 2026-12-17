@@ -6,11 +6,16 @@ on:
   pull_request:
     paths: ['portable/**', 'engine/**', '.github/workflows/portable.yml']
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   portable:
+    name: portable
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
