@@ -1,0 +1,51 @@
+# Embed OpenRecommender in Go or Java
+
+Go and Java both ship the same [PCTM WASM module](go/pctm.wasm). The engine runs inside your app process. Your app supplies the current history and exclusions. Keep event storage and training schedules in your app.
+
+Use the library with an existing HTTP route or call it from a background job. The examples each run a single app with a home route and a recommendation route. Start with one loaded model per process. Calls into one WASM instance are serialized because they share linear memory. Additional instances hold additional model copies, so measure that memory cost before adding them.
+
+## Go
+
+The module uses Go 1.25 or later and wazero. When developing against a checkout, use a local module replacement or start with the example.
+
+```sh
+cd portable/go
+go run ./cmd/recommend
+```
+
+[Example app](go/cmd/recommend/main.go) · [Go API](go/engine.go)
+
+From an existing handler, call `engine.Recommend(ctx, history, excluded, 10)` on the engine that your app created with `recommender.New(ctx)` and loaded at startup. Call `Close` during shutdown.
+
+## Java
+
+The Java library targets JDK 17 or later and uses the Chicory runtime compiler. Build the JAR with Maven. It contains the WASM resource. Resolve its JVM dependencies through the accompanying POM.
+
+```sh
+cd portable/java
+mvn install dependency:build-classpath -Dmdep.outputFile=target/classpath
+java -cp "target/test-classes:target/open-recommender-1.0.0.jar:$(cat target/classpath)" \
+  io.github.openrecommender.ExampleApp
+```
+
+[Example app](java/src/test/java/io/github/openrecommender/ExampleApp.java) · [Java API](java/src/main/java/io/github/openrecommender/Engine.java)
+
+Use local Maven coordinates `io.github.open-recommender:open-recommender:1.0.0` from a Maven or Gradle consumer after installation. In a Spring or other JVM app, share an `Engine` initialized at startup and call `engine.recommend(history, excluded, 10)` inside the controller.
+
+## Get a first recommendation
+
+The examples fit a tiny fixture when no model file is supplied. Start one example and run this request against that app.
+
+```sh
+curl -fsS http://127.0.0.1:8080/recommend \
+  -H 'Content-Type: application/json' \
+  -d '{"history":["A"],"excluded":[],"limit":2}'
+```
+
+The ordered IDs are C and B. For your own model, fit on oldest-first histories, save the v1 snapshot and start the app with `PCTM_MODEL` pointing at that file. Viewers' histories stay in your own database. Use trusted snapshots. The portable byte API accepts up to 64 MiB per input or snapshot, with a 512 MiB ceiling on each guest's linear memory. Plan memory headroom for both the loaded model and training or snapshot operations. For large workloads, train separately and load the snapshot at startup.
+
+## Build and verify
+
+Run `sh portable/build-wasm.sh` from the repository root with the pinned Rust version and `wasm32-unknown-unknown` target. The script writes one shared module to `portable/go/pctm.wasm`. Go embeds it and Maven packages the same file. Run `sh portable/check.sh` with Go, Maven, Node, Rust and Java on PATH. The checks exercise validation and concurrent calls and compare snapshots with native Rust.
+
+See [the ABI](wasm/ABI.md) and [the measured workload](bench/README.md).

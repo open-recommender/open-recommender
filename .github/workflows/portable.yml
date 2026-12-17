@@ -1,0 +1,31 @@
+name: Portable engine
+on:
+  push:
+    branches: [main]
+    paths: ['portable/**', 'engine/**', '.github/workflows/portable.yml']
+  pull_request:
+    paths: ['portable/**', 'engine/**', '.github/workflows/portable.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    name: portable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: go1.27.5
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+      - run: sh portable/check.sh
+      - run: sh portable/build-wasm.sh
+      - run: sh portable/check.sh

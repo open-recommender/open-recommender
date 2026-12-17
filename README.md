@@ -37,6 +37,8 @@ For a live app, [start a persistent server](#run-with-docker) and [connect your 
 
 ## Embed the engine
 
+[Embed the shared WASM engine in Go or Java](portable/README.md).
+
 [Run the Node example](examples/embedded.mjs) · [Reproduce inference timings](benchmarks/README.md#embedded-recommendation-latency)
 
 For Rust, follow the [Rust example](https://open-recommender.github.io/open-recommender/embedded/#rust). For Python, [install from source](#use-python). For Node.js, start in a local checkout of this repository.
