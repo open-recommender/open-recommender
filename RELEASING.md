@@ -1,6 +1,6 @@
 # Release OpenRecommender
 
-Use a clean checkout of the verified upstream main commit with the pinned toolchains, Docker for both Linux platforms, jq and GitHub CLI. Keep OpenAPI, the SDK, Core, Rust and Python versions aligned. Review public package names and account ownership before reserving a version.
+Use a clean checkout of the verified upstream main commit with the pinned toolchains, Docker for both Linux platforms, Go 1.25 or later, JDK 17 or later, Maven, jq and GitHub CLI. Keep OpenAPI, the SDK, Core, Rust and Python versions aligned. Review public package names and account ownership before reserving a version.
 
 ## Build and inspect
 
@@ -22,6 +22,10 @@ cargo publish --locked -p recommender-engine --dry-run
 ```
 
 Check the package contents, SDK integration, docs, platform tests and all three Anneal receipts. Keep the evidence in `dist/verification`. Stop if any step fails. Published package versions are permanent. Use a new version to correct a bad release.
+
+## Go and Java release assets
+
+The verified GitHub release includes `go-module.tar.gz`, `open-recommender-java.jar` and `open-recommender-java.pom`. The Go archive contains a standalone module and its embedded WASM. Use a local Go module replacement for an extracted archive. Install the Java JAR with its POM using Maven's `install-file` goal. The POM resolves the JVM dependencies. The release check compares the WASM bytes in both packages and the prepare command runs first-recommendation checks in empty consumer projects. Public Go module tags and Maven Central publication can follow after those distribution paths are approved.
 
 ## Rehearse an upgrade
 

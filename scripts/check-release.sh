@@ -18,7 +18,7 @@ version=$(node -p 'require("./core/package.json").version')
   # Reject extras as well as missing files before the release directory is uploaded.
   shopt -s dotglob nullglob
   files=(*)
-  [[ ${#files[@]} == 12 ]] || {
+  [[ ${#files[@]} == 15 ]] || {
     echo 'Unexpected release files' >&2; exit 1
   }
   for file in "${files[@]}"; do
@@ -27,9 +27,13 @@ version=$(node -p 'require("./core/package.json").version')
   printf '%s\n' "$revision" | cmp - REVISION
   shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz \
     "open-recommender-core-$version.tgz" "recommender-engine-$version.crate" \
-    ./amd64.tar.gz ./arm64.tar.gz ./docs.tar.gz ./site.tar.gz ./source.tar.gz | cmp - SHA256SUMS
+    open-recommender-java.jar open-recommender-java.pom \
+    ./amd64.tar.gz ./arm64.tar.gz ./docs.tar.gz ./go-module.tar.gz ./site.tar.gz ./source.tar.gz | cmp - SHA256SUMS
 )
 git archive --format=tar.gz --prefix=open-recommender/ "$revision" | cmp - "$release/source.tar.gz"
+git archive --format=tar.gz --prefix=open-recommender-go/ "$revision:portable/go" | cmp - "$release/go-module.tar.gz"
+cmp portable/java/pom.xml "$release/open-recommender-java.pom"
+unzip -p "$release/open-recommender-java.jar" pctm.wasm | cmp - portable/go/pctm.wasm
 cmp LICENSE "$release/LICENSE"
 cmp openapi.yaml "$release/openapi.yaml"
 
@@ -73,6 +77,8 @@ check_workflow formal 'Check general Lean contracts' 'Run bash scripts/check-pro
   'Verify binary32 scoring and sweep log evidence' 'Verify PCTM score equivalence over the reals' 'Verify transactional storage contracts' \
   'Verify production bounds and snapshot contracts' 'Verify production predicates with Anneal' \
   'Reject invalid proof receipts' 'Save verified receipts'
+
+check_workflow portable 'Run sh portable/check.sh' 'Run sh portable/build-wasm.sh'
 
 lint_run=$(jq -er .id "$stage/lint.json")
 lint_attempt=$(jq -er .run_attempt "$stage/lint.json")

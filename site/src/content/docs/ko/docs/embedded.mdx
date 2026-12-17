@@ -1,6 +1,6 @@
 ---
 title: 추천 엔진 내장하기
-description: 시청 기록으로 모델을 학습하고 Node.js 또는 Rust 앱 안에서 추천 순위를 계산합니다.
+description: Node.js, Python, Rust, Go, Java 앱에서 이력으로 모델을 학습하고 추천을 받으세요.
 ---
 
 import Scale from '../../docs/_Scale.astro'
@@ -10,6 +10,8 @@ import Scale from '../../docs/_Scale.astro'
 [모델 학습하기 · 데이터 준비부터 추천 결과 확인까지](../training/)
 
 시청 기록을 저장하고 HTTP로 추천을 제공하려면 [서버](../#로컬에서-실행하기)와 [TypeScript SDK](../sdk/)를 사용하세요.
+
+[Node.js](#nodejs) · [Python](../python/) · [Rust](#rust) · [Go](#go) · [Java](#java)
 
 ## Node.js
 
@@ -154,3 +156,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - 추천 개수는 요청한 개수보다 적을 수 있습니다. 모델은 학습에 사용한 영상 중 추천 가능한 영상만 순위를 매깁니다. 결과가 비어 있을 때는 앱에서 기본 목록을 제공할 수 있습니다.
 
 [추천 순위를 정하는 방법](../ranking/)
+
+## Go
+
+Go 1.25 이상에서 공용 WASM을 앱 안에 로드합니다. 저장소를 받은 뒤 아래 예제를 실행하세요.
+
+```sh
+cd portable/go
+go run ./cmd/recommend
+```
+
+기존 핸들러에서는 모델을 앱 시작 시 한 번 로드하고 `engine.Recommend(ctx, history, excluded, 10)`을 호출합니다. [실행 예제와 Go API](https://github.com/open-recommender/open-recommender/tree/main/portable#go)
+
+## Java
+
+JDK 17 이상과 Maven으로 공용 WASM이 들어 있는 JAR을 빌드합니다. 저장소 루트에서 실행하세요.
+
+```sh
+mvn -f portable/java/pom.xml install
+```
+
+앱의 Maven 의존성에 `io.github.open-recommender:open-recommender:1.0.0`을 추가하고, 시작할 때 `Engine`을 만들고 모델을 로드하세요. 요청마다 `engine.recommend(history, excluded, 10)`을 호출하세요. [실행 예제와 Java API](https://github.com/open-recommender/open-recommender/tree/main/portable#java)

@@ -1,6 +1,6 @@
 ---
 title: Embed the recommendation engine
-description: Fit a model from watch histories and rank items inside a Node.js or Rust app.
+description: Fit a model and rank items inside a Node.js, Python, Rust, Go or Java app.
 ---
 
 import Scale from './_Scale.astro'
@@ -10,6 +10,8 @@ The embedded engine takes one ordered history per person and ranks likely next i
 [Train a model and verify the recommendations](../training/)
 
 Use the [self-hosted server](../#run-locally) and [TypeScript SDK](../sdk/) when you want OpenRecommender to record watches and serve recommendations over HTTP.
+
+[Node.js](#nodejs) · [Python](../python/) · [Rust](#rust) · [Go](#go) · [Java](#java)
 
 ## Node.js
 
@@ -154,3 +156,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - Expect up to the requested limit. The model ranks eligible items from its training catalogue, so your app can choose a fallback for an empty list.
 
 [How the engine ranks items](../ranking/)
+
+## Go
+
+Go 1.25 or later loads the shared WASM in process. From a checkout, run the example.
+
+```sh
+cd portable/go
+go run ./cmd/recommend
+```
+
+Load a model once at startup. Call `engine.Recommend(ctx, history, excluded, 10)` from an existing handler. [Example and Go API](https://github.com/open-recommender/open-recommender/tree/main/portable#go)
+
+## Java
+
+Build the JAR containing the shared WASM with JDK 17 or later and Maven. Run this from the checkout root.
+
+```sh
+mvn -f portable/java/pom.xml install
+```
+
+Add `io.github.open-recommender:open-recommender:1.0.0` as a Maven dependency. Create an `Engine`, load a model at startup and call `engine.recommend(history, excluded, 10)` in your handler. [Example and Java API](https://github.com/open-recommender/open-recommender/tree/main/portable#java)
