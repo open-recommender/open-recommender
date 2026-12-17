@@ -2,9 +2,17 @@ name: Portable engine
 on:
   push:
     branches: [main]
-    paths: ['portable/**', 'engine/**', '.github/workflows/portable.yml']
   pull_request:
-    paths: ['portable/**', 'engine/**', '.github/workflows/portable.yml']
+    paths:
+      [
+        'portable/**',
+        'engine/**',
+        'scripts/*release.sh',
+        'site/**',
+        'README.md',
+        'RELEASE*.md',
+        '.github/workflows/portable.yml',
+      ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

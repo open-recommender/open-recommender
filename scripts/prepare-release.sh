@@ -28,11 +28,16 @@ printf '%s\n' "$revision" >"$out/REVISION"
 cargo package --locked -p recommender-engine --target-dir "$stage/target"
 cp "$stage/target/package/$crate" "$out/"
 git archive --format=tar.gz --prefix=open-recommender/ "$revision" >"$out/source.tar.gz"
+git archive --format=tar.gz --prefix=open-recommender-go/ "$revision:portable/go" >"$out/go-module.tar.gz"
 tar -xzf "$out/source.tar.gz" -C "$stage"
 cd "$stage/open-recommender"
 cp LICENSE openapi.yaml "$out"
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm --filter @open-recommender/sdk pack --out "$out/sdk.tgz"
+mvn -B -f portable/java/pom.xml package
+cp "portable/java/target/open-recommender-$version.jar" "$out/open-recommender-java.jar"
+cp portable/java/pom.xml "$out/open-recommender-java.pom"
+bash scripts/check-portable-release.sh "$out"
 
 prepare_image() (
   arch=$1
@@ -90,6 +95,6 @@ tar -czf "$out/site.tar.gz" -C site/dist .
 tar -czf "$out/docs.tar.gz" -C dist/docs .
 
 cd "$out"
-shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz "$core" "$crate" ./*.tar.gz >SHA256SUMS
+shasum -a 256 REVISION LICENSE openapi.yaml sdk.tgz "$core" "$crate" open-recommender-java.jar open-recommender-java.pom ./*.tar.gz >SHA256SUMS
 mv "$out" "$destination"
 echo "Prepared v$version at $destination"

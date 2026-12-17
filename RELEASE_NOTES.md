@@ -1,10 +1,14 @@
 # OpenRecommender 1.0.0
 
-Predict the next item from ordered histories of purchases, reads or plays. Run the HTTP server with SQLite, PostgreSQL, MySQL or MariaDB, or fit a model directly in Node.js, Python or Rust.
+Predict the next item from ordered histories of purchases, reads or plays. Run the HTTP server with SQLite, PostgreSQL, MySQL or MariaDB, or fit a model directly in Node.js, Python, Rust, Go or Java.
 
 - [Get a recommendation with Docker](https://open-recommender.github.io/open-recommender/)
 - [Embed the engine](https://open-recommender.github.io/open-recommender/embedded/)
 - [Compare recommendations with popularity](https://open-recommender.github.io/open-recommender/data/)
+
+## Embed in Go or Java
+
+The Go and Java packages load the same WASM inside your app process. They train, save, load and query PCTM snapshots from the same Rust engine. See the [embedded guide](https://open-recommender.github.io/open-recommender/embedded/) for the examples and supported runtimes.
 
 ## Upgrading
 
