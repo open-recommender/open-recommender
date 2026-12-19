@@ -1,4 +1,4 @@
-//! Fit and query a PCTM model in process with [`Pctm::fit_histories`] and
+//! Fit and query a PCTM model in process with [`Pctm::fit`] and
 //! [`Pctm::recommend`]. The command line and WebAssembly module also share
 //! JSON adapters for training and ranking.
 

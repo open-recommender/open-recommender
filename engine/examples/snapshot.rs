@@ -8,8 +8,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bytes = fs::read(dir.join("node.pctm"))?;
     let restored = Pctm::deserialize(&bytes)?;
     assert_eq!(
-        model.recommend(&["A"], &[], 2)?,
-        restored.recommend(&["A"], &[], 2)?
+        model.recommend_with(&["A"], &[], 2)?,
+        restored.recommend_with(&["A"], &[], 2)?
     );
     let native = model.serialize()?;
     assert_eq!(native, bytes);

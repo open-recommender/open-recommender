@@ -13,11 +13,11 @@ recommender-engine = { path = "../open-recommender/engine", default-features = f
 ```
 
 ```rust
-use recommender_engine::{Pctm, PctmError, Profile};
+use recommender_engine::{Pctm, PctmError};
 
 fn main() -> Result<(), PctmError> {
-    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
-    let items = model.recommend(&["A"], &[], 2)?;
+    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
+    let items = model.recommend(&["A"])?;
     assert_eq!(items.iter().map(|item| item.id).collect::<Vec<_>>(), ["C", "B"]);
     Ok(())
 }
@@ -26,8 +26,9 @@ fn main() -> Result<(), PctmError> {
 The native Rust API and Python extension can run without Serde, JSON or WebAssembly. Keep the default `adapters` feature for the CLI, JSON methods and WebAssembly bindings.
 
 Pass one oldest-first history per user when fitting. The fitted model owns its
-catalogue and can serve many queries. Pass an oldest-first query history, any
-additional exclusions, and a limit from 1 to 50. The returned recommendations
+catalogue and can serve many queries. The default profile is `ml1m`. Use `Pctm::fit_histories(Profile::Beauty, &histories)` to select another profile.
+Pass an oldest-first history to `model.recommend(&history)` for up to ten unseen items.
+Use `model.recommend_with(&history, &["sold-out"], 3)` for additional exclusions and a limit from 1 to 50. The returned recommendations
 contain IDs borrowed from the model and scores for that query. The entire query
 history is excluded, and the result can have fewer items than requested.
 
@@ -41,16 +42,16 @@ Run the embedded example from this repository with
 The same portable, versioned binary works in Rust and Node.js. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
 
 ```rust
-use recommender_engine::{Pctm, Profile};
+use recommender_engine::Pctm;
 use std::fs;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
+    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
     let bytes = model.serialize()?;
     fs::write("model.bin", &bytes)?;
     let bytes = fs::read("model.bin")?;
     let restored = Pctm::deserialize(&bytes)?;
-    println!("{:?}", restored.recommend(&["A"], &[], 2)?);
+    println!("{:?}", restored.recommend(&["A"])?);
     Ok(())
 }
 ```

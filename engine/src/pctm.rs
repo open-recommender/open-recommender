@@ -105,6 +105,14 @@ struct Query {
 }
 
 impl Pctm {
+    /// Fit the default `MovieLens` 1M profile on one oldest-first history per user.
+    ///
+    /// # Errors
+    /// Returns the same training errors as [`Self::fit_histories`].
+    pub fn fit<S: AsRef<str>>(histories: &[impl AsRef<[S]>]) -> Result<Self, PctmError> {
+        Self::fit_histories(Profile::Ml1m, histories)
+    }
+
     /// Fit an immutable model from one oldest-first item history per user.
     ///
     /// # Errors
@@ -230,6 +238,15 @@ impl Pctm {
             .collect())
     }
 
+    /// Return up to ten unseen items for an oldest-first history.
+    /// Use [`Self::recommend_with`] for additional exclusions or a different limit.
+    ///
+    /// # Errors
+    /// Rejects invalid IDs and non-finite scores.
+    pub fn recommend(&self, history: &[&str]) -> Result<Vec<Recommendation<'_>>, PctmError> {
+        self.recommend_with(history, &[], 10)
+    }
+
     /// Rank the catalogue against an oldest-first history.
     ///
     /// The result excludes all IDs in the history and exclusion list, and may
@@ -238,7 +255,7 @@ impl Pctm {
     ///
     /// # Errors
     /// Rejects invalid IDs, limits outside 1 to 50 and non-finite scores.
-    pub fn recommend(
+    pub fn recommend_with(
         &self,
         history: &[&str],
         excluded: &[&str],
@@ -393,7 +410,8 @@ impl Pctm {
     ///
     /// # Errors
     /// Rejects invalid histories, excessive frequencies and unknown profiles.
-    pub fn fit(json: &str) -> Result<Self, String> {
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = fit))]
+    pub fn fit_json(json: &str) -> Result<Self, String> {
         let input: Fit = serde_json::from_str(json).map_err(|_| "invalid PCTM training input")?;
         Self::fit_histories(input.profile, &input.histories).map_err(|error| error.to_string())
     }
@@ -444,7 +462,7 @@ mod parity {
                 let history: Vec<_> = (0..len).map(|i| ids[(i * 13) % 41].as_str()).collect();
                 for limit in [1, 10, 50] {
                     let excluded = ["0", "3", "unknown", "3", "33"];
-                    let dense = model.recommend(&history, &excluded, limit)?;
+                    let dense = model.recommend_with(&history, &excluded, limit)?;
                     let expected: Vec<_> = dense
                         .iter()
                         .map(|r| (r.id.to_owned(), r.score.to_bits()))

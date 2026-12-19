@@ -1,8 +1,8 @@
-use recommender_engine::{Pctm, PctmError, Profile};
+use recommender_engine::{Pctm, PctmError};
 
 fn main() -> Result<(), PctmError> {
-    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
-    for item in model.recommend(&["A"], &[], 2)? {
+    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
+    for item in model.recommend(&["A"])? {
         println!("{}\t{}", item.id, item.score);
     }
     Ok(())

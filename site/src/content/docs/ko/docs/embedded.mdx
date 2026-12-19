@@ -41,24 +41,17 @@ npm install ./open-recommender-core-1.0.0.tgz
 ```js
 import { Recommender } from '@open-recommender/core'
 
-const model = await Recommender.fit([
+using model = await Recommender.fit([
   ['A', 'B'],
   ['A', 'C'],
 ])
-try {
-  const items = model.recommend(['A'])
-  console.log(items) // ['C', 'B']
-
-  const scored = model.recommendWithScores(['A'])
-  console.log(scored) // [item ID, score] pairs in ranked order
-} finally {
-  model.dispose()
-}
+console.log(model.recommend(['A'])) // ['C', 'B']
+console.log(model.recommendWithScores(['A']))
 ```
 
 **왜 C가 먼저 나올까요?** 이 예제에서는 A 다음에 B와 C가 각각 한 번 나와 점수가 같습니다. 동점일 때는 영상 ID로 순서를 정합니다. 첫 번째 기록을 `['A', 'B', 'C']`로 바꾸고 다시 실행하면 B의 점수가 높아져 B가 먼저 나옵니다.
 
-한 번 학습한 모델은 여러 요청에 재사용할 수 있습니다. 모델 사용을 마치면 `dispose()`를 호출해 Wasm 리소스를 해제하세요. `recommendWithScores()`는 영상 ID와 순위 계산에 사용한 점수를 `[string, number][]`로 반환합니다. Wasm을 로드한 뒤에는 호출한 스레드에서 학습과 추천 순위 계산이 이루어집니다. 작업량이 많다면 워커 스레드에서 실행할 수 있습니다.
+한 번 학습한 모델은 여러 요청에 재사용할 수 있습니다. `using`은 코드 블록을 벗어날 때 자동으로 `dispose()`를 호출합니다. `recommendWithScores()`는 영상 ID와 순위 계산에 사용한 점수를 `[string, number][]`로 반환합니다. Wasm을 로드한 뒤에는 호출한 스레드에서 학습과 추천 순위 계산이 이루어집니다. 작업량이 많다면 워커 스레드에서 실행할 수 있습니다.
 
 ### 저장과 복원
 
@@ -114,17 +107,19 @@ cargo add recommender-engine --no-default-features --git https://github.com/open
 `src/main.rs`의 내용을 아래 코드로 바꾸고 `cargo run`을 실행하세요. 프로젝트에 `Cargo.lock`을 커밋하면 이번에 받은 버전을 다시 사용할 수 있습니다.
 
 ```rust
-use recommender_engine::{Pctm, Profile};
+use recommender_engine::Pctm;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let histories = [&["A", "B"][..], &["A", "C"][..]];
-    let model = Pctm::fit_histories(Profile::Ml1m, &histories)?;
-    for item in model.recommend(&["A"], &[], 2)? {
+    let model = Pctm::fit(&histories)?;
+    for item in model.recommend(&["A"])? {
         println!("{} {}", item.id, item.score);
     }
     Ok(())
 }
 ```
+
+기본 호출은 `ml1m` 설정으로 학습하고 이미 본 항목을 제외한 최대 10개의 ID와 점수를 반환합니다. 판매가 끝난 상품을 빼고 세 개만 받으려면 `model.recommend_with(&history, &["sold-out"], 3)?`를 사용하세요.
 
 `C`, `B` 순서로 각 영상의 점수가 함께 출력됩니다. 결과의 영상 ID는 모델이 보유한 문자열을 참조합니다.
 
@@ -135,16 +130,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 같은 바이너리를 Rust에서도 저장하고 불러올 수 있습니다. `model.serialize()`와 `Pctm::deserialize(&bytes)`는 실패 시 `String` 오류를 반환합니다. 신뢰할 수 있는 파일만 불러오고 시청 기록은 별도로 보관하세요.
 
 ```rust
-use recommender_engine::{Pctm, Profile};
+use recommender_engine::Pctm;
 use std::fs;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
+    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
     let bytes = model.serialize()?;
     fs::write("model.bin", &bytes)?;
     let bytes = fs::read("model.bin")?;
     let restored = Pctm::deserialize(&bytes)?;
-    println!("{:?}", restored.recommend(&["A"], &[], 2)?);
+    println!("{:?}", restored.recommend(&["A"])?);
     Ok(())
 }
 ```

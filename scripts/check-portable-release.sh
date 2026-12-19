@@ -64,12 +64,12 @@ edition = "2024"
 recommender-engine = { path = "../recommender-engine-$version", default-features = false }
 TOML
   cat >src/main.rs <<'RUST'
-use recommender_engine::{Pctm, Profile};
+use recommender_engine::Pctm;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let engine = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
+    let engine = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
     let loaded = Pctm::deserialize(&engine.serialize()?)?;
-    let items = loaded.recommend(&["A"], &[], 2)?;
+    let items = loaded.recommend(&["A"])?;
     assert_eq!(items.iter().map(|item| item.id).collect::<Vec<_>>(), ["C", "B"]);
     println!("Rust consumer: C, B");
     Ok(())

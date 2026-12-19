@@ -100,3 +100,21 @@ await test('quota errors retain request metadata without retry', async () => {
   )
   assert.equal(calls, 1)
 })
+
+await test('recommendation options fail before any network request', async () => {
+  let requests = 0
+  const client = new OpenRecommender({
+    baseUrl,
+    apiKey,
+    fetch: () => {
+      requests++
+      return Promise.resolve(Response.json({ items: [] }))
+    },
+  })
+  const options = { limit: 1, idempotency: 'request' }
+  await assert.rejects(client.recommend('u', options), /idempotency.*idempotencyKey/)
+  await Promise.all(
+    [0, 1.5, 51].map((limit) => assert.rejects(client.recommend('u', { limit }), RangeError)),
+  )
+  assert.equal(requests, 0)
+})

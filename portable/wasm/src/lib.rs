@@ -106,7 +106,7 @@ fn dispatch(operation: u32, input: &[u8], model: &mut Option<Pctm>) -> Result<Ve
             let items: Vec<_> = model
                 .as_ref()
                 .ok_or("load or fit a model first")?
-                .recommend(&history, &excluded, query.limit)
+                .recommend_with(&history, &excluded, query.limit)
                 .map_err(|e| e.to_string())?
                 .into_iter()
                 .map(|item| Item {
