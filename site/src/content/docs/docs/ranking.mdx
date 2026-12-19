@@ -24,7 +24,7 @@ The running total for an ordered pair of films is its **transition score**. Dire
 
 **Swap The Martian and Gravity.** Each film still has one view, but the point goes to a different film. If four people watch in the same order, the immediate follow-up earns four points and the film two steps away earns two.
 
-<Lesson ko={false} distance client:load />
+<Lesson ko={false} mode="distance" client:load />
 
 Combining histories like this is **training**. The model counts within each person's history and adds up points for each direction. The last film of one viewer never leads into the first film of another. The settings here look up to 20 steps ahead of each film.
 
@@ -39,13 +39,15 @@ Start a new model with eight viewers. Each watched exactly two films.
 
 Suppose you watched **Interstellar → John Wick**. Exclude the two films you watched. That leaves The Martian and Mad Max, each with four views and four transition points. The difference is that **John Wick came last**. The model gives more weight to recent choices, so Mad Max wins. Reverse your history and The Martian wins.
 
-Using a saved model to rank candidates for your history is **inference**. Keep the number of extra viewers at zero and reverse your history to compare two predictions from the same model.
+Using a saved model to rank candidates for your history is **inference**. Reverse your history to compare two predictions from the same model.
 
-<Lesson ko={false} client:visible />
+<Lesson ko={false} mode="recent" client:visible />
 
 ## Why can one more view move Mad Max down?
 
-Set your history above to **Interstellar → John Wick**. Add one person who watched only Mad Max. The browser now trains the model again because the training data changed.
+Here your history stays fixed at **Interstellar → John Wick**. Add one person who watched only Mad Max. The browser now trains the model again because the training data changed.
+
+<Lesson ko={false} mode="popular" client:visible />
 
 - Mad Max goes from four views to five.
 - The new viewer skipped John Wick. John Wick → Mad Max still has four points.
