@@ -20,9 +20,9 @@ import LocalServer from '../../docs/_LocalServer.astro'
 [상호작용 기록하기](#상호작용-기록하기) · [항목 추천받기](#항목-추천받기) · [상품 구매 예제](#상품-구매-예제) · [관리 작업](#관리-작업) · [오류](#오류)
 
 | 경로     | 인증 헤더                           | 본문 크기 제한 |
-| -------- | ----------------------------------- | -------------- |
-| `/v1`    | `Authorization: Bearer <API_KEY>`   | 8 KiB          |
-| `/admin` | `Authorization: Bearer <ADMIN_KEY>` | 1 MiB          |
+| -------- | ----------------------------------- | -------------: |
+| `/v1`    | `Authorization: Bearer <API_KEY>`   |          8 KiB |
+| `/admin` | `Authorization: Bearer <ADMIN_KEY>` |          1 MiB |
 
 요청 본문이 있으면 `Content-Type: application/json` 헤더를 보내세요. 서버는 정의되지 않은 필드가 포함된 요청을 거부합니다. 모든 응답에는 고유한 `requestId`가 포함됩니다.
 

@@ -130,7 +130,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   [data-film]::after {
     content: '';
     display: block;
-    height: 2.5rem;
+    height: clamp(2.5rem, 15cqw, 5rem);
     margin: 0.5rem 0.25rem 0;
     border-radius: 0.3rem;
     background: var(--sky);
@@ -236,6 +236,21 @@ starlight-tabs [role='tab'][aria-selected='true'] {
     overflow: visible;
     color: var(--sl-color-text-accent);
   }
+  [data-target='Gravity'] {
+    --route: #385fc0;
+  }
+  [data-target='The Martian'] {
+    --route: #ad421e;
+  }
+  .routes g {
+    color: var(--route);
+  }
+  .points b {
+    color: var(--route);
+  }
+  .routes polygon {
+    fill: currentColor;
+  }
   .routes path {
     fill: none;
     stroke: currentColor;
@@ -246,7 +261,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
     text-anchor: middle;
     fill: currentColor;
     stroke: var(--sl-color-bg-nav);
-    stroke-width: 6;
+    stroke-width: 4;
     paint-order: stroke;
     font-weight: 700;
   }
@@ -291,7 +306,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
     border-radius: 1rem;
   }
   .points div div {
-    background: var(--sl-color-text-accent);
+    background: var(--route);
   }
   @media (prefers-reduced-motion: no-preference) {
     .points div div {
@@ -302,7 +317,7 @@ starlight-tabs [role='tab'][aria-selected='true'] {
       stroke-dasharray: 300;
       animation: draw-route 0.55s ease both;
     }
-    .routes path + path {
+    .routes g + g path {
       animation-delay: 0.12s;
     }
     .routes text {
@@ -492,14 +507,93 @@ html[lang='ko'] body {
   }
 }
 
-@media (width < 40rem) {
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  color: var(--foreground);
+  border-collapse: collapse;
+}
+.sl-markdown-content table :is(td, th) {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+  vertical-align: middle;
+  font-size: 0.9375rem;
+  overflow-wrap: break-word;
+}
+.sl-markdown-content table th {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  font-weight: 650;
+  word-break: normal;
+}
+.sl-markdown-content table code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.sl-markdown-content table tbody tr:hover {
+  background: var(--sl-color-accent-low);
+}
+@media (max-width: 45rem) {
+  .sl-markdown-content table:has(th:nth-child(4)) {
+    display: block;
+    overflow-x: auto;
+  }
   .sl-markdown-content table :is(td, th) {
-    padding-inline: 0.25rem;
-    font-size: 0.8125rem;
-    overflow-wrap: anywhere;
+    padding: 0.6rem 0.35rem;
+    font-size: 0.875rem;
   }
-  .sl-markdown-content table code {
-    overflow-wrap: anywhere;
-    white-space: normal;
+  .sl-markdown-content table[data-stack]:has(tbody) {
+    display: block;
+    thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    tbody,
+    tr {
+      display: block;
+    }
+    tr {
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--sl-color-gray-5);
+    }
+    td {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: 0.8rem;
+      border: 0;
+      padding: 0.35rem 0.5rem;
+      overflow-wrap: anywhere;
+    }
+    td,
+    td > div,
+    tr,
+    tbody {
+      margin: 0;
+    }
+    td::before {
+      content: attr(data-label);
+      text-align: left;
+      color: var(--sl-color-gray-2);
+    }
+    td:first-child {
+      background: color-mix(in srgb, var(--foreground) 7%, transparent);
+      font-weight: 650;
+    }
   }
+}
+
+:root[data-theme='dark'] .lesson {
+  [data-target='Gravity'] {
+    --route: #99bcff;
+  }
+  [data-target='The Martian'] {
+    --route: #ffab84;
+  }
+}
+.lesson .film-strip [data-target] {
+  box-shadow: inset 0 -3px var(--route);
 }

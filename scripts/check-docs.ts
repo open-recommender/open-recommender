@@ -26,6 +26,7 @@ const pages = [
 const expected = [
   ...pages,
   'logo.svg',
+  'tables.js',
   'openapi.yaml',
   'llms.txt',
   'SKILL.md',

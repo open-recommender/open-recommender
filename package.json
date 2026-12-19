@@ -63,6 +63,11 @@
       "uv"
     ],
     "workspaces": {
+      "site": {
+        "entry": [
+          "static/tables.js"
+        ]
+      },
       ".": {
         "entry": [
           "benchmarks/compare.ts",

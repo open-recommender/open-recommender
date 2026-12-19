@@ -23,7 +23,7 @@ function Cards({ ko, films }: { ko: boolean; films: string[] }) {
   return (
     <span className="film-strip">
       {films.map((id, i) => (
-        <span key={id} data-film={id}>
+        <span key={id} data-film={id} data-target={id}>
           <small>{i + 1}</small>
           <strong>{film(id, ko)}</strong>
         </span>
@@ -38,21 +38,27 @@ function Distance({ ko, reverse, people }: { ko: boolean; reverse: boolean; peop
   return (
     <>
       <svg viewBox="0 0 300 46" aria-hidden="true" className="routes">
-        <path d="M46 1 Q100 43 150 1" />
-        <path d="M46 1 Q150 86 254 1" />
-        <text x="100" y="23">
-          +1
-        </text>
-        <text x="201" y="38">
-          +0.5
-        </text>
+        <g data-target={order[0]}>
+          <path d="M46 1 Q100 43 146 5" />
+          <polygon points="151,1 141,4 147,10" />
+          <text x="100" y="26">
+            +1
+          </text>
+        </g>
+        <g data-target={order[1]}>
+          <path d="M46 1 Q150 86 249 5" />
+          <polygon points="255,1 245,4 251,10" />
+          <text x="191" y="40">
+            +0.5
+          </text>
+        </g>
       </svg>
       <div aria-live="polite">
         {pair.map((id) => {
           const distance = order.indexOf(id) + 1
           const points = people / distance
           return (
-            <div key={id} className="points">
+            <div key={id} className="points" data-target={id}>
               <strong>{film(id, ko)}</strong>
               <span>
                 {people} × {1 / distance} = <b>{points}</b>
