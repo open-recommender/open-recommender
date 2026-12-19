@@ -1,109 +1,79 @@
 ---
 title: How recommendations work
-description: See why PCTM might recommend a Mars mission after a Moon landing and how watch order and popularity affect the result.
+description: Swap two films and change their view counts to trace the path from viewing history to a personalized ranking.
 ---
 
-import { TabItem, Tabs } from '@astrojs/starlight/components'
-import RankChanges from './_RankChanges.astro'
-import ScoreChanges from './_ScoreChanges.astro'
-import Flow from './_Flow.astro'
+import Lesson from './_Lesson.tsx'
 
-**Filters and mugs sold equally well. Which should come first for someone who bought a dripper?** PCTM (Probabilistic Collaborative Transition Model) learns which products people actually chose after a dripper and how closely those choices followed it. Other people’s recommendation lists are never inputs to this calculation.
+**You watched Interstellar and John Wick. Does it matter which one you watched last?**
 
-[Train a model and verify the recommendations](../training/)
+OpenRecommender uses the order of past choices to rank **what someone might choose next**. Its model is called PCTM (Probabilistic Collaborative Transition Model). Give it a sequence of songs played to predict the next song, or a sequence of purchases to predict the next product.
 
-If someone bought a dripper and then coffee beans, each purchase contributes its own evidence. The more recent purchase gets more weight. Scores order the candidates. A score of 0.7 does not mean a 70% chance of purchase. [Run the store example](../python/#try-product-recommendations)
+The films below are real. The viewing histories are fictional. The model sees a sequence of film IDs for each viewer. It has no information about genres or plots.
 
-## See what happens when only the order changes
+## What can one viewer teach the model?
 
-Imagine a new service with three videos in its starter list. A is a Moon landing, B is a fried rice recipe and C is a Mars mission. Your screen has room for two. Select **Watch A**, then **Train**, and follow the two slots.
+One person watched **Interstellar → The Martian → Gravity**. Start at Interstellar and count the steps to each film that follows.
 
-<RankChanges />
+| Destination | Distance  | Points added |
+| ----------- | --------- | ------------ |
+| The Martian | One step  | 1 ÷ 1 = 1    |
+| Gravity     | Two steps | 1 ÷ 2 = 0.5  |
 
-In the example, B and C each have one watch. The deciding clue is that another viewer watched **A → C → B**. C came immediately after A and B came two plays later. Change that sequence to A → B → C and the recipe comes first.
+The running total for an ordered pair of films is its **transition score**. Direction matters. This history also adds one point to The Martian → Gravity and none to Gravity → The Martian.
 
-## From a watch to a recommendation
+**Swap The Martian and Gravity.** Each film still has one view, but the point goes to a different film. If four people watch in the same order, the immediate follow-up earns four points and the film two steps away earns two.
 
-<Flow
-  steps={[
-    ['Record', 'A → C → B'],
-    ['Train', 'A → C earns 1, A → B earns 0.5'],
-    ['Infer', 'After A, recommend C then B'],
-  ]}
->
-  Your latest watch can affect your next request. Training, which learns patterns across viewers,
-  runs separately.
-</Flow>
+<Lesson ko={false} distance client:load />
 
-1. **Record** — Your backend sends viewer ID, video ID, timestamp and event ID to `POST /v1/events`. The server groups watches by viewer and sorts by time, breaking ties by event ID.
-2. **Train** — `POST /admin/train` computes and stores video frequencies and transition scores from 28 days of watches. Check the model version and training time with `GET /admin/status`.
-3. **Infer** — On `POST /v1/recommendations`, the server ranks videos using the saved model and this viewer’s recent history. It excludes watched and blocked videos and returns IDs. Your app supplies titles and posters.
+Combining histories like this is **training**. The model counts within each person's history and adds up points for each direction. The last film of one viewer never leads into the first film of another. The settings here look up to 20 steps ahead of each film.
 
-[Import watches](../data/) · [API examples](../api/) · [Training and inference timings](../results/)
+## What changes when you reverse your history?
 
-## What training learns
+Start a new model with eight viewers. Each watched exactly two films.
 
-**PCTM** stands for **Probabilistic Collaborative Transition Model**, a method published by Spotify Research. It learns what tends to come after an item by looking across many people’s histories. The OpenRecommender server uses the paper’s MovieLens 1M settings and supplies the latest 28 days of your service’s watch history. With those settings, each watch can give points to the next 20 videos that the same person watched. The total for a pair such as A → C is its **transition score**.
+| Viewers | Viewing order              | Transition score |
+| ------- | -------------------------- | ---------------- |
+| 4       | Interstellar → The Martian | 4                |
+| 4       | John Wick → Mad Max        | 4                |
 
-A video earns **1 point** for coming immediately after A, **half a point** for coming two places later and a third of a point for coming three places later. You’ve watched only A. Select **2 viewers**, then **4 viewers** to see how other people’s watches change the transition scores.
+Suppose you watched **Interstellar → John Wick**. The two candidates have equal view counts and equal transition scores. The difference is that **John Wick came last**. The model gives more weight to recent choices, so Mad Max wins. Reverse your history and The Martian wins.
 
-<ScoreChanges />
+Using a saved model to rank candidates for your history is **inference**. Keep the number of extra viewers at zero and reverse your history to compare two predictions from the same model.
 
-The bars show how often and how closely each video followed A. The points add up across viewers. The order matters. If someone watched C then A, that pair only adds points to C → A.
+<Lesson ko={false} client:visible />
 
-## Does the highest transition score always win?
+## Why can one more view move Mad Max down?
 
-With four other viewers, B has 2.5 points and C has 2. **The server still recommends C first.** Two more steps explain why.
+Set your history above to **Interstellar → John Wick**. Add one person who watched only Mad Max. The browser now trains the model again because the training data changed.
 
-1. **Allow for scarce evidence.** Every video in training starts with an equal chance. The model relies more on a connection as observations accumulate. Even a video that never followed A remains a candidate.
-2. **Reduce the advantage of popular videos.** B has three watches and C has two. In this setting, the less common C gets a larger bonus, enough to put it ahead.
+- Mad Max goes from four views to five.
+- The new viewer skipped John Wick. John Wick → Mad Max still has four points.
+- PCTM reduces the advantage of films that are common across all histories. Here that adjustment outweighs recency, so **The Martian takes first place**.
+
+Popular films can still win. If the new viewer had watched John Wick immediately before Mad Max, the transition would have gained a point too.
 
 <details>
-<summary>Check the arithmetic</summary>
+<summary>Calculate the two final scores</summary>
 
-Your one watch of A and the four other viewers’ nine watches give us ten watches of three videos. For a viewer who saw only A, the parts of the scores that affect the ranking are below. `log` means the natural logarithm.
+The experiment uses the paper's MovieLens 1M settings. The older and newer films have relative weights of 0.6 and 1. Divide both by 1.6 to get 37.5% for Interstellar and 62.5% for John Wick.
 
-- C earns `log(1 + 2 × 3 / 150) − 0.4 × log(3 / 13) ≈ 0.626`.
-- B earns `log(1 + 2.5 × 3 / 150) − 0.4 × log(4 / 13) ≈ 0.520`.
+With four films in the catalog, a transition score of four contributes `ln(1 + 4 × 4 / 150)` before weighting. The setting of 150 keeps small differences in sparse records from dominating. A missing transition contributes zero here.
 
-The first term uses the transition score scaled by the catalog size and divided by 150. The fraction in the second term is the video’s share of watches after adding one watch to each video. The final score orders the two candidates. It has no percentage interpretation.
+Adding a viewer of Mad Max alone brings the total to 17 views. The popularity calculation adds one to each film's count, bringing the total to 21. With `ln` denoting the natural logarithm, the scores are:
+
+- The Martian gets `0.375 × ln(1 + 16 / 150) − 0.4 × ln(5 / 21) ≈ 0.612`.
+- Mad Max gets `0.625 × ln(1 + 16 / 150) − 0.4 × ln(6 / 21) ≈ 0.564`.
+
+The score of 0.612 orders candidates. It does not mean a 61.2% chance of watching The Martian next.
 
 </details>
 
-## What changes on each request
+## When do recommendations change in an app?
 
-<Tabs>
-<TabItem label="Live request">
+After the server records a watch, your next request uses the updated history. The server excludes the film you just watched and ranks the remaining candidates. **Other viewers' new histories change transition scores at the next training run.**
 
-<Flow
-  steps={[
-    ['Viewer history', 'Up to 200 watches'],
-    ['Score every video', 'Training catalog'],
-    ['Filter and rank', 'Return unseen IDs'],
-  ]}
->
-  A watch immediately excludes that video for this viewer. Existing relationships can also change
-  the order.
-</Flow>
-
-</TabItem>
-<TabItem label="Training">
-
-<Flow
-  steps={[
-    ['All viewers', '28 days of watches'],
-    ['Learn pairs', 'Next 20 plays each'],
-    ['Save model', 'Ready for requests'],
-  ]}
->
-  Training learns which videos follow one another across viewers. A new model can change the order
-  for many viewers.
-</Flow>
-
-</TabItem>
-</Tabs>
-
-**If you have watched something and a model is ready**, the server looks for videos that tended to follow your recent watches. A video can get a boost from several of your watches, with the newest ones getting the most say. The server leaves out videos you watched in the last 28 days and any videos blocked for this request. If only one eligible video remains, you get one even if you ask for two.
+[Embed the core in your app](../embedded/) · [Train a model on the server](../training/)
 
 **If your history is empty or a model is unavailable**, the server fills the list with videos that have been popular over the past seven days. It fills any remaining slots from the starter list chosen by the service.
 

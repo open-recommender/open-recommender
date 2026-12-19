@@ -1,3 +1,4 @@
+import { trainLesson } from './lesson.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -142,5 +143,15 @@ await test('the quickstart takes Seedlings from seventh among unseen videos to f
     assert.equal(results[0]?.item.title, ko ? '새싹 키우기' : 'Seedlings')
     assert.equal(results[0].popularRank, 7)
     assert.ok(results.every(({ item }) => item.id !== garden.id))
+  }
+})
+
+await test('the lesson isolates recency and popularity without adding transitions', () => {
+  const history = ['Interstellar', 'John Wick']
+  const rank = trainLesson(engine, 0)
+  assert.deepEqual(rank(history), ['Mad Max', 'The Martian'])
+  assert.deepEqual(rank(history.toReversed()), ['The Martian', 'Mad Max'])
+  for (const extra of [1, 2, 3, 4]) {
+    assert.deepEqual(trainLesson(engine, extra)(history), ['The Martian', 'Mad Max'])
   }
 })
