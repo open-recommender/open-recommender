@@ -16,12 +16,13 @@ for locale in '' 'ko/'; do
   cp "$guides"/{index,training,embedded,ranking,sdk,python,api,data,operations,integration,results,project}.mdx "$guides/troubleshooting.md" \
     "$stage/src/content/docs/$locale"
 done
-cp site/src/content/docs/docs/_{Flow,Cutoff,LocalServer}.astro "$stage/src/content/docs/"
+cp site/src/content/docs/docs/_{Flow,Cutoff,LocalServer,Install}.astro "$stage/src/content/docs/"
 # Keep the demo's imports relative to its original source.
 ln -s "$root/site/src/content/docs/docs/_Play.tsx" "$stage/src/content/docs/_Play.tsx"
 ln -s "$root/site/src/content/docs/docs/_Lesson.tsx" "$stage/src/content/docs/_Lesson.tsx"
 ln -s "$root/site/src/content/docs/docs/_Latency.astro" "$stage/src/content/docs/_Latency.astro"
 ln -s "$root/site/src/content/docs/docs/_Scale.astro" "$stage/src/content/docs/_Scale.astro"
+ln -s "$root/site/src/content/docs/docs/_Quality.astro" "$stage/src/content/docs/_Quality.astro"
 cp openapi.yaml site/llms.txt skills/open-recommender/SKILL.md "$stage/static/"
 (
   cd "$stage"

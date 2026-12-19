@@ -1,0 +1,129 @@
+---
+import april from '../../../../../benchmarks/pctm.json'
+import baseline from '../../../../../benchmarks/expected.json'
+import movies from '../../../../../benchmarks/movielens.json'
+import replay from '../../../../../benchmarks/replay.json'
+import holdout from '../../../../../benchmarks/holdout.json'
+
+const ko = Astro.currentLocale === 'ko'
+const { overview = false } = Astro.props
+const [may] = holdout.test.full
+if (!may || april.evaluated !== baseline.evaluated || holdout.validation.full.baseline !== 'day')
+  throw new Error('Review benchmark cohorts and baselines')
+const days = Object.values(replay.days)
+const rows = [
+  [
+    ko ? 'KuaiRand · 4월' : 'KuaiRand · April',
+    april.evaluated,
+    april.models.ml1m.hits,
+    baseline.models.pop.hits,
+    7,
+  ],
+  [
+    ko ? 'MovieLens 100K · 다음 별점' : 'MovieLens 100K · Next rating',
+    movies.matchingLists,
+    movies.pctm.hits,
+    movies.popularity.hits,
+    0,
+  ],
+  [
+    ko ? 'KuaiRand · 5월' : 'KuaiRand · May',
+    may.eligible,
+    may.pctm.hits,
+    may.baselines.day.hits,
+    1,
+  ],
+  [
+    ko ? 'KuaiRand · 시간순 재생' : 'KuaiRand · Replay',
+    days.reduce((n, d) => n + d.requests, 0),
+    days.reduce((n, d) => n + d.fresh.hits, 0),
+    days.reduce((n, d) => n + d.popular.hits, 0),
+    7,
+  ],
+] as const
+if (rows.some(([, total, hits, pop]) => Math.max(hits, pop) / total > 0.1))
+  throw new Error('Expand the Hit@10 chart scale')
+const format = (n: number) => n.toLocaleString('en-US')
+const labels = ko
+  ? ['학습 기간 인기순', '24시간 인기순', '7일 인기순']
+  : ['Training popularity', '24h popularity', '7d popularity']
+---
+
+<figure class="not-content quality">
+  <figcaption>
+    <strong>
+      {ko ? '다음 선택이 추천 10개 안에 든 비율' : 'Next choice found in the top ten'}
+    </strong>
+    <small>
+      {ko ? '과거 기록으로 평가 · 모든 막대는 0~10%' : 'Offline Hit@10 · All bars span 0–10%'}
+    </small>
+  </figcaption>
+  {rows.slice(0, overview ? 2 : rows.length).map(([name, total, hits, pop, window], index) => (
+    <section>
+      <div>
+        <strong>{name}</strong>
+        <small>
+          {format(total)}
+          {index === 3 ? (ko ? '건' : ' events') : ko ? '명' : ' people'}
+        </small>
+      </div>
+      {[hits, pop].map((value, i) => (
+        <div class="metric">
+          <span>{i === 0 ? 'PCTM' : labels[window === 7 ? 2 : window]}</span>
+          <span aria-hidden="true" class="track">
+            <i style={{ width: (value / total) * 1000 + '%' }} />
+          </span>
+          <b>{((value / total) * 100).toFixed(2)}%</b>
+        </div>
+      ))}
+    </section>
+  ))}
+</figure>
+<style>
+  .quality {
+    margin: 1.5rem 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  small {
+    display: block;
+    color: var(--sl-color-gray-2);
+    font-size: 0.82rem;
+  }
+  section {
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+  section > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+    font-size: 0.93rem;
+  }
+  .metric {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 9.4em 1fr 4em;
+    gap: 0.45rem;
+    font-size: 0.875rem;
+    margin-top: 0.45rem;
+  }
+  .track {
+    background: var(--sl-color-gray-6);
+    border-radius: 1rem;
+  }
+  i {
+    display: block;
+    height: 0.65rem;
+    border-radius: inherit;
+    background: var(--sl-color-gray-2);
+  }
+  section > div:nth-child(2) i {
+    background: var(--sl-color-text-accent);
+  }
+  b {
+    text-align: right;
+  }
+</style>

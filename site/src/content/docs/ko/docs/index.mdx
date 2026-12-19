@@ -3,6 +3,7 @@ title: 다음에 무엇을 선택할까요?
 description: OpenRecommender는 사용자가 상품을 사거나 글을 읽거나 영상을 본 순서로 다음에 선택할 만한 항목을 예측해 순위를 매깁니다.
 ---
 
+import Quality from '../../docs/_Quality.astro'
 import PlayDemo from '../../docs/_Play.tsx'
 import { LinkButton } from 'starlight-theme-black/components'
 
@@ -19,6 +20,14 @@ import { LinkButton } from 'starlight-theme-black/components'
 <PlayDemo ko={true} client:load />
 
 가상의 시청 기록 8개로 브라우저에서 직접 계산한 결과입니다. [왜 순위가 바뀌었나요?](./ranking/)
+
+## 인기순보다 더 잘 맞힐까요?
+
+공개된 과거 기록에서 다음 선택을 가리고 예측했습니다. 짧은 영상에서는 PCTM이 247명을 더 맞혔고 영화 별점에서는 인기순이 2명을 더 맞혔습니다.
+
+<Quality overview />
+
+[평가 조건과 시간순 재생 결과](./results/) · [내 데이터로 비교](./data/)
 
 ## 어디에 쓸 수 있나요?
 

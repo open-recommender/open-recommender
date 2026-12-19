@@ -3,13 +3,36 @@ title: Does personalization help?
 description: Compare the next video predicted by PCTM and popularity on KuaiRand-Pure.
 ---
 
+import Quality from './_Quality.astro'
 import Latency from './_Latency.astro'
 import { LinkButton } from 'starlight-theme-black/components'
 import { Aside } from '@astrojs/starlight/components'
 
-**What counts as a correct prediction?** Imagine a shopper buys a dripper, then filters, then a mug. Hide the last purchase and ask for ten suggestions based on the first two. If the mug appears, that is one hit. In the evaluations below, we stop training at a cutoff and check each eligible person’s first choice from that point on.
+**Did the next choice appear in the top ten?** Imagine a shopper buys a dripper, then filters, then a mug. Rank ten products using only the history available before the last purchase. If the mug appears, count one hit.
 
-The two targets are the **next video watched** and the **next movie rated**. For a store, [compare with popularity on your own purchase history](../data/).
+<Quality />
+
+Compare the bars within each experiment. KuaiRand predicts the next video watched. MovieLens predicts the next film rated. Their targets and populations differ. Measuring a change in clicks or purchases requires a randomized experiment in your own app.
+
+## Does the result hold in another period?
+
+We compared three simple methods on KuaiRand-Pure from May 3–5, 2022. **NDCG@10** gives more credit for putting the correct item near the top. The highest validation score came from 24-hour popularity, so we used it as the baseline for each person's first watch on May 6–8.
+
+Training used 431,008 watches from the preceding 28 days. Of 8,105 viewers, 141 had no history, 13 chose a video outside the training catalog and four repeated a watch.
+
+**PCTM hit 598 of 7,947 targets, versus 502 for 24-hour popularity.** The difference was 1.21 percentage points. NDCG@10 was 0.03897 versus 0.03378, a relative gain of 15.3%. The paired 95% bootstrap interval for the absolute difference was +0.00144 to +0.00873 across 2,000 resamples.
+
+| Prior watches | Viewers | PCTM NDCG@10 | 24h popularity NDCG@10 |
+| ------------- | ------: | -----------: | ---------------------: |
+| 1–5           |     975 |      0.04774 |                0.03589 |
+| 6–20          |   3,326 |      0.04663 |                0.03638 |
+| 21+           |   3,646 |      0.02963 |                0.03085 |
+
+Popularity edged ahead for viewers with 21 or more watches. [Test on your own data](../data/) before choosing a threshold. Restoring all excluded cases and using seven-day popularity for viewers without history gave **609 hits in 8,105 requests (7.51%)** overall.
+
+[Evaluation protocol](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/holdout.md) · [Counts and exclusions](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/holdout.json)
+
+## April next-video predictions
 
 We asked two kinds of recommender to guess what each of 19,183 returning viewers would watch next in the KuaiRand-Pure dataset. Popularity uses recent watch counts. PCTM uses patterns in watch order and each viewer’s own history. PCTM put the actual next video in its top ten for **1,397 viewers**, versus **1,150** for seven-day popularity, a difference of 247 viewers.
 
@@ -20,6 +43,8 @@ We asked two kinds of recommender to guess what each of 19,183 returning viewers
 | One-day popularity   | 1,139 |  5.94% | 0.02632 |
 
 Hit@10 is the share of viewers whose next video appeared anywhere in the ten suggestions. NDCG@10 also rewards putting that video higher on the list. The gain in Hit@10 was 1.29 percentage points. These tests use past watches. Measuring changes in clicks or watch time would require an experiment with live viewers.
+
+[April popularity counts](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/expected.json) · [April PCTM counts](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/pctm.json)
 
 ## When simpler methods won
 
@@ -36,6 +61,45 @@ The transition baseline ranks films by how often people rated them immediately a
 Compared with popularity, PCTM suggested more distinct films but missed two more targets. The sample is small and rating order may differ from viewing order. Python, Rust and Node agreed on all 106 ordered lists and 1,060 scores. Spotify’s original implementation matched every rank and score on Linux x86-64. On macOS ARM64 it returned the same rankings, but 16 scores differed at the float32 bit level.
 
 [Recorded results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/movielens.json) · [MovieLens 100K source and terms](https://grouplens.org/datasets/movielens/100k/)
+
+## What counted?
+
+For the April comparison, we trained on 353,332 watches in the 14 days before April 22, 2022 (UTC+8). The test used the server’s MovieLens 1M ranking settings and its own 14-day training window. For each of 20,448 viewers in the next 14 days, we took the first watch. We excluded 1,190 viewers without prior history, 68 whose target was outside the catalog and 7 who repeated a video. We never substituted a later watch.
+
+<Aside title="When to keep popularity">
+  In a separate test on later dates, none of three samples of 5,000 watches and only one of three
+  samples of 50,000 passed both checks. We required at least 5% higher NDCG and a paired 95%
+  interval for the difference entirely above zero. Compare your own service before turning on
+  personalization.
+</Aside>
+
+<LinkButton href="../data/" icon="right-arrow">
+  Evaluate your watch history
+</LinkButton>
+
+## How often should you retrain?
+
+We replayed 14,415 KuaiRand-Pure watches from April 28, May 1 and May 5, 2022 in time order. After each prediction we added the actual watch to the history. Here a viewer can contribute more than one prediction.
+
+| Ranking                     | Top-ten hits | NDCG@10 |
+| --------------------------- | -----------: | ------: |
+| Trained at midnight         |        1,274 | 0.04516 |
+| Trained six days earlier    |        1,167 | 0.04180 |
+| Hourly seven-day popularity |          839 | 0.02939 |
+
+With the same history updates, the model trained at midnight caught 107 more targets. It also trained on more watches, so this test does not isolate the effect of training more recently. Three days of observations are too few to choose a refresh schedule. [See daily results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/replay.json)
+
+## Did we reproduce the paper’s rankings?
+
+This test checks whether the engine implements the paper’s ranking method. We used each Amazon dataset’s own training and test split and settings from the paper. The target is the next product interaction. The Rust and Wasm engines matched the original Spotify Research Python code on Linux x86-64 for **all 77,215 ordered top-ten lists**.
+
+| Dataset | Lists compared | NDCG@10 |  Paper |
+| ------- | -------------: | ------: | -----: |
+| Beauty  |         22,311 |  0.0635 | 0.0635 |
+| Sports  |         35,539 |  0.0368 | 0.0368 |
+| Toys    |         19,365 |  0.0738 | 0.0738 |
+
+[Amazon results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/pctm-paper.json) · [Table 1 in the paper](https://arxiv.org/html/2608.19833v1)
 
 ## HTTP response time
 
@@ -117,45 +181,6 @@ node benchmarks/latency.ts
 
 </details>
 
-## What counted?
-
-For the comparison at the top of this page, we trained on 353,332 watches in the 14 days before April 22, 2022 (UTC+8). The test used the server’s MovieLens 1M ranking settings and its own 14-day training window. For each of 20,448 viewers in the next 14 days, we took the first watch. We excluded 1,190 viewers without prior history, 68 whose target was outside the catalog and 7 who repeated a video. We never substituted a later watch.
-
-<Aside title="When to keep popularity">
-  In a separate test on later dates, none of three samples of 5,000 watches and only one of three
-  samples of 50,000 passed both checks. We required at least 5% higher NDCG and a paired 95%
-  interval for the difference entirely above zero. Compare your own service before turning on
-  personalization.
-</Aside>
-
-<LinkButton href="../data/" icon="right-arrow">
-  Evaluate your watch history
-</LinkButton>
-
-## How often should you retrain?
-
-We replayed 14,415 KuaiRand-Pure watches from April 28, May 1 and May 5, 2022 in time order. After each prediction we added the actual watch to the history. Here a viewer can contribute more than one prediction.
-
-| Ranking                     | Top-ten hits | NDCG@10 |
-| --------------------------- | -----------: | ------: |
-| Trained at midnight         |        1,274 | 0.04516 |
-| Trained six days earlier    |        1,167 | 0.04180 |
-| Hourly seven-day popularity |          839 | 0.02939 |
-
-With the same history updates, the model trained at midnight caught 107 more targets. It also trained on more watches, so this test does not isolate the effect of training more recently. Three days of observations are too few to choose a refresh schedule. [See daily results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/replay.json)
-
-## Did we reproduce the paper’s rankings?
-
-This test checks whether the engine implements the paper’s ranking method. We used each Amazon dataset’s own training and test split and settings from the paper. The target is the next product interaction. The Rust and Wasm engines matched the original Spotify Research Python code on Linux x86-64 for **all 77,215 ordered top-ten lists**.
-
-| Dataset | Lists compared | NDCG@10 |  Paper |
-| ------- | -------------: | ------: | -----: |
-| Beauty  |         22,311 |  0.0635 | 0.0635 |
-| Sports  |         35,539 |  0.0368 | 0.0368 |
-| Toys    |         19,365 |  0.0738 | 0.0738 |
-
-[Amazon results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/pctm-paper.json) · [Table 1 in the paper](https://arxiv.org/html/2608.19833v1)
-
 ## Reproduce the comparison
 
-The [experiment guide](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/README.md) includes the data source, filtering rules, commands and reference implementation. The [recorded results](https://github.com/open-recommender/open-recommender/blob/v0.1.0/benchmarks/pctm.json) include input and ranking hashes. The [interactive example](../) uses fictional watches.
+The [experiment guide](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) includes the data source, filtering rules, commands and reference implementation. The [recorded results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/pctm.json) include input and ranking hashes. The [interactive example](../) uses fictional watches.

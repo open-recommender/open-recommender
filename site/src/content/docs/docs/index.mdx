@@ -3,6 +3,7 @@ title: What will they choose next?
 description: OpenRecommender uses the order of purchases, reads or plays to rank the items someone is likely to choose next.
 ---
 
+import Quality from './_Quality.astro'
 import PlayDemo from './_Play.tsx'
 import { LinkButton } from 'starlight-theme-black/components'
 
@@ -19,6 +20,14 @@ Try a video app. Select **City garden** and watch **Seedlings** move from sevent
 <PlayDemo ko={false} client:load />
 
 Your browser runs the engine on eight fictional watch histories. [Why did the order change?](./ranking/)
+
+## Does it beat popularity?
+
+We hid the next choice in public logs. PCTM found the next short video for 247 more viewers. Popularity found the next rated movie for two more people.
+
+<Quality overview />
+
+[Evaluation conditions and replay](./results/) · [Compare on your data](./data/)
 
 ## Where can I use it?
 

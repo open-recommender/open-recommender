@@ -3,6 +3,7 @@ title: Python
 description: Embed the recommendation engine or connect to a server from Python.
 ---
 
+import Install from './_Install.astro'
 import LocalServer from './_LocalServer.astro'
 
 Use the embedded example to fit a model from purchase or watch histories. The server example uses a video watch to show how to send an interaction to OpenRecommender.
@@ -11,26 +12,20 @@ Use the embedded example to fit a model from purchase or watch histories. The se
 
 ## Install from source
 
-Use Git, CPython 3.10–3.14 with pip, and Rust 1.100.1 or later. Python package v1.0.0 is unpublished. Run the commands in Bash or Zsh to install it from source in a virtual environment.
+Use Git, pip, CPython 3.10–3.14 and Rust 1.100.1 or later. Run inside your active virtual environment.
 
-```sh
-git clone --branch main https://github.com/open-recommender/open-recommender.git
-cd open-recommender
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install ./python
-```
+<Install language="python" />
 
 ## Embed the engine
 
-Save this as `recommend.py` and run `python recommend.py` in the same terminal. The model learns from two viewers who watched `B` and `C` after `A`. The `ml1m` profile selects the MovieLens 1M settings.
+Save this as `recommend.py` and run `python recommend.py` in the same terminal. The model learns from two viewers who watched `B` and `C` after `A`. The default profile selects the MovieLens 1M settings.
 
 ```python
 from open_recommender import Recommender
 
-model = Recommender.fit([['A', 'B'], ['A', 'C']], profile='ml1m')
-print(model.recommend(['A'], limit=2, excluded=[]))  # ['C', 'B']
-print(model.recommend_with_scores(['A'], limit=2, excluded=[]))
+model = Recommender.fit([['A', 'B'], ['A', 'C']])
+print(model.recommend(['A']))  # ['C', 'B']
+print(model.recommend_with_scores(['A']))
 ```
 
 **Why does C come first?** B and C each follow A once, so their scores tie. The engine breaks ties using the item IDs. Change the first history to `['A', 'B', 'C']` and run again. B now scores higher and moves into first place.
@@ -46,7 +41,7 @@ from pathlib import Path
 
 from open_recommender import Recommender
 
-model = Recommender.fit([['A', 'B'], ['A', 'C']], profile='ml1m')
+model = Recommender.fit([['A', 'B'], ['A', 'C']])
 path = Path('model.bin')
 path.write_bytes(model.serialize())
 restored = Recommender.deserialize(path.read_bytes())

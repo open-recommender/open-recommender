@@ -3,6 +3,7 @@ title: Embed the recommendation engine
 description: Fit a model and rank items inside a Node.js, Python, Rust, Go or Java app.
 ---
 
+import Install from './_Install.astro'
 import Scale from './_Scale.astro'
 
 The embedded engine takes one ordered history per person and ranks likely next items by ID. Use product IDs for a store or article IDs for a news app. The examples use video IDs. Your app stores histories and decides when to retrain.
@@ -16,6 +17,13 @@ Use the [self-hosted server](../#run-locally) and [TypeScript SDK](../sdk/) when
 ## Node.js
 
 ### Install the package
+
+In your app folder, use Node.js 26.15 or later and a signed-in GitHub CLI. The tested archive is available for 30 days. Keep the downloaded file with your project for installs on other machines.
+
+<Install language="node" />
+
+<details>
+<summary>Build from source if the command is unavailable or the archive expired</summary>
 
 Use Git, Node.js 26.15, pnpm 12.29, and Rust 1.100.1 or later installed through rustup. The npm package is unpublished. Run these commands in Bash or Zsh to build it from source and install it in a new practice folder.
 
@@ -33,6 +41,8 @@ npm pack ./core --ignore-scripts --pack-destination "$WORK_DIR/app"
 cd "$WORK_DIR/app"
 npm install ./open-recommender-core-1.0.0.tgz
 ```
+
+</details>
 
 ### Fit and rank
 
@@ -94,17 +104,11 @@ We trained on synthetic groups of ten videos on an Apple M4 Pro running Node 26.
 
 ## Rust
 
-Rust and [Python](../python/) run the same core natively. Node.js runs it through WebAssembly. The `--no-default-features` flag below omits the JSON adapters and CLI. Training, ranking and portable snapshots still work.
+Run this inside a Cargo project with Rust 1.100.1 or later. For a new app, first run `cargo new recommender-demo && cd recommender-demo`.
 
-Use Git and Rust 1.100.1 or later. The crate is unpublished on crates.io. Create a practice app and add the Git dependency.
+<Install language="rust" />
 
-```sh
-cargo new recommender-demo
-cd recommender-demo
-cargo add recommender-engine --no-default-features --git https://github.com/open-recommender/open-recommender.git --branch main
-```
-
-Replace the contents of `src/main.rs` with the example and run `cargo run`. Commit your app’s `Cargo.lock` to keep using the Git revision Cargo resolved.
+Save as `src/main.rs` and run `cargo run`.
 
 ```rust
 use recommender_engine::Pctm;
@@ -154,14 +158,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Go
 
-Go 1.25 or later loads the shared WASM in process. From a checkout, run the example.
+Run inside a Go 1.25+ module. In an empty directory, start with `go mod init example.org/demo`.
 
-```sh
-cd portable/go
-go run ./cmd/recommend
+<Install language="go" />
+
+Save as `main.go` and run `go run main.go`. Expect C followed by B.
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    reco "github.com/open-recommender/open-recommender/portable/go"
+)
+
+func main() {
+    ctx := context.Background()
+    engine, err := reco.New(ctx)
+    if err != nil { log.Fatal(err) }
+    defer engine.Close(ctx)
+    if err := engine.Fit(ctx, [][]string{{"A", "B"}, {"A", "C"}}); err != nil { panic(err) }
+    items, err := engine.Recommend(ctx, []string{"A"})
+    if err != nil { panic(err) }
+    for _, item := range items { fmt.Println(item.ID) }
+}
 ```
-
-Load a model once at startup. Call `engine.Recommend(ctx, history)` from an existing handler. [Example and Go API](https://github.com/open-recommender/open-recommender/tree/main/portable#go)
 
 At startup, call `engine.Fit(ctx, histories)` or restore with `engine.Load(ctx, snapshot)`. The default profile is `ml1m`. Choose another with `engine.FitWithProfile(ctx, histories, "beauty")`.
 
@@ -169,13 +193,32 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.Reco
 
 ## Java
 
-Build the JAR containing the shared WASM with JDK 17 or later and Maven. Run this from the checkout root.
+Install into your local Maven repository using JDK 17+, Maven and Git with `--revision` support. Already have a checkout? Run just `mvn -f portable/java/pom.xml install` at its root.
 
-```sh
-mvn -f portable/java/pom.xml install
+<Install language="java" />
+
+Add this inside `<dependencies>` in your app’s `pom.xml`.
+
+```xml
+<dependency>
+  <groupId>io.github.open-recommender</groupId>
+  <artifactId>open-recommender</artifactId>
+  <version>1.0.0</version>
+</dependency>
 ```
 
-Add `io.github.open-recommender:open-recommender:1.0.0` as a Maven dependency. Create an `Engine`, load a model at startup and call `engine.recommend(history)` in your handler. [Example and Java API](https://github.com/open-recommender/open-recommender/tree/main/portable#java)
+```java
+import io.github.openrecommender.Engine;
+import java.util.List;
+
+class Demo {
+    public static void main(String[] args) throws Exception {
+        var engine = new Engine();
+        engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
+        engine.recommend(List.of("A")).forEach(item -> System.out.println(item.id()));
+    }
+}
+```
 
 At startup, call `engine.fit(histories)` or restore with `engine.load(snapshot)`. The default profile is `ml1m`. Choose another with `engine.fit(histories, "beauty")`.
 
