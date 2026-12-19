@@ -46,10 +46,10 @@ const model = await Recommender.fit([
   ['A', 'C'],
 ])
 try {
-  const items = model.recommend(['A'], { limit: 2, excluded: [] })
+  const items = model.recommend(['A'])
   console.log(items) // ['C', 'B']
 
-  const scored = model.recommendWithScores(['A'], { limit: 2, excluded: [] })
+  const scored = model.recommendWithScores(['A'])
   console.log(scored) // [item ID, score] pairs in ranked order
 } finally {
   model.dispose()
@@ -166,7 +166,11 @@ cd portable/go
 go run ./cmd/recommend
 ```
 
-기존 핸들러에서는 모델을 앱 시작 시 한 번 로드하고 `engine.Recommend(ctx, history, excluded, 10)`을 호출합니다. [실행 예제와 Go API](https://github.com/open-recommender/open-recommender/tree/main/portable#go)
+기존 핸들러에서는 모델을 앱 시작 시 한 번 로드하고 `engine.Recommend(ctx, history)`을 호출합니다. [실행 예제와 Go API](https://github.com/open-recommender/open-recommender/tree/main/portable#go)
+
+앱을 시작할 때 `engine.Fit(ctx, histories)`로 학습하거나 `engine.Load(ctx, snapshot)`으로 복원합니다. 기본 프로필은 `ml1m`입니다. 다른 설정은 `engine.FitWithProfile(ctx, histories, "beauty")`처럼 지정하세요.
+
+기본 추천은 이미 본 항목을 빼고 최대 10개의 ID와 점수를 반환합니다. 세 개만 받으려면 `engine.RecommendTop(ctx, history, 3)`, 품절 상품도 제외하려면 `engine.RecommendTop(ctx, history, 3, soldOut...)`을 사용하세요.
 
 ## Java
 
@@ -176,4 +180,8 @@ JDK 17 이상과 Maven으로 공용 WASM이 들어 있는 JAR을 빌드합니다
 mvn -f portable/java/pom.xml install
 ```
 
-앱의 Maven 의존성에 `io.github.open-recommender:open-recommender:1.0.0`을 추가하고, 시작할 때 `Engine`을 만들고 모델을 로드하세요. 요청마다 `engine.recommend(history, excluded, 10)`을 호출하세요. [실행 예제와 Java API](https://github.com/open-recommender/open-recommender/tree/main/portable#java)
+앱의 Maven 의존성에 `io.github.open-recommender:open-recommender:1.0.0`을 추가하고, 시작할 때 `Engine`을 만들고 모델을 로드하세요. 요청마다 `engine.recommend(history)`을 호출하세요. [실행 예제와 Java API](https://github.com/open-recommender/open-recommender/tree/main/portable#java)
+
+시작할 때 `engine.fit(histories)`로 학습하거나 `engine.load(snapshot)`으로 복원합니다. 기본 프로필은 `ml1m`입니다. 다른 설정은 `engine.fit(histories, "beauty")`처럼 지정하세요.
+
+기본 추천은 이미 본 항목을 빼고 최대 10개의 ID와 점수를 반환합니다. 세 개만 받으려면 `engine.recommend(history, 3)`, 품절 상품도 제외하려면 `engine.recommend(history, 3, soldOut)`을 사용하세요.

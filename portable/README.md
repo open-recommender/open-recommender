@@ -15,7 +15,11 @@ go run ./cmd/recommend
 
 [Example app](go/cmd/recommend/main.go) · [Go API](go/engine.go)
 
-From an existing handler, call `engine.Recommend(ctx, history, excluded, 10)` on the engine that your app created with `recommender.New(ctx)` and loaded at startup. Call `Close` during shutdown.
+From an existing handler, call `engine.Recommend(ctx, history)` on the engine that your app created with `recommender.New(ctx)` and loaded at startup. Call `Close` during shutdown.
+
+At startup, call `engine.Fit(ctx, histories)` or restore with `engine.Load(ctx, snapshot)`. The default profile is `ml1m`. Choose another with `engine.FitWithProfile(ctx, histories, "beauty")`.
+
+The default returns up to ten unseen items with IDs and scores. Use `engine.RecommendTop(ctx, history, 3)` for three items or `engine.RecommendTop(ctx, history, 3, soldOut...)` to exclude unavailable IDs too.
 
 ## Java
 
@@ -30,7 +34,11 @@ java -cp "target/test-classes:target/open-recommender-1.0.0.jar:$(cat target/cla
 
 [Example app](java/src/test/java/io/github/openrecommender/ExampleApp.java) · [Java API](java/src/main/java/io/github/openrecommender/Engine.java)
 
-Use local Maven coordinates `io.github.open-recommender:open-recommender:1.0.0` from a Maven or Gradle consumer after installation. In a Spring or other JVM app, share an `Engine` initialized at startup and call `engine.recommend(history, excluded, 10)` inside the controller.
+Use local Maven coordinates `io.github.open-recommender:open-recommender:1.0.0` from a Maven or Gradle consumer after installation. In a Spring or other JVM app, share an `Engine` initialized at startup and call `engine.recommend(history)` inside the controller.
+
+At startup, call `engine.fit(histories)` or restore with `engine.load(snapshot)`. The default profile is `ml1m`. Choose another with `engine.fit(histories, "beauty")`.
+
+The default returns up to ten unseen items with IDs and scores. Use `engine.recommend(history, 3)` for three items or `engine.recommend(history, 3, soldOut)` to exclude unavailable IDs too.
 
 ## Get a first recommendation
 
@@ -39,7 +47,7 @@ The examples fit a tiny fixture when no model file is supplied. Start one exampl
 ```sh
 curl -fsS http://127.0.0.1:8080/recommend \
   -H 'Content-Type: application/json' \
-  -d '{"history":["A"],"excluded":[],"limit":2}'
+  -d '{"history":["A"]}'
 ```
 
 The ordered IDs are C and B. For your own model, fit on oldest-first histories, save the v1 snapshot and start the app with `PCTM_MODEL` pointing at that file. Viewers' histories stay in your own database. Use trusted snapshots. The portable byte API accepts up to 64 MiB per input or snapshot, with a 512 MiB ceiling on each guest's linear memory. Plan memory headroom for both the loaded model and training or snapshot operations. For large workloads, train separately and load the snapshot at startup.

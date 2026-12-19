@@ -11,21 +11,26 @@ import java.util.stream.IntStream;
 public final class ContractCheck {
     public static void main(String[] args) throws Exception {
         var engine = new Engine();
-        expectError(() -> engine.recommend(List.of(), List.of(), 2));
-        engine.fit("ml1m", List.of(List.of("A", "B"), List.of("A", "C")));
+        expectError(() -> engine.recommend(List.of()));
+        engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
+        var defaults = engine.recommend(List.of("A"));
+        if (!defaults.stream().map(Engine.Item::id).toList().equals(List.of("C", "B"))
+                || !engine.recommend(List.of("A"), 1).equals(defaults.subList(0, 1))) {
+            throw new AssertionError("Unexpected default or limited ranking");
+        }
         var snapshot = engine.save();
         Files.write(Path.of(args[0]), snapshot);
         engine.load(snapshot);
         var corrupt = snapshot.clone();
         corrupt[corrupt.length - 1] ^= 1;
         expectError(() -> { engine.load(corrupt); return null; });
-        expectError(() -> engine.recommend(List.of(), List.of(), 0));
+        expectError(() -> engine.recommend(List.of(), 0));
         var pool = Executors.newFixedThreadPool(8);
         try {
             var queries = IntStream.range(0, 32).mapToObj(i -> (Callable<Void>) () -> {
                 var excluded = i % 2 == 0 ? List.of("C") : List.<String>of();
                 var expected = i % 2 == 0 ? List.of("B") : List.of("C", "B");
-                var actual = engine.recommend(List.of("A"), excluded, 2).stream()
+                var actual = engine.recommend(List.of("A"), 2, excluded).stream()
                         .map(Engine.Item::id).toList();
                 if (!expected.equals(actual)) {
                     throw new AssertionError("Expected " + expected + " but got " + actual);

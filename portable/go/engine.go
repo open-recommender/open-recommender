@@ -61,7 +61,13 @@ func (e *Engine) Close(ctx context.Context) error {
 	return e.runtime.Close(ctx)
 }
 
-func (e *Engine) Fit(ctx context.Context, profile string, histories [][]string) error {
+// Fit trains the default MovieLens 1M profile, one oldest-first history per user.
+func (e *Engine) Fit(ctx context.Context, histories [][]string) error {
+	return e.FitWithProfile(ctx, histories, "ml1m")
+}
+
+// FitWithProfile trains with an explicit PCTM parameter set.
+func (e *Engine) FitWithProfile(ctx context.Context, histories [][]string, profile string) error {
 	input, err := json.Marshal(struct {
 		Profile   string     `json:"profile"`
 		Histories [][]string `json:"histories"`
@@ -82,7 +88,13 @@ func (e *Engine) Save(ctx context.Context) ([]byte, error) {
 	return e.call(ctx, save, nil)
 }
 
-func (e *Engine) Recommend(ctx context.Context, history, excluded []string, limit int) ([]Item, error) {
+// Recommend returns up to ten unseen items in ranking order.
+func (e *Engine) Recommend(ctx context.Context, history []string) ([]Item, error) {
+	return e.RecommendTop(ctx, history, 10)
+}
+
+// RecommendTop skips both the history and any additional excluded IDs.
+func (e *Engine) RecommendTop(ctx context.Context, history []string, limit int, excluded ...string) ([]Item, error) {
 	if history == nil {
 		history = []string{}
 	}

@@ -33,7 +33,12 @@ public final class Engine {
     private record Fit(String profile, List<List<String>> histories) {}
     private record Query(List<String> history, List<String> excluded, int limit) {}
 
-    public void fit(String profile, List<List<String>> histories) throws IOException {
+    /** Train on one oldest-first history per user using the MovieLens 1M profile. */
+    public void fit(List<List<String>> histories) throws IOException {
+        fit(histories, "ml1m");
+    }
+
+    public void fit(List<List<String>> histories, String profile) throws IOException {
         call(1, JSON.writeValueAsBytes(new Fit(profile, histories)));
     }
 
@@ -45,7 +50,16 @@ public final class Engine {
         return call(3, new byte[0]);
     }
 
-    public List<Item> recommend(List<String> history, List<String> excluded, int limit)
+    /** Return up to ten unseen items in ranking order. */
+    public List<Item> recommend(List<String> history) throws IOException {
+        return recommend(history, 10);
+    }
+
+    public List<Item> recommend(List<String> history, int limit) throws IOException {
+        return recommend(history, limit, List.of());
+    }
+
+    public List<Item> recommend(List<String> history, int limit, List<String> excluded)
             throws IOException {
         return JSON.readValue(call(4, JSON.writeValueAsBytes(new Query(history, excluded, limit))), ITEMS);
     }
