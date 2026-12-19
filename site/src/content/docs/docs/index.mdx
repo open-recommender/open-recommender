@@ -13,13 +13,28 @@ Add recommendations inside your app. Load a model and rank the next items from a
   Choose your language
 </LinkButton>
 
-[Run the HTTP server with Docker](#run-locally) · [Find your use case](#where-can-i-use-it)
+[Run the HTTP server with Docker](#run-locally) · [Decide whether to adopt](#is-it-time-to-adopt)
 
 Try a video app. Select **City garden** and watch **Seedlings** move from seventh by popularity to first for you.
 
 <PlayDemo ko={false} client:load />
 
 Your browser runs the engine on eight fictional watch histories. [Why did the order change?](./ranking/)
+
+## Is it time to adopt?
+
+**A store suggesting filters to someone who bought a dripper** can start with purchase histories. A team reminding shoppers to reorder filters should look at the time between purchases. The same store needs different approaches for those two goals.
+
+| Your situation                                             | First step                                                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| You just launched and only have total views per item.      | Start with popularity and [record a user ID, item ID and timestamp](./training/) for each event.     |
+| People often choose different items in similar sequences.  | [Compare PCTM with popularity on past events](./data/). You can run the comparison without a server. |
+| Most visitors are new or you need to promote new arrivals. | Show popular or new items on the first screen. PCTM cannot personalize items missing from training.  |
+| You want repeat purchases or song replays.                 | Try reorder intervals or favorites. This engine excludes items in the supplied history.              |
+
+**Match the test to your screen.** If you show five suggestions, count how often the next choice appeared in the first five. The bundled comparison tool reports the top ten. Keep popularity if results stay close across several periods. If PCTM consistently wins, try it with a subset of users and measure purchases or next-article reads against a control group.
+
+[When to try a more complex model](./results/#when-is-pctm-enough) · [Choose embedded or HTTP](#choose-a-starting-point)
 
 ## Does it beat popularity?
 
@@ -43,8 +58,6 @@ Pick **one action to predict**. A store that trains on product clicks predicts t
 | Video     | Watched City garden → watched Seedlings            | Next video to watch    |
 
 Use the IDs from your catalog in place of the names above. [Try product recommendations in Python](./python/#try-product-recommendations) · [How PCTM uses order](./ranking/)
-
-**When is it a good fit?** Try it when people often choose different items in similar sequences. The engine cannot score a new product missing from training and excludes items in the supplied history. Those limits matter for repeat purchases and song replays.
 
 ## Choose a starting point
 
