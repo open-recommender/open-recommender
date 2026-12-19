@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut hash = Sha256::new();
         for (i, history) in histories.iter().take(1100).enumerate() {
             let start = Instant::now();
-            let results = black_box(model.recommend(&history[..length], &[], 10)?);
+            let results = black_box(model.recommend_with(&history[..length], &[], 10)?);
             let elapsed = start.elapsed().as_nanos();
             if i >= 100 {
                 samples.push(elapsed);

@@ -20,8 +20,8 @@ fn snapshot_round_trips_deterministically() -> Result<(), Box<dyn std::error::Er
         let restored = Pctm::deserialize(&bytes)?;
         assert_eq!(bytes, restored.serialize()?);
         for history in [&[][..], &["é"], &["a", "unknown", "a", "b"], &["only"]] {
-            let expected = original.recommend(history, &["c"], 50)?;
-            let actual = restored.recommend(history, &["c"], 50)?;
+            let expected = original.recommend_with(history, &["c"], 50)?;
+            let actual = restored.recommend_with(history, &["c"], 50)?;
             let with_score_bits = |items: &[recommender_engine::Recommendation<'_>]| {
                 items
                     .iter()
@@ -40,8 +40,8 @@ fn snapshot_supports_empty_and_single_item_catalogs() -> Result<(), Box<dyn std:
         let original = Pctm::fit_histories(Profile::Ml1m, histories)?;
         let restored = Pctm::deserialize(&original.serialize()?)?;
         assert_eq!(
-            original.recommend(&[], &[], 50)?,
-            restored.recommend(&[], &[], 50)?
+            original.recommend_with(&[], &[], 50)?,
+            restored.recommend_with(&[], &[], 50)?
         );
     }
     Ok(())
@@ -136,7 +136,7 @@ fn rehashed_bit_mutations_are_rejected_or_round_trip() -> Result<(), Box<dyn std
         let candidate = with_checksum(data);
         if let Ok(model) = Pctm::deserialize(&candidate) {
             assert_eq!(model.serialize()?, candidate);
-            let _ = model.recommend(&["A"], &[], 2)?;
+            let _ = model.recommend_with(&["A"], &[], 2)?;
         }
     }
     Ok(())
@@ -212,11 +212,11 @@ fn fuzz_snapshot_and_query_boundaries() -> Result<(), Box<dyn std::error::Error>
         accepted += 1;
         assert_eq!(model.serialize()?, data, "case {case}");
         for limit in [0, 51, usize::MAX] {
-            assert!(model.recommend(&[], &[], limit).is_err());
+            assert!(model.recommend_with(&[], &[], limit).is_err());
         }
         let history = vec!["a"; draw(401)];
         let limit = 1 + draw(50);
-        match model.recommend(&history, &["b"], limit) {
+        match model.recommend_with(&history, &["b"], limit) {
             Ok(items) => {
                 assert!(items.len() <= limit);
                 let mut seen = std::collections::HashSet::new();

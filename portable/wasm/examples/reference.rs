@@ -40,7 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let history = &items[items.len() - length..];
             let excluded = ["1", "2"];
             let expected: Vec<_> = model
-                .recommend(history, &excluded, 10)?
+                .recommend_with(history, &excluded, 10)?
                 .into_iter()
                 .map(|item| json!({"id": item.id, "score": item.score}))
                 .collect();

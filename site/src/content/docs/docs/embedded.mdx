@@ -41,24 +41,17 @@ Save the example as `recommend.mjs` and run `node recommend.mjs`. The two traini
 ```js
 import { Recommender } from '@open-recommender/core'
 
-const model = await Recommender.fit([
+using model = await Recommender.fit([
   ['A', 'B'],
   ['A', 'C'],
 ])
-try {
-  const items = model.recommend(['A'])
-  console.log(items) // ['C', 'B']
-
-  const scored = model.recommendWithScores(['A'])
-  console.log(scored) // [item ID, score] pairs in ranked order
-} finally {
-  model.dispose()
-}
+console.log(model.recommend(['A'])) // ['C', 'B']
+console.log(model.recommendWithScores(['A']))
 ```
 
 **Why does C come first?** B and C each follow A once, so their scores tie. The engine breaks ties using the item IDs. Change the first history to `['A', 'B', 'C']` and run again. B now scores higher and moves into first place.
 
-Reuse the fitted model across queries. Call `dispose()` when you finish with it to release its Wasm resources. `recommendWithScores()` returns `[string, number][]` with the score used to rank each item. Fitting and ranking run on the calling thread once Wasm is loaded. You can use a worker thread for larger workloads.
+Reuse the fitted model across queries. The `using` declaration calls `dispose()` when the model goes out of scope. `recommendWithScores()` returns `[string, number][]` with the score used to rank each item. Fitting and ranking run on the calling thread once Wasm is loaded. You can use a worker thread for larger workloads.
 
 ### Save and restore
 
@@ -114,17 +107,19 @@ cargo add recommender-engine --no-default-features --git https://github.com/open
 Replace the contents of `src/main.rs` with the example and run `cargo run`. Commit your app’s `Cargo.lock` to keep using the Git revision Cargo resolved.
 
 ```rust
-use recommender_engine::{Pctm, Profile};
+use recommender_engine::Pctm;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let histories = [&["A", "B"][..], &["A", "C"][..]];
-    let model = Pctm::fit_histories(Profile::Ml1m, &histories)?;
-    for item in model.recommend(&["A"], &[], 2)? {
+    let model = Pctm::fit(&histories)?;
+    for item in model.recommend(&["A"])? {
         println!("{} {}", item.id, item.score);
     }
     Ok(())
 }
 ```
+
+The default calls use the `ml1m` profile and return up to ten unseen items with IDs and scores. To skip an unavailable product and return up to three items, use `model.recommend_with(&history, &["sold-out"], 3)?`.
 
 This prints `C` and then `B`, each with its score. The results borrow their IDs from the model.
 
@@ -135,16 +130,16 @@ Replace `src/main.rs` with this example and run `cargo run` again. It writes `mo
 The same portable, versioned binary works in Rust, Python and Node.js. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
 
 ```rust
-use recommender_engine::{Pctm, Profile};
+use recommender_engine::Pctm;
 use std::fs;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let model = Pctm::fit_histories(Profile::Ml1m, &[["A", "B"], ["A", "C"]])?;
+    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
     let bytes = model.serialize()?;
     fs::write("model.bin", &bytes)?;
     let bytes = fs::read("model.bin")?;
     let restored = Pctm::deserialize(&bytes)?;
-    println!("{:?}", restored.recommend(&["A"], &[], 2)?);
+    println!("{:?}", restored.recommend(&["A"])?);
     Ok(())
 }
 ```

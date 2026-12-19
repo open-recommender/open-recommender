@@ -19,10 +19,10 @@ fn official_rankings_and_seen_filters() -> Result<(), String> {
     ] {
         let typed = Pctm::fit_histories(typed_profile, &histories).map_err(|e| e.to_string())?;
         let typed_items = typed
-            .recommend(&history, &[], 10)
+            .recommend_with(&history, &[], 10)
             .map_err(|e| e.to_string())?;
         let data = json!({"profile":profile, "histories":fixture["histories"]});
-        let model = Pctm::fit(&data.to_string())?;
+        let model = Pctm::fit_json(&data.to_string())?;
         let mut query = json!({"history": fixture["histories"][0], "limit":10});
         let expected = &fixture["expected"][profile];
         assert_eq!(
@@ -64,5 +64,5 @@ fn official_rankings_and_seen_filters() -> Result<(), String> {
 
 #[test]
 fn rejects_unrecognized_profiles() {
-    assert!(Pctm::fit(r#"{"profile":"unknown","histories":[]}"#).is_err());
+    assert!(Pctm::fit_json(r#"{"profile":"unknown","histories":[]}"#).is_err());
 }

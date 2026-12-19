@@ -169,12 +169,12 @@ try {
 [Rust 설치 및 실행](../embedded/#rust) · `src/main.rs`
 
 ```rust
-use recommender_engine::{Pctm, Profile};
+use recommender_engine::Pctm;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let histories = [&["film-A"][..], &["film-A", "film-C", "film-B"][..]];
-    let model = Pctm::fit_histories(Profile::Ml1m, &histories)?;
-    for item in model.recommend(&["film-A"], &[], 2)? {
+    let model = Pctm::fit(&histories)?;
+    for item in model.recommend(&["film-A"])? {
         println!("{}", item.id);
     }
     Ok(())

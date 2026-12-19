@@ -211,7 +211,7 @@ fn finite_pipeline() -> Check {
             let sequence = [IDS[code / 9], IDS[code / 3 % 3], IDS[code % 3]];
             let histories = json!([["a"], ["b"], ["c"], sequence]);
             let fit = json!({ "histories": histories, "profile": profile });
-            let model = Pctm::fit(&fit.to_string())?;
+            let model = Pctm::fit_json(&fit.to_string())?;
             let bytes = model.serialize()?;
             let restored = Pctm::deserialize(&bytes)?;
             assert_eq!(restored.serialize()?, bytes);
@@ -238,7 +238,7 @@ fn finite_pipeline() -> Check {
                         let scores = model.rank(&query.to_string())?;
                         assert_eq!(scores, restored.rank(&query.to_string())?);
                         let items = restored
-                            .recommend(history, &excluded, limit)
+                            .recommend_with(history, &excluded, limit)
                             .map_err(|e| e.to_string())?;
                         let ids: Vec<_> = items.iter().map(|item| item.id).collect();
                         assert_eq!(ids.len(), limit.min(eligible.len()));

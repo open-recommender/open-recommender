@@ -26,12 +26,14 @@ impl Recommender {
         py.detach(move || {
             let history: Vec<_> = history.iter().map(String::as_str).collect();
             let blocked: Vec<_> = excluded.iter().map(String::as_str).collect();
-            self.0.recommend(&history, &blocked, limit).map(|items| {
-                items
-                    .into_iter()
-                    .map(|item| (item.id.to_owned(), item.score))
-                    .collect()
-            })
+            self.0
+                .recommend_with(&history, &blocked, limit)
+                .map(|items| {
+                    items
+                        .into_iter()
+                        .map(|item| (item.id.to_owned(), item.score))
+                        .collect()
+                })
         })
         .map_err(|error| PyValueError::new_err(error.to_string()))
     }

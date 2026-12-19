@@ -139,3 +139,10 @@ void test('streamed files use v1 bytes and reject corruption and overwrite', asy
   writeFileSync(path, bytes)
   await assert.rejects(Recommender.load(path))
 })
+
+await test('embedded rejects mistyped exclusions and fractional limits', async () => {
+  using model = await Recommender.fit([['A', 'B']])
+  const options = { limit: 1, exclude: ['B'] }
+  assert.throws(() => model.recommend(['A'], options), /exclude.*excluded/)
+  assert.throws(() => model.recommendWithScores(['A'], { limit: 1.5 }), RangeError)
+})

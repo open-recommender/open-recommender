@@ -11,7 +11,7 @@ fn main() -> Result<(), String> {
                 .next()
                 .ok_or("missing training histories")?
                 .map_err(|error| error.to_string())?;
-            let model = recommender_engine::Pctm::fit(&first)?;
+            let model = recommender_engine::Pctm::fit_json(&first)?;
             for query in lines {
                 println!(
                     "{}",

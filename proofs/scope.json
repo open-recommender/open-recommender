@@ -74,15 +74,19 @@
     ],
     "engine/src/main.rs::main": [
       "tested",
-      "eb88706bf6eea3d4fdb7c7d5bd99937ef5e673ccedfae83062dc4831fcd38914"
+      "35fa276184328ae783a3eaf22f99a3aa65f5d7c7f122c315e84935c8daaacc21"
     ],
     "engine/src/pctm.rs::fit": [
       "tested",
-      "d1850478ad0b9df550e9a171f4e6c7dec78a4f648bdb0432d6e9913e54d1b22d"
+      "b8dc5e2042598d45e352cfaf0e7ae1ccdd8707fb6b09771dfc482d6f66447d62"
     ],
     "engine/src/pctm.rs::fit_histories": [
       "tested",
       "9d1219218eca47155de30105e5eba2690d43804a4f70143115bedfb7f1c68c17"
+    ],
+    "engine/src/pctm.rs::fit_json": [
+      "tested",
+      "f0ee472564654b9e9dbb1546d4517f13d05f9e7331d1e19bef85256cd5c0ffb6"
     ],
     "engine/src/pctm.rs::fmt": [
       "tested",
@@ -114,11 +118,15 @@
     ],
     "engine/src/pctm.rs::recommend": [
       "tested",
-      "c69d226f9ef37f85c7168fe40178198d725e25badd1cdf5365962d2670369024"
+      "c1fa7de50b01af53e466289a9eaacb6edd500d33bd5a1c2b56e865f17ac181a0"
     ],
     "engine/src/pctm.rs::recommend_items": [
       "tested",
       "4ef20a506e0951e949b05ea5b6a663731311cf3a6dd602b983f0642aed47f422"
+    ],
+    "engine/src/pctm.rs::recommend_with": [
+      "tested",
+      "5b2b3fd0235ce427a3ac3219cce48bee18384fa2611addf00ccf10dff0cfc0af"
     ],
     "engine/src/pctm.rs::sparse": [
       "tested",
@@ -394,7 +402,7 @@
     ],
     "python/src/lib.rs::recommend_with_scores": [
       "tested",
-      "06806b758042cfc8f8967a8c9d44eae002b7f6712e509fc77b6284881a04661e"
+      "5fc7ce0c24e4451f5e9f8fb4a93ade86e9166fb400f9a73ddeb40a669e4c4b28"
     ],
     "python/src/lib.rs::save": [
       "tested",

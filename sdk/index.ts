@@ -75,11 +75,15 @@ export class OpenRecommender {
 
   async recommend(
     userId: string,
-    {
-      limit = 10,
-      idempotencyKey = crypto.randomUUID(),
-    }: { limit?: number; idempotencyKey?: string } = {},
+    options: { limit?: number; idempotencyKey?: string } = {},
   ): Promise<string[]> {
+    for (const key of Object.keys(options)) {
+      if (!['limit', 'idempotencyKey'].includes(key))
+        throw new TypeError(`Unknown recommendation option "${key}". Use limit or idempotencyKey.`)
+    }
+    const { limit = 10, idempotencyKey = crypto.randomUUID() } = options
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50)
+      throw new RangeError('limit must be an integer from 1 to 50')
     const result = await this.#send('recommendations', { userId, limit }, idempotencyKey)
     const items = result['items']
     if (

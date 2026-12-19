@@ -102,11 +102,18 @@ export class Recommender {
 
   #rank<T>(
     history: readonly string[],
-    { limit = 10, excluded = [] }: Options,
+    options: Options,
     withScores: boolean,
     valid: (value: unknown) => value is T,
   ): T[] {
     const model = this.#active()
+    for (const key of Object.keys(options)) {
+      if (key !== 'limit' && key !== 'excluded')
+        throw new TypeError(`Unknown recommendation option "${key}". Use limit or excluded.`)
+    }
+    const { limit = 10, excluded = [] } = options
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50)
+      throw new RangeError('limit must be an integer from 1 to 50')
     const input = JSON.stringify({ history, limit, excluded, withScores })
     const items: unknown = JSON.parse(call(() => model.rank(input)))
     if (!Array.isArray(items) || !items.every(valid)) throw new Error('Invalid ranking')
