@@ -87,80 +87,147 @@ starlight-tabs [role='tab'][aria-selected='true'] {
   color: var(--muted-foreground);
 }
 
-.guide-figure {
-  .choices,
-  .choices label {
+.guide-figure figcaption strong {
+  display: block;
+  color: var(--foreground);
+  margin-bottom: 0.25rem;
+}
+.lesson {
+  font-variant-numeric: tabular-nums;
+  .film-strip,
+  .ranking {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+  .film-strip > div,
+  .ranking strong {
+    flex: 1;
+    position: relative;
+    text-align: center;
+    padding: 0.65rem 0.125rem;
+    border-radius: 0.5rem;
+    background: var(--sl-color-gray-6);
+    overflow-wrap: anywhere;
+  }
+  [data-film] {
+    --sky: radial-gradient(ellipse at 50% 120%, #111827 44%, #ffda91 46%, #7c5034 51%, #121926 55%);
+  }
+  [data-film='Gravity'] {
+    --sky: radial-gradient(ellipse at 100% 165%, #145288 52%, #aeecff 56%, #0b172c 60%);
+  }
+  [data-film='The Martian'] {
+    --sky:
+      radial-gradient(circle at 70% 30%, #ffe6ad 7%, transparent 8%),
+      linear-gradient(165deg, #a23e27 50%, #ef9462 51%, #802318 80%);
+  }
+  [data-film='John Wick'] {
+    --sky: repeating-linear-gradient(115deg, #131833 0 14%, #822b70 15%, #2b1643 19%);
+  }
+  [data-film='Mad Max'] {
+    --sky: linear-gradient(175deg, #296984 32%, #f5c477 34%, #d9701a 60%, #78391b 61%);
+  }
+  [data-film]::after {
+    content: '';
+    display: block;
+    height: 2.5rem;
+    margin: 0.5rem 0.25rem 0;
+    border-radius: 0.3rem;
+    background: var(--sky);
+  }
+  .film-strip > div {
+    display: flex;
+    flex-direction: column;
+  }
+  .film-strip strong {
+    flex: 1;
+  }
+  @container (width < 19rem) {
+    .film-strip > div:first-child {
+      flex: 1.35;
+    }
+    .film-strip strong {
+      font-size: 0.8rem;
+    }
+  }
+  .ranking {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ranking strong {
+    grid-area: 1/1;
+  }
+  .ranking strong:last-child {
+    transform: translateX(calc(100% + 1rem));
+  }
+  .film-strip span {
+    display: block;
+    color: var(--muted-foreground);
+  }
+  .film-strip > div + div::before {
+    position: absolute;
+    content: '→';
+    top: 33%;
+    right: 100%;
+    width: 1rem;
+  }
+  button {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-  }
-  .choices label {
-    position: relative;
-    flex: 1;
     justify-content: center;
+    gap: 0.5rem;
     min-height: 2.75rem;
-    border: 1px solid var(--border);
+    width: 100%;
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--sl-color-gray-3);
     border-radius: 0.5rem;
     cursor: pointer;
-    font-weight: 600;
   }
-  .choices input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .choices label span {
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-  }
-  .choices label:hover,
-  .choices label:has(:checked) {
-    border-color: var(--sl-color-text-accent);
-  }
-  .choices label:has(:checked) {
+  button:hover,
+  .ranking strong:first-child {
     background: var(--sl-color-accent-low);
     color: var(--sl-color-text-accent);
   }
-  .choices label:has(:focus-visible) {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
-  }
-
-  figcaption strong {
+  label,
+  input,
+  output {
     display: block;
-    color: var(--foreground);
-    margin-bottom: 0.25rem;
+    width: 100%;
   }
-  @container (width < 28rem) {
-    .choices,
-    .choices label {
-      gap: 0.25rem;
-    }
+  label {
+    margin-top: 1rem;
   }
-  @supports selector(:has(*)) {
-    &:not(:has([value='0']:checked)) [data-step='0'],
-    &:not(:has([value='1']:checked)) [data-step='1'],
-    &:not(:has([value='2']:checked)) [data-step='2'] {
-      display: none;
-    }
+  input {
+    margin: 0;
+    height: 2.75rem;
+    accent-color: var(--sl-color-text-accent);
   }
-  @supports not selector(:has(*)) {
-    .choices,
-    .scene {
-      display: none !important;
-    }
+  .points {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
   }
-  @media print {
-    .choices,
-    .scene {
-      display: none !important;
+  .points > div {
+    grid-column: 1/-1;
+    background: var(--sl-color-gray-6);
+  }
+  .points div {
+    height: 0.625rem;
+    border-radius: 1rem;
+  }
+  .points div div {
+    background: var(--sl-color-text-accent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .points div div {
+      transition: width 0.45s ease;
     }
-    figcaption [data-step] {
-      display: block !important;
+    .ranking strong {
+      transition:
+        transform 0.4s ease,
+        background-color 0.4s ease;
     }
   }
 }
