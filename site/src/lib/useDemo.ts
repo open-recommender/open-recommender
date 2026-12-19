@@ -4,14 +4,22 @@ import { loadEngine } from '../../../runtime/engine.ts'
 import { example } from './demo.ts'
 import { readSnapshot } from './snapshot.ts'
 
+let pending: Promise<ReturnType<typeof loadEngine>> | undefined
+
+export function loadBrowserEngine() {
+  pending ??= resource(engineUrl)
+    .then((response) => response.arrayBuffer())
+    .then((bytes) => loadEngine(bytes))
+  return pending
+}
+
 async function loadDemo(snapshot: boolean, ko: boolean) {
-  const [wasm, data] = await Promise.all([
-    resource(engineUrl).then((response) => response.arrayBuffer()),
+  const [engine, data] = await Promise.all([
+    loadBrowserEngine(),
     snapshot
       ? resource('/demo.json').then(async (response) => readSnapshot(await response.json(), ko))
       : undefined,
   ])
-  const engine = loadEngine(wasm)
   return { engine, data: data ?? example(engine, ko) }
 }
 
