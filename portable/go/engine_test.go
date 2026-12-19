@@ -19,11 +19,19 @@ func TestEngine(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if _, err := engine.Recommend(ctx, nil, nil, 2); err == nil {
+	if _, err := engine.Recommend(ctx, nil); err == nil {
 		t.Fatal("accepted request without model")
 	}
-	if err := engine.Fit(ctx, "ml1m", [][]string{{"A", "B"}, {"A", "C"}}); err != nil {
+	if err := engine.Fit(ctx, [][]string{{"A", "B"}, {"A", "C"}}); err != nil {
 		t.Fatal(err)
+	}
+	defaults, err := engine.Recommend(ctx, []string{"A"})
+	if err != nil || len(defaults) != 2 || defaults[0].ID != "C" || defaults[1].ID != "B" {
+		t.Fatalf("default: %v %v", defaults, err)
+	}
+	top, err := engine.RecommendTop(ctx, []string{"A"}, 1)
+	if err != nil || !reflect.DeepEqual(top, defaults[:1]) {
+		t.Fatalf("top: %v %v", top, err)
 	}
 	snapshot, err := engine.Save(ctx)
 	if err != nil {
@@ -42,7 +50,7 @@ func TestEngine(t *testing.T) {
 	if err := engine.Load(ctx, corrupt); err == nil {
 		t.Fatal("accepted corrupt snapshot")
 	}
-	if _, err := engine.Recommend(ctx, []string{"A"}, nil, 0); err == nil {
+	if _, err := engine.RecommendTop(ctx, []string{"A"}, 0); err == nil {
 		t.Fatal("accepted zero limit")
 	}
 	var pending sync.WaitGroup
@@ -52,7 +60,7 @@ func TestEngine(t *testing.T) {
 			if i%2 == 0 {
 				excluded, want = []string{"C"}, []string{"B"}
 			}
-			items, err := engine.Recommend(ctx, []string{"A"}, excluded, 2)
+			items, err := engine.RecommendTop(ctx, []string{"A"}, 2, excluded...)
 			if err != nil {
 				t.Error(err)
 				return

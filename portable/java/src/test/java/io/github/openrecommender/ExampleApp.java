@@ -14,13 +14,13 @@ import java.util.concurrent.Executors;
 /** An existing app can call Engine from a Spring controller in the same way. */
 public final class ExampleApp {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private record Query(List<String> history, List<String> excluded, int limit) {}
+    private record Query(List<String> history, List<String> excluded, Integer limit) {}
 
     public static void main(String[] arguments) throws IOException {
         var engine = new Engine();
         var model = System.getenv("PCTM_MODEL");
         if (model == null) {
-            engine.fit("ml1m", List.of(List.of("A", "B"), List.of("A", "C")));
+            engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
         } else {
             engine.load(Files.readAllBytes(Path.of(model)));
         }
@@ -52,7 +52,7 @@ public final class ExampleApp {
             try {
                 var query = JSON.readValue(data, Query.class);
                 response = JSON.writeValueAsBytes(engine.recommend(query.history(),
-                        query.excluded() == null ? List.of() : query.excluded(), query.limit()));
+                        query.limit() == null ? 10 : query.limit(), query.excluded() == null ? List.of() : query.excluded()));
             } catch (IOException | IllegalArgumentException error) {
                 respond(exchange, 400, new byte[0]);
                 return;

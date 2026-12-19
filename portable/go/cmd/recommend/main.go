@@ -35,7 +35,7 @@ func run() error {
 		if err := engine.Load(ctx, file); err != nil {
 			return err
 		}
-	} else if err := engine.Fit(ctx, "ml1m", [][]string{{"A", "B"}, {"A", "C"}}); err != nil {
+	} else if err := engine.Fit(ctx, [][]string{{"A", "B"}, {"A", "C"}}); err != nil {
 		return err
 	}
 
@@ -44,13 +44,13 @@ func run() error {
 		w.Write([]byte("Example app"))
 	})
 	mux.HandleFunc("POST /recommend", func(w http.ResponseWriter, r *http.Request) {
-		var q query
+		q := query{Limit: 10}
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
 			http.Error(w, "Invalid recommendation request", http.StatusBadRequest)
 			return
 		}
-		items, err := engine.Recommend(r.Context(), q.History, q.Excluded, q.Limit)
+		items, err := engine.RecommendTop(r.Context(), q.History, q.Limit, q.Excluded...)
 		if err != nil {
 			http.Error(w, "Could not recommend", http.StatusBadRequest)
 			return

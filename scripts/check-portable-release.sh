@@ -35,11 +35,11 @@ func main() {
     engine, err := reco.New(ctx)
     must(err)
     defer engine.Close(ctx)
-    must(engine.Fit(ctx, "ml1m", [][]string{{"A", "B"}, {"A", "C"}}))
+    must(engine.Fit(ctx, [][]string{{"A", "B"}, {"A", "C"}}))
     model, err := engine.Save(ctx)
     must(err)
     must(engine.Load(ctx, model))
-    items, err := engine.Recommend(ctx, []string{"A"}, nil, 2)
+    items, err := engine.Recommend(ctx, []string{"A"})
     must(err)
     ids := make([]string, 0, len(items))
     for _, item := range items { ids = append(ids, item.ID) }
@@ -103,9 +103,9 @@ import java.util.List;
 class FirstRecommendation {
     public static void main(String[] args) throws Exception {
         var engine = new Engine();
-        engine.fit("ml1m", List.of(List.of("A", "B"), List.of("A", "C")));
+        engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
         engine.load(engine.save());
-        var ids = engine.recommend(List.of("A"), List.of(), 2).stream()
+        var ids = engine.recommend(List.of("A")).stream()
                 .map(Engine.Item::id).toList();
         if (!ids.equals(List.of("C", "B"))) throw new AssertionError(ids);
         System.out.println("Java consumer: C, B");
