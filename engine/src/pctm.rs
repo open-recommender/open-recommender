@@ -105,10 +105,10 @@ struct Query {
 }
 
 impl Pctm {
-    /// Fit the default MovieLens 1M profile on one oldest-first history per user.
+    /// Fit the default `MovieLens` 1M profile on one oldest-first history per user.
     ///
     /// # Errors
-    /// Returns the same training errors as [Self::fit_histories].
+    /// Returns the same training errors as [`Self::fit_histories`].
     pub fn fit<S: AsRef<str>>(histories: &[impl AsRef<[S]>]) -> Result<Self, PctmError> {
         Self::fit_histories(Profile::Ml1m, histories)
     }
@@ -239,7 +239,7 @@ impl Pctm {
     }
 
     /// Return up to ten unseen items for an oldest-first history.
-    /// Use [Self::recommend_with] for additional exclusions or a different limit.
+    /// Use [`Self::recommend_with`] for additional exclusions or a different limit.
     ///
     /// # Errors
     /// Rejects invalid IDs and non-finite scores.
