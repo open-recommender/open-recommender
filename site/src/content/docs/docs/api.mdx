@@ -20,9 +20,9 @@ If you already have a server, use a separate test project. Replace the example U
 [Record an interaction](#record-an-interaction) · [Recommend items](#recommend-items) · [Product purchase example](#product-purchase-example) · [Admin operations](#admin-operations) · [Errors](#errors)
 
 | Routes   | Authorization header                | Body limit |
-| -------- | ----------------------------------- | ---------- |
-| `/v1`    | `Authorization: Bearer <API_KEY>`   | 8 KiB      |
-| `/admin` | `Authorization: Bearer <ADMIN_KEY>` | 1 MiB      |
+| -------- | ----------------------------------- | ---------: |
+| `/v1`    | `Authorization: Bearer <API_KEY>`   |      8 KiB |
+| `/admin` | `Authorization: Bearer <ADMIN_KEY>` |      1 MiB |
 
 Send `Content-Type: application/json` with request bodies. Every response includes a unique `requestId`. Unknown fields are rejected.
 

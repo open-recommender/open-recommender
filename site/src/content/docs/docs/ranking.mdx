@@ -16,9 +16,9 @@ The films below are real. The viewing histories are fictional. The model sees a 
 One person watched **Interstellar → The Martian → Gravity**. The closer a film comes after Interstellar, the more points it earns. **Divide one by the number of steps** from Interstellar to that film.
 
 | Destination | Distance  | Points added |
-| ----------- | --------- | ------------ |
-| The Martian | One step  | 1 ÷ 1 = 1    |
-| Gravity     | Two steps | 1 ÷ 2 = 0.5  |
+| ----------- | --------- | -----------: |
+| The Martian | One step  |    1 ÷ 1 = 1 |
+| Gravity     | Two steps |  1 ÷ 2 = 0.5 |
 
 The running total for an ordered pair of films is its **transition score**. Direction matters. This history also adds one point to The Martian → Gravity and none to Gravity → The Martian.
 
@@ -33,9 +33,9 @@ Combining histories like this is **training**. The model counts within each pers
 Start a new model with eight viewers. Each watched exactly two films.
 
 | Viewers | Viewing order              | Transition score |
-| ------- | -------------------------- | ---------------- |
-| 4       | Interstellar → The Martian | 4                |
-| 4       | John Wick → Mad Max        | 4                |
+| ------: | -------------------------- | ---------------: |
+|       4 | Interstellar → The Martian |                4 |
+|       4 | John Wick → Mad Max        |                4 |
 
 Suppose you watched **Interstellar → John Wick**. Exclude the two films you watched. That leaves The Martian and Mad Max, each with four views and four transition points. The difference is that **John Wick came last**. The model gives more weight to recent choices, so Mad Max wins. Reverse your history and The Martian wins.
 

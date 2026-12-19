@@ -25,6 +25,12 @@ export default defineConfig({
     react(),
     starlight({
       title: 'OpenRecommender',
+      head: [
+        {
+          tag: 'script',
+          attrs: { type: 'module', src: pages ? '/open-recommender/tables.js' : '/tables.js' },
+        },
+      ],
       locales: {
         root: { label: 'English', lang: 'en' },
         ko: { label: '한국어', lang: 'ko' },

@@ -38,9 +38,9 @@ Before accepting remote traffic, terminate HTTPS at a reverse proxy, restrict ac
 Create a dedicated empty database and give the server account permission to create tables and indexes and to read and write its data. On first connection OpenRecommender creates its `reco_*` tables and indexes. Drizzle uses transactions and a row lock per project. IDs are compared by their exact UTF-8 bytes.
 
 | URL scheme                       | Driver                      | Default port |
-| -------------------------------- | --------------------------- | ------------ |
-| `postgres://` or `postgresql://` | `pg`                        | 5432         |
-| `mysql://` or `mariadb://`       | `mysql2` with InnoDB tables | 3306         |
+| -------------------------------- | --------------------------- | -----------: |
+| `postgres://` or `postgresql://` | `pg`                        |         5432 |
+| `mysql://` or `mariadb://`       | `mysql2` with InnoDB tables |         3306 |
 
 Use a URL such as `postgresql://USER:PASSWORD@db.example.com/recommender` with percent-encoded credentials. Keep the URL out of Git. Only `sslmode` is accepted as a query parameter. Both `verify-full` and `require` verify the certificate and host name. Without this parameter, loopback connections use plain TCP and other hosts use verified TLS. Use `sslmode=disable` only for isolated local tests. For a private certificate authority, set `NODE_EXTRA_CA_CERTS` to its CA file before starting Node. With Docker, mount the file and pass `-e NODE_EXTRA_CA_CERTS` with its path inside the container.
 
