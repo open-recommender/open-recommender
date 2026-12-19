@@ -1,0 +1,24 @@
+---
+import { Code } from '@astrojs/starlight/components'
+interface Props {
+  language: 'node' | 'python' | 'rust' | 'go' | 'java'
+}
+const { language } = Astro.props
+const repo = 'open-recommender/open-recommender'
+const url = `https://github.com/${repo}.git`
+const { GITHUB_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_REF } = process.env
+const main = GITHUB_REF === 'refs/heads/main' && process.env['GITHUB_REPOSITORY'] === repo
+const rev = main && GITHUB_SHA?.match(/^[a-f0-9]{40}$/u) ? GITHUB_SHA : 'main'
+const artifact = main && GITHUB_RUN_ID && GITHUB_RUN_ATTEMPT
+const commands = {
+  node: `gh run download ${GITHUB_RUN_ID} -R ${repo} -n node-core-${GITHUB_RUN_ATTEMPT} -D vendor/${rev.slice(0, 12)}
+npm install --offline ./vendor/${rev.slice(0, 12)}/open-recommender-core-1.0.0.tgz`,
+  python: `python -m pip install "git+${url}@${rev}#subdirectory=python"`,
+  rust: `cargo add recommender-engine --no-default-features --git ${url} --rev ${rev}`,
+  go: `go get github.com/${repo}/portable/go@${rev}`,
+  java: `git clone --depth 1 --revision ${rev} ${url} open-recommender
+mvn -f open-recommender/portable/java/pom.xml install`,
+}
+---
+
+{(language !== 'node' || artifact) && <Code lang="sh" code={commands[language]} />}

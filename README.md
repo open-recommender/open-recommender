@@ -11,12 +11,22 @@ Select **City garden** in the demo. The watched video disappears and **Seedlings
 | What do you have?                       | Start here                                                                                                                                                                                                                                                                                          |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An app that needs to store interactions | [Run the server locally](#run-with-docker), then call it from your backend using [TypeScript](https://open-recommender.github.io/open-recommender/sdk/), [Python](https://open-recommender.github.io/open-recommender/python/) or [HTTP](https://open-recommender.github.io/open-recommender/api/). |
-| Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Rust or Python. Your app owns storage and training.                                                                                                                                                                                               |
+| Your own ordered histories              | [Embed the engine](#embed-the-engine) in Node.js, Python, Rust, Go or Java. Your app owns storage and training.                                                                                                                                                                                     |
 | A recommendation list to improve        | [Compare against popularity](https://open-recommender.github.io/open-recommender/data/). [Measured results](https://open-recommender.github.io/open-recommender/results/) vary by dataset.                                                                                                          |
 
 **Preparing v1.0.0.** Build from source until the release is published. The server, TypeScript SDK, Node.js core, Rust engine and Python package share this version. [Compatibility and upgrades](https://open-recommender.github.io/open-recommender/project/#v100) · [Release checklist](RELEASING.md)
 
 [Operations](https://open-recommender.github.io/open-recommender/operations/) · [Troubleshooting](https://open-recommender.github.io/open-recommender/troubleshooting/) · [OpenAPI](https://open-recommender.github.io/open-recommender/openapi.yaml) · [Benchmarks](https://open-recommender.github.io/open-recommender/results/) · [Contributing](CONTRIBUTING.md) · [Verification](engine/README.md)
+
+## How often did the next choice appear in the top ten?
+
+| Offline evaluation           | Predictions |  PCTM |              Popularity |
+| ---------------------------- | ----------: | ----: | ----------------------: |
+| KuaiRand-Pure · April        |      19,183 | 7.28% |          5.99% (7 days) |
+| KuaiRand-Pure · May          |       7,947 | 7.52% |        6.32% (24 hours) |
+| MovieLens 100K · next rating |         106 | 6.60% | 8.49% (training period) |
+
+A separate chronological replay updated each history after every prediction. A daily PCTM model hit 1,274 of 14,415 targets versus 839 for hourly refreshed seven-day popularity. These are historical predictions. Measuring changes in engagement requires a live experiment. [Cohorts, exclusions, NDCG and reproducible results](https://open-recommender.github.io/open-recommender/results/)
 
 ## Try it in one command
 
@@ -37,7 +47,9 @@ For a live app, [start a persistent server](#run-with-docker) and [connect your 
 
 ## Embed the engine
 
-[Embed the shared WASM engine in Go or Java](portable/README.md).
+[Node.js](https://open-recommender.github.io/open-recommender/embedded/#nodejs) · [Python](https://open-recommender.github.io/open-recommender/python/) · [Rust](https://open-recommender.github.io/open-recommender/embedded/#rust) · [Go](https://open-recommender.github.io/open-recommender/embedded/#go) · [Java](https://open-recommender.github.io/open-recommender/embedded/#java)
+
+Use the guide for commands tied to the documentation build, including the temporary Node.js CI archive. The following instructions build locally.
 
 [Run the Node example](examples/embedded.mjs) · [Reproduce inference timings](benchmarks/README.md#embedded-recommendation-latency)
 
