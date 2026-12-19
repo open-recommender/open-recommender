@@ -14,6 +14,26 @@ import { Aside } from '@astrojs/starlight/components'
 
 Compare the bars within each experiment. KuaiRand predicts the next video watched. MovieLens predicts the next film rated. Their targets and populations differ. Measuring a change in clicks or purchases requires a randomized experiment in your own app.
 
+## When is PCTM enough?
+
+**Start with PCTM if recent choices already predict the next item well.** Suppose people often buy filters after buying a coffee dripper and also after buying beans. PCTM combines the evidence for filters from each purchase and can give recent choices more weight. It can use both purchases even if few people bought a dripper and beans in that exact order.
+
+A different pattern might appear **only when someone buys both items in a particular order**. PCTM learns no separate score for that combination. If you repeatedly see misses like this, try a Transformer that can learn interactions among several choices.
+
+[Table 1 of the paper](https://arxiv.org/html/2608.19833v1) reports the authors’ full-catalog scores. **NDCG@10** rewards placing the actual next item nearer the top of the ten recommendations. The authors reproduced eSASRec, a Transformer model, for this comparison.
+
+| Dataset       |       PCTM |    eSASRec |
+| ------------- | ---------: | ---------: |
+| Amazon Beauty | **0.0635** |     0.0524 |
+| Amazon Sports | **0.0368** |     0.0324 |
+| Amazon Toys   | **0.0738** |     0.0533 |
+| MovieLens 1M  | **0.1815** |     0.1739 |
+| MovieLens 20M |     0.1431 | **0.1969** |
+
+PCTM scored higher in four of five comparisons and trailed eSASRec by 27.3% on MovieLens 20M. These runs cannot tell us whether dataset size caused the gap. We reproduced the three Amazon PCTM results below. The eSASRec scores come from the paper.
+
+**Set a switching threshold first.** If a new model needs ten extra hits per 1,000 predictions to justify the work, target a **one percentage point** gain in Hit@10. Compare both models on the same dates, users and candidates. Keep PCTM if the gain consistently falls short across time periods. If it clears the threshold, run an A/B test to see whether additional clicks or purchases justify the extra training and serving costs.
+
 ## Does the result hold in another period?
 
 We compared three simple methods on KuaiRand-Pure from May 3–5, 2022. **NDCG@10** gives more credit for putting the correct item near the top. The highest validation score came from 24-hour popularity, so we used it as the baseline for each person's first watch on May 6–8.
@@ -100,6 +120,25 @@ This test checks whether the engine implements the paper’s ranking method. We 
 | Toys    |         19,365 |  0.0738 | 0.0738 |
 
 [Amazon results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/pctm-paper.json) · [Table 1 in the paper](https://arxiv.org/html/2608.19833v1)
+
+## TypeScript SDK
+
+We timed [SDK](../sdk/) calls from `recommend()` to receiving ten ranked IDs. With one request at a time, **95% finished within 0.64 ms**. Calling the same server directly with Node.js `fetch` gave similar results.
+
+| Client | In flight | p50 (ms) | p95 (ms) | Requests/s |
+| ------ | --------: | -------: | -------: | ---------: |
+| SDK    |         1 |     0.39 |     0.64 |      2,283 |
+| fetch  |         1 |     0.39 |     0.64 |      2,346 |
+| SDK    |        10 |     2.34 |     3.37 |      4,044 |
+| fetch  |        10 |     2.32 |     3.36 |      4,094 |
+
+p50 and p95 are the times by which half and 95% of calls finished. With ten in flight, individual runs gave p95 ranges of 3.27–3.77 ms for the SDK and 3.28–3.58 ms for fetch. Run-to-run variation makes it hard to attribute the 0.01 ms gap to SDK overhead.
+
+The Node.js 26.15.0 client and SQLite server ran in separate processes on one Apple M4 Pro. Training used 20,000 synthetic interactions from 1,000 users across 10,000 items. Both paths include generating a fresh idempotency key, local HTTP, authentication, database access, ranking and JSON decoding. Timings exclude startup and external network delays.
+
+Each cell shows the median across four runs of 1,000 calls after 100 warmups per run. **All 16,000 calls succeeded** and the ordered IDs matched across runs.
+
+[Reproduce](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md#typescript-sdk) · [All 16 runs](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/sdk.json) · [Separate Go and Java embedded app measurements](https://github.com/open-recommender/open-recommender/tree/main/portable/bench)
 
 ## HTTP response time
 

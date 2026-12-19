@@ -9,6 +9,8 @@ Use the OpenRecommender TypeScript client in your backend to record item interac
 
 [Train a model and verify the recommendations](../training/)
 
+With one request at a time, ten recommendations took 0.64 ms at p95 on a local SQLite server. [Compare the SDK with direct fetch calls](../results/#typescript-sdk)
+
 ## Install the SDK
 
 When upgrading from before v0.6, rename `watchedAt` to `occurredAt` in requests and JSONL files. The old field is rejected.

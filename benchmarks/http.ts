@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { Agent, IncomingMessage, request } from 'node:http'
 import { json } from 'node:stream/consumers'
+import { OpenRecommender } from '../sdk/index.ts'
 import { listen } from '../api/listen.ts'
 import { createApp } from '../api/app.ts'
 import { openSqlite, openHttpSqlite } from '../api/sqlite.ts'
@@ -22,6 +23,9 @@ const users = 1000
 const concurrency = Number(process.env['BENCH_CONCURRENCY'] ?? 4)
 const connections = process.env['BENCH_CONNECTIONS'] ?? 'auto'
 if (!['auto', 'fresh', 'reuse'].includes(connections)) throw new Error('Invalid BENCH_CONNECTIONS')
+const client = process.env['BENCH_CLIENT']
+if (client !== undefined && (connections !== 'auto' || !['sdk', 'fetch'].includes(client)))
+  throw new Error('BENCH_CLIENT requires sdk or fetch with automatic connections')
 const warmup = connections === 'reuse' ? concurrency : 100
 const count = Number(process.env['BENCH_REQUESTS'] ?? 1000)
 if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 1000)
@@ -53,7 +57,9 @@ function seed(path: string) {
 }
 
 async function measure(port: string) {
-  const url = `http://127.0.0.1:${port}/v1/recommendations`
+  const baseUrl = `http://127.0.0.1:${port}`
+  const sdk = new OpenRecommender({ baseUrl, apiKey })
+  const url = `${baseUrl}/v1/recommendations`
   const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
   const agents = Array.from(
     { length: connections === 'reuse' ? concurrency : 0 },
@@ -61,9 +67,19 @@ async function measure(port: string) {
   )
   let reused = 0
   async function post(index: number, warming: boolean) {
-    const body = JSON.stringify({ userId: String((index * 37) % users), limit: 10 })
+    const userId = String((index * 37) % users)
+    if (client === 'sdk') return sdk.recommend(userId)
+    const body = JSON.stringify({ userId, limit: 10 })
     if (connections === 'auto') {
-      const response = await fetch(url, { method: 'POST', headers, body })
+      const options =
+        client === 'fetch'
+          ? {
+              headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
+              redirect: 'error' as const,
+              signal: AbortSignal.timeout(5000),
+            }
+          : { headers }
+      const response = await fetch(url, { method: 'POST', ...options, body })
       assert.equal(response.status, 200)
       return response.json() as Promise<unknown>
     }
@@ -85,18 +101,21 @@ async function measure(port: string) {
   const errors: Record<string, number> = {}
   async function send(index: number, warming = false) {
     const start = performance.now()
-    const data: unknown = await post(index, warming)
+    const response: unknown = await post(index, warming)
     const elapsed = performance.now() - start
-    assert(
-      data && typeof data === 'object' && 'strategy' in data && data.strategy === 'personalized',
-    )
-    assert(
-      'items' in data &&
-        Array.isArray(data.items) &&
-        data.items.length === 10 &&
-        new Set(data.items).size === 10,
-    )
-    results[index] = JSON.stringify(data.items)
+    let items = response
+    if (client !== 'sdk') {
+      assert(
+        response &&
+          typeof response === 'object' &&
+          'strategy' in response &&
+          response.strategy === 'personalized' &&
+          'items' in response,
+      )
+      items = response.items
+    }
+    assert(Array.isArray(items) && items.length === 10 && new Set(items).size === 10)
+    results[index] = JSON.stringify(items)
     samples.push(elapsed)
   }
   // oxlint-disable-next-line no-await-in-loop -- Keep warmup requests sequential.
@@ -126,6 +145,7 @@ async function measure(port: string) {
   )
   const elapsed = performance.now() - start
   for (const agent of agents) agent.destroy()
+  if (client) assert.equal(samples.length, count)
   samples.sort((a, b) => a - b)
   process.stdout.write(
     JSON.stringify({
@@ -171,6 +191,7 @@ async function run(path: string) {
     process.stdout.write(
       JSON.stringify(
         {
+          client,
           cpu: cpus()[0]?.model,
           os: process.platform,
           arch: process.arch,

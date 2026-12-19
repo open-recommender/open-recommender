@@ -9,6 +9,8 @@ OpenRecommender SDK는 백엔드에서 항목과의 상호작용을 기록하고
 
 [모델 학습하기 · 데이터 준비부터 추천 결과 확인까지](../training/)
 
+로컬 SQLite 서버에 한 번에 한 건씩 요청했을 때 추천 10개를 받는 데 걸린 시간은 p95 기준 0.64ms였습니다. [직접 호출과 비교한 벤치마크](../results/#typescript-sdk)
+
 ## SDK 설치하기
 
 v0.6 이전 버전에서 옮길 때는 요청과 JSONL 파일에서 `watchedAt`을 `occurredAt`으로 바꾸세요. 이전 필드는 거부됩니다.

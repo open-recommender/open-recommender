@@ -517,3 +517,18 @@ On one Apple M4 Pro, Node 26.15.0 servers and PostgreSQL 18 shared a Docker Linu
 Train the ml20m profile on all 20,000,263 MovieLens 20M ratings in per-user time order, retaining file order for ties. For each history length (1, 5, 20, 50, 200), select 100 evenly spaced users with enough events and replay the last events inside the retention window. Keep this lookup fixture separate from the training data. Request user index `(137 * i) % 500` in length-major order. After 32 warmups, time 167, 167 and 166 requests in succession through JSON parsing. Run 1, 2 and 4 instances for each pass in control, new, new, control order. Each cell is the median of six batch measurements, with nearest-rank p95 computed per batch.
 
 The catalog field took 345,580 bytes instead of 691,162. Summed over the 27,600 source lookups, encoded transition fields took 1,577,577,123 bytes instead of 2,335,653,344. These SQL field lengths exclude protocol overhead. A short single-host run cannot predict cross-host latency, durable storage costs or sustained capacity. In a separate lock experiment with the app on macOS and the database behind Docker port forwarding, adding servers increased p95. Check tail latency on your own network.
+
+## TypeScript SDK
+
+Run from the repository root on Node.js 26.15.0. Each invocation starts a separate client and a fresh local SQLite server with 1,000 synthetic users, 20 interactions each and 10,000 items. Both clients request ten IDs with a fresh idempotency key and a five-second timeout. The SDK uses its default retry policy. A failed logical call fails the run.
+
+```sh
+pnpm build:engine
+for n in 1 10; do
+  for client in sdk fetch fetch sdk sdk fetch fetch sdk; do
+    BENCH_CLIENT=$client BENCH_CONCURRENCY=$n node benchmarks/http.ts
+  done
+done
+```
+
+[Recorded runs](sdk.json) follow the loop order. Compare orderedResultsSha256 across all runs before comparing timings. Each run excludes 100 sequential warmups, then times 1,000 calls through JSON decoding with up to n requests in flight. Throughput includes the harness checks. For each client and concurrency, take the median of each metric across four runs (average the middle two). These are warm loopback results. Neither setup time nor internet latency is included.
