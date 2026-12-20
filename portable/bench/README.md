@@ -9,11 +9,11 @@ The model used all 1,000,209 [MovieLens 1M](https://grouplens.org/datasets/movie
 | Go      |                   1 |       3505 |     0.59 |     0.61 |               241 |
 | Go      |                   8 |       5004 |     2.29 |     2.58 |               241 |
 | Go      |                  32 |       5061 |     6.96 |     7.06 |               241 |
-| Java    |                   1 |        710 |     3.66 |     3.82 |               355 |
-| Java    |                   8 |        792 |    18.73 |    21.93 |               356 |
-| Java    |                  32 |        800 |    74.16 |    79.92 |               353 |
+| Java    |                   1 |        899 |     2.88 |     2.97 |               340 |
+| Java    |                   8 |       1033 |    14.59 |    17.30 |               340 |
+| Java    |                  32 |       1028 |    58.51 |    62.09 |               340 |
 
-Startup through socket readiness took 0.53 s for Go and 4.76 s for Java. These are single observations and include snapshot loading. The first request took 3.56 ms and 77.70 ms respectively. After startup, each app answered 300 reference requests and three rounds of 300 requests per concurrency level. The table gives medians of the three rounds. The timer includes HTTP and response parsing. Process RSS is sampled after each run. A single model instance serializes inference. The numbers describe the full examples, including their HTTP servers and runtime choices.
+Startup through socket readiness took 0.53 s for Go and 4.53 s for Java. These are single observations and include snapshot loading. The first request took 3.56 ms and 77.14 ms respectively. After startup, each app answered 300 reference requests and three rounds of 300 requests per concurrency level. The table gives medians of the three rounds. The timer includes HTTP and response parsing. Process RSS is sampled after each run. A single model instance serializes inference. The numbers describe the full examples, including their HTTP servers and runtime choices.
 
 The [Java interpreter run](java-interpreter.ndjson) is an exploratory comparison. At 32 concurrent requests it handled roughly 29 requests/s. The compiled mode was selected for the Java implementation. See the [Go samples](go.ndjson) and [Java samples](java.ndjson) for final runs.
 
@@ -52,3 +52,14 @@ bash portable/bench/five/run.sh
 The runner writes temporary inputs, local builds and output under the fixture directory. Use a fresh fixture directory. [Results](five/results.json) contain five rows per client. Each row is p50, p95, p99 and total timed duration in nanoseconds for 300 sequential calls. Use the nearest rank within each round and the median of each column across rounds. One process per language runs one full warmup round before measurement. The timer covers the public scored API, including binding conversions. Input preparation, printing, model loading and reference checks are outside the timer. The report checks all ordered IDs and float32 scores including warmups. Run Python with assertions enabled.
 
 Apple M4 Pro, macOS ARM64, Rust 1.100.1 release, CPython 3.12.16, Node.js 26.15.0, Go 1.27.5 and OpenJDK 23.0.2. The model SHA-256 was `e288214c189673fc6df028da44221e3a8d11affe015be80fc03387e151fcad3f` and cases SHA-256 was `c7c16c84f3251670ee4a7dc0772f90744d81be9575d1a23afa865ae94a39ef60`.
+
+### Java memory comparison
+
+Java uses Chicory's compiled runtime with ByteArrayMemory. To reproduce the baseline on the same checkout, remove the memory factory override and its import, rebuild with Maven and repeat the five-runtime procedure. The default is ByteBufferMemory in Chicory 1.7.5. Compare the median p95 across five rounds. Each variant matched all ordered IDs and binary32 scores.
+
+| JDK      | Default (ms) | ByteArrayMemory (ms) |
+| -------- | -----------: | -------------------: |
+| 23.0.2   |        3.414 |                2.754 |
+| 27.0.1.1 |        3.381 |                2.756 |
+
+These A/B runs used compiled harness classes. The separate Java refresh in the five-runtime table used the packaged JAR and source-file launcher on JDK 23, with the same fixture and heap settings. [Previous Java measurements](https://github.com/open-recommender/open-recommender/blob/86027b8/portable/bench/five/results.json) used the default memory implementation. The other four runtime rows are unchanged.

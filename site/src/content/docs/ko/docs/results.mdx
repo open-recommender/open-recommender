@@ -130,7 +130,7 @@ KuaiRand-Pure에서 2022년 4월 28일, 5월 1일과 5일의 시청 14,415건을
 | Python    |    0.022 |    0.149 |    0.152 |
 | Node.js   |    0.028 |    0.185 |    0.198 |
 | Go        |    0.069 |    0.518 |    0.532 |
-| Java      |    0.408 |    3.460 |    3.565 |
+| Java      |    0.316 |    2.749 |    2.834 |
 
 예를 들어 Go에서는 요청의 95%가 0.518ms 안에 끝났습니다. Rust와 Python은 네이티브 코어를, Node.js와 Go, Java는 각 환경의 Wasm 런타임을 사용합니다. 언어별 데이터 변환 시간도 포함하므로 현재 구현을 선택할 때 참고하세요.
 
@@ -139,6 +139,8 @@ MovieLens 1M의 별점 기록 1,000,209건으로 학습한 모델 하나를 사�
 모델 로딩, DB 조회, HTTP 통신은 제외했습니다. 동시 요청 처리량은 이 수치로 추정할 수 없습니다. 아래 HTTP 실험은 데이터와 요청 경로가 다릅니다.
 
 [언어별 설치](../embedded/) · [측정 코드와 재현 방법](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#five-embedded-runtimes) · [회차별 측정값](https://github.com/open-recommender/open-recommender/blob/main/portable/bench/five/results.json)
+
+Java에서 Chicory의 Wasm 메모리를 바꾼 뒤 같은 요청으로 다시 측정했습니다. 내장형 p95는 3.460ms에서 2.749ms로 약 21% 줄었습니다. 스레드 하나에서 순차 실행한 결과입니다. [JDK별 비교](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-memory-comparison)
 
 ## TypeScript SDK
 

@@ -131,7 +131,7 @@ This test checks whether the engine implements the paper’s ranking method. We 
 | Python  |    0.022 |    0.149 |    0.152 |
 | Node.js |    0.028 |    0.185 |    0.198 |
 | Go      |    0.069 |    0.518 |    0.532 |
-| Java    |    0.408 |    3.460 |    3.565 |
+| Java    |    0.316 |    2.749 |    2.834 |
 
 For example, 95% of Go calls finished within 0.518 ms. Rust and Python use native code. Node.js, Go and Java run Wasm. Timings include binding conversions and reflect these specific implementations.
 
@@ -140,6 +140,8 @@ Each runtime loaded the same model trained on 1,000,209 MovieLens 1M ratings. Ea
 Timings exclude loading, database access and HTTP. They cannot predict concurrent throughput. The HTTP test below uses a different dataset and request path.
 
 [Install a binding](../embedded/) · [Code and reproduction](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#five-embedded-runtimes) · [Per-round results](https://github.com/open-recommender/open-recommender/blob/main/portable/bench/five/results.json)
+
+After changing how Chicory stores Wasm memory, we reran Java on the same queries. Sequential embedded p95 fell from 3.460 ms to 2.749 ms, about 21%. [Comparison by JDK](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-memory-comparison)
 
 ## TypeScript SDK
 

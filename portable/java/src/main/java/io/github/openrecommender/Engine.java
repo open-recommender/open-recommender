@@ -1,6 +1,7 @@
 package io.github.openrecommender;
 
 import com.dylibso.chicory.compiler.MachineFactoryCompiler;
+import com.dylibso.chicory.runtime.ByteArrayMemory;
 import com.dylibso.chicory.runtime.Instance;
 import com.dylibso.chicory.runtime.Machine;
 import com.dylibso.chicory.wasm.Parser;
@@ -21,6 +22,7 @@ public final class Engine {
 
     private final Instance instance = Instance.builder(Module.WASM)
             .withMachineFactory(Module.MACHINE)
+            .withMemoryFactory(ByteArrayMemory::new)
             .build();
 
     public Engine() {
