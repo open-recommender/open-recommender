@@ -82,6 +82,7 @@
           "benchmarks/pctm.ts",
           "benchmarks/replay.ts",
           "portable/bench/http.ts",
+          "portable/bench/five/bench.mjs",
           "scripts/{migrate,snapshot,smoke,test-databases,test-migration}.ts",
           "tests/*.test.ts",
           "api/*.test.ts"

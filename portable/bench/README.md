@@ -37,3 +37,18 @@ node portable/bench/http.ts .tools/portable/fixture java -Xms128m -Xmx1g \
 ```
 
 The ratings archive SHA-256 was `a6898adb50b9ca05aa231689da44c217cb524e7ebd39d264c56e2832f2c54e20`. The native snapshot SHA-256 was `e288214c189673fc6df028da44221e3a8d11affe015be80fc03387e151fcad3f`.
+
+## Five embedded runtimes
+
+Use the MovieLens 1M fixture and Maven build above. From the repository root with the workspace dependencies installed, activate a Python 3.12 virtual environment and run:
+
+```sh
+pnpm build:engine
+pnpm build:core
+python -m pip install ./python
+bash portable/bench/five/run.sh
+```
+
+The runner writes temporary inputs, local builds and output under the fixture directory. Use a fresh fixture directory. [Results](five/results.json) contain five rows per client. Each row is p50, p95, p99 and total timed duration in nanoseconds for 300 sequential calls. Use the nearest rank within each round and the median of each column across rounds. One process per language runs one full warmup round before measurement. The timer covers the public scored API, including binding conversions. Input preparation, printing, model loading and reference checks are outside the timer. The report checks all ordered IDs and float32 scores including warmups. Run Python with assertions enabled.
+
+Apple M4 Pro, macOS ARM64, Rust 1.100.1 release, CPython 3.12.16, Node.js 26.15.0, Go 1.27.5 and OpenJDK 23.0.2. The model SHA-256 was `e288214c189673fc6df028da44221e3a8d11affe015be80fc03387e151fcad3f` and cases SHA-256 was `c7c16c84f3251670ee4a7dc0772f90744d81be9575d1a23afa865ae94a39ef60`.

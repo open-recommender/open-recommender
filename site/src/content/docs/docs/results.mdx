@@ -121,6 +121,26 @@ This test checks whether the engine implements the paper’s ranking method. We 
 
 [Amazon results](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/pctm-paper.json) · [Table 1 in the paper](https://arxiv.org/html/2608.19833v1)
 
+## Five embedded SDKs
+
+**All five bindings returned the same answers.** Across 7,500 measured calls, all ten IDs in order and their scores matched the Rust reference. We timed each public embedded API through the return of ten scored items.
+
+| Runtime | p50 (ms) | p95 (ms) | p99 (ms) |
+| ------- | -------: | -------: | -------: |
+| Rust    |    0.020 |    0.146 |    0.148 |
+| Python  |    0.022 |    0.149 |    0.152 |
+| Node.js |    0.028 |    0.185 |    0.198 |
+| Go      |    0.069 |    0.518 |    0.532 |
+| Java    |    0.408 |    3.460 |    3.565 |
+
+For example, 95% of Go calls finished within 0.518 ms. Rust and Python use native code. Node.js, Go and Java run Wasm. Timings include binding conversions and reflect these specific implementations.
+
+Each runtime loaded the same model trained on 1,000,209 MovieLens 1M ratings. Each round replayed 100 queries each with 1, 20 and 200 history items in identical order, excluding the same two films. On one Apple M4 Pro, each runtime warmed up with 300 calls and ran five rounds of 300 sequential calls. Columns show median round values for the times by which 50%, 95% and 99% of calls finished.
+
+Timings exclude loading, database access and HTTP. They cannot predict concurrent throughput. The HTTP test below uses a different dataset and request path.
+
+[Install a binding](../embedded/) · [Code and reproduction](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#five-embedded-runtimes) · [Per-round results](https://github.com/open-recommender/open-recommender/blob/main/portable/bench/five/results.json)
+
 ## TypeScript SDK
 
 We timed [SDK](../sdk/) calls from `recommend()` to receiving ten ranked IDs. With one request at a time, **95% finished within 0.64 ms**. Calling the same server directly with Node.js `fetch` gave similar results.
