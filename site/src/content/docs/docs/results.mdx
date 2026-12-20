@@ -146,6 +146,10 @@ After changing how Chicory stores Wasm memory, we reran Java on the same queries
 
 Java calls Rust directly through FFM on the native path. On JDK 23, p95 fell from 2.749 ms with Wasm to 0.168 ms with FFM. In a separate local HTTP test with eight requests in flight, a single engine handled 25,423 requests/s over short rounds of 300 requests. [Native measurements](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-native-execution)
 
+The figures above used JSON. In a fresh paired comparison, binary requests reduced p95 from 0.171 ms to 0.142 ms with identical rankings and scores.
+
+Over 15 minutes at a target of 2,000 calls/s, all 1.8 million results matched across 90 reloads. The first and last ten-second windows had p99 of 0.293 and 1.184 ms respectively. The slowest call took 69.175 ms. The cause of the slowdown is unknown. [Method and raw measurements](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-binary-requests-and-model-replacement)
+
 ## TypeScript SDK
 
 We timed [SDK](../sdk/) calls from `recommend()` to receiving ten ranked IDs. With one request at a time, **95% finished within 0.64 ms**. Calling the same server directly with Node.js `fetch` gave similar results.

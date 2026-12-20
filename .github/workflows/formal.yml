@@ -86,6 +86,7 @@ jobs:
           cargo kani setup
           kani --version | grep -Fx "Kani Rust Verifier $version (standalone)"
       - run: kani proofs/native.rs --exact --harness native_contract
+      - run: kani proofs/native.rs --exact --harness native_prefix
       - run: kani proofs/ranking.rs --exact --harness ranking_contract
       - name: Verify production bounds and snapshot contracts
         shell: bash

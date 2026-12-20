@@ -79,3 +79,5 @@ Streaming tests cover v1 byte equality, corruption and file creation. Kani check
 ### Java native boundary
 
 Kani checks the production operation and input-length guard and the signed length encoding in `portable/wasm/src/native_contract.rs` for all operation codes, native lengths and failure flags with a 64 MiB output bound. This proof assumes the configured size cap. It does not prove pointer validity, foreign memory ownership, JVM locking, or the Java decoder. Contract tests exercise independent models, concurrent replacement, corrupt snapshots, closing and calls after close on both backends.
+
+The native binary reader takes bounded UTF-8 slices from the input. Kani checks successful prefix lengths, remaining offsets and unchanged input after rejection for all requested sizes on slices of 0–16 bytes. Rust tests truncate a complete request at every offset, exercise invalid UTF-8 and return each output allocation once. These checks do not establish memory safety of the complete FFM boundary.

@@ -23,6 +23,8 @@ final class WasmBackend implements Backend {
         }
     }
 
+    public Backend empty() { return new WasmBackend(); }
+
     private int export(String name, long... parameters) {
         return (int) instance.export(name).apply(parameters)[0];
     }

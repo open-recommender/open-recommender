@@ -3,6 +3,7 @@ package io.github.openrecommender;
 import java.io.IOException;
 
 interface Backend {
+    Backend empty() throws IOException;
     byte[] call(int operation, byte[] input) throws IOException;
     default void close() {}
 

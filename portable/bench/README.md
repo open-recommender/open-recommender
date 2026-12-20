@@ -69,3 +69,36 @@ These A/B runs used compiled harness classes. The separate Java refresh in the f
 Build on JDK 22+ with Rust as described in the [Java guide](../README.md#java). Run `JAVA_BACKEND=native bash portable/bench/five/run.sh`. For HTTP replace `-Dopenrecommender.backend=wasm` with `--enable-native-access=ALL-UNNAMED -Dopenrecommender.backend=native`. Both benchmarks fail on startup if the requested backend is unavailable.
 
 On the same M4 Pro and JDK 23, median p95 was 0.168 ms for native calls and 2.749 ms in the earlier Wasm run. The [native rows](five/java-native.json) follow the same nanosecond schema. The [native HTTP run](java-native.ndjson) reached 25,423 requests/s with eight requests in flight and a p95 of 0.610 ms. Each round contains only 300 requests. The Wasm example serializes access to one instance. Native execution permits parallel readers on one model.
+
+### Java binary requests and model replacement
+
+The preceding native measurements used JSON. On the same M4 Pro with JDK 23 we compared commit `829de26` (base) with the binary Java adapter (current). Both call the same Rust PCTM implementation. Fit and snapshot formats are unchanged. The comparison includes Java input encoding, FFM, ranking and output decoding. It excludes HTTP.
+
+Four fresh JVMs per version ran in alternating order (JSON first in pairs one and three, binary first in pairs two and four). Each warmed up on 300 MovieLens 1M queries then replayed five rounds of 300. Ordered IDs and float score bits matched the reference for all calls. [Round data](five/java-comparison.json) gives p50, p95, p99 and total nanoseconds per round. The summary uses the median of each column.
+
+| Adapter |      p50 |       p95 |       p99 |
+| ------- | -------: | --------: | --------: |
+| JSON    | 35.04 µs | 171.29 µs | 186.31 µs |
+| Binary  | 22.71 µs | 141.54 µs | 147.65 µs |
+
+[Reload](five/Reload.java) counts completed recommendations from one busy reader during each of 20 snapshot loads after one warmup. Median reads increased from [2](five/reload-base.csv) to [2,862.5](five/reload-current.csv). The measurement includes the edges of the load window. Median load time increased from 17.93 to 19.62 ms. Readers keep using the previous model during preparation. The swap still waits for active readers and needs memory for both models.
+
+[Soak](five/Soak.java) ran four readers at a combined target of 2,000 calls/s for 15 minutes with 90 reloads. All 1,800,000 results matched the initial model. Across [90 ten-second windows](five/soak.csv), median window p99 was 1.154 ms. Window p99 rose from 0.293 to 1.184 ms. The slowest call took 69.175 ms. Measured from scheduled start, 323 calls finished over 10 ms late. Other work ran on the machine during part of the test. The cause of the slowdown remains unknown.
+
+Sampled RSS grew from 346 to 375 MiB. Used Java heap ranged from 44 to 116 MiB. JVM counters ended at 99 collections and 113 ms of GC time. These periodic samples cannot rule out leaks or capture every peak. The fixed arrival rate does not measure maximum throughput.
+
+To replay on macOS with JDK 23, first run `bash portable/bench/five/run.sh` from the repository root to prepare the fixture. For the baseline, build the previous JAR separately and put it first on the classpath.
+
+```sh
+cd .tools/portable/fixture
+j=../../../portable/java/target
+bench=../../../portable/bench/five
+cp="$j/open-recommender-1.0.0.jar:$(cat "$j/classpath")"
+run_java() {
+  java --enable-native-access=ALL-UNNAMED -Dopenrecommender.backend=native \
+    -Xms128m "-Xmx$1" -cp "$cp" "$bench/$2.java" "${@:3}"
+}
+run_java 1g Bench
+run_java 1g Reload
+run_java 512m Soak 90
+```
