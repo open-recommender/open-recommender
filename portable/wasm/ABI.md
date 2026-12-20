@@ -19,3 +19,5 @@ Pointers, lengths, operation IDs and status codes are Wasm i32 values. Lengths a
 A rejected fit or load leaves the prior model intact. Successful fit and load replace that model. The API has the same ID, profile and result limit rules as the native engine. Runtime traps, such as an allocation failure, are outside the status protocol. Recreate the instance after a trap.
 
 The byte transfer is tested against both runtimes. Existing PCTM proofs cover the Rust engine under their documented assumptions. They do not cover host memory, thread scheduling or runtime behavior.
+
+The native adapter also accepts operations 6 (load a file) and 7 (save to a new file). The input is a trusted local UTF-8 path. Success returns zero bytes. Native model bytes are bounded by the host and v1 field widths. File operations use buffered Rust streams and preserve the existing model on failed loads. Wasm has no filesystem access.

@@ -2,6 +2,9 @@
 const ITEM_FIELDS_SIZE: usize = 9;
 pub const MIN_ITEM_SIZE: usize = ITEM_FIELDS_SIZE + 1;
 const EDGE_SIZE: usize = 8;
+#[cfg(not(target_arch = "wasm32"))]
+pub const MAX_SIZE: usize = isize::MAX as usize;
+#[cfg(target_arch = "wasm32")]
 pub const MAX_SIZE: usize = 512 * 1024 * 1024;
 
 /// Include a complete row in the encoded length, or reject it before allocation.

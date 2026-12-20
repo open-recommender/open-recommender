@@ -54,33 +54,20 @@ impl Recommender {
     }
 
     fn save(&self, py: Python<'_>, path: std::path::PathBuf) -> PyResult<()> {
-        use std::io::{BufWriter, Write};
-        py.detach(move || {
-            let file = std::fs::File::create_new(&path)?;
-            let mut writer = BufWriter::new(file);
-            let result = self
-                .0
-                .write_to(&mut writer)
-                .map_err(PyValueError::new_err)
-                .and_then(|()| writer.flush().map_err(Into::into));
-            drop(writer);
-            if result.is_err() {
-                let _ = std::fs::remove_file(path);
-            }
-            result
-        })
+        py.detach(move || self.0.save(path)).map_err(Into::into)
     }
 
     #[staticmethod]
     fn load(py: Python<'_>, path: std::path::PathBuf) -> PyResult<Self> {
-        py.detach(move || {
-            let file = std::fs::File::open(path)?;
-            let length = usize::try_from(file.metadata()?.len())
-                .map_err(|_| PyValueError::new_err("snapshot too large"))?;
-            Pctm::read_from(std::io::BufReader::new(file), length)
-                .map(Self)
-                .map_err(PyValueError::new_err)
-        })
+        py.detach(move || Pctm::load(path))
+            .map(Self)
+            .map_err(|err| {
+                if err.kind() == std::io::ErrorKind::InvalidData {
+                    PyValueError::new_err(err.to_string())
+                } else {
+                    err.into()
+                }
+            })
     }
 
     fn serialize<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {

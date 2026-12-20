@@ -157,6 +157,12 @@ Rust fitted 25,000,095 ratings from 162,541 users in 4.25 seconds. Writing and s
 
 Each figure is the median of three runs. For all 3,300 queries per run, every top-ten ID, position and score bit matched. Store user histories separately. [Method and memory use](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#movielens-25m)
 
+### Native snapshots over 512 MiB
+
+We appended a copy of MovieLens 25M with distinct user and movie IDs to stress file size. This produced a 853.16 MiB model.
+
+Rust saved and synced it in 1.665 seconds and restored it in a new process in 574 ms, medians of three runs. All 3,300 rankings and score bits matched the trained model in each run. Native Rust, Python, Go and Java produced byte-identical snapshots. [Streaming and mmap comparison](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#native-snapshots-over-512-mib)
+
 ## TypeScript SDK
 
 We timed [SDK](../sdk/) calls from `recommend()` to receiving ten ranked IDs. With one request at a time, **95% finished within 0.64 ms**. Calling the same server directly with Node.js `fetch` gave similar results.

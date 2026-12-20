@@ -39,18 +39,15 @@ Run the embedded example from this repository with
 
 ## Save and restore
 
-The same portable, versioned binary works in Rust and Node.js. The byte API accepts snapshots up to 512 MiB. Prefer streaming file I/O for large models. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+The same portable, versioned binary works in Rust and Node.js. Use `save` and `load` for streaming files, or `write_to` and `read_from` for custom streams. Save to a fresh path before switching models. Native snapshots are bounded by available resources, address space and v1 field widths. Wasm retains a 512 MiB cap. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
 
 ```rust
 use recommender_engine::Pctm;
-use std::fs;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
-    let bytes = model.serialize()?;
-    fs::write("model.bin", &bytes)?;
-    let bytes = fs::read("model.bin")?;
-    let restored = Pctm::deserialize(&bytes)?;
+    model.save("model.bin")?;
+    let restored = Pctm::load("model.bin")?;
     println!("{:?}", restored.recommend(&["A"])?);
     Ok(())
 }

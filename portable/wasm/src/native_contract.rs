@@ -1,8 +1,11 @@
 const MAX_BYTES: usize = 64 << 20;
+#[cfg(target_arch = "wasm32")]
 const MAX_SNAPSHOT: usize = 512 << 20;
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_SNAPSHOT: usize = isize::MAX as usize;
 
 pub(super) fn valid_input(op: u32, len: usize) -> bool {
-    (1..=5).contains(&op) && len <= if op == 2 { MAX_SNAPSHOT } else { MAX_BYTES }
+    (1..=7).contains(&op) && len <= if op == 2 { MAX_SNAPSHOT } else { MAX_BYTES }
 }
 
 pub(super) fn valid_output(op: u32, len: usize) -> bool {

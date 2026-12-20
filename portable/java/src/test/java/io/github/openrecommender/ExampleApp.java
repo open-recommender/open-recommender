@@ -6,7 +6,6 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -22,7 +21,7 @@ public final class ExampleApp {
         if (model == null) {
             engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
         } else {
-            engine.load(Files.readAllBytes(Path.of(model)));
+            engine.loadFile(Path.of(model));
         }
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 128);

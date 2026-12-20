@@ -145,3 +145,22 @@ The OS cache was not flushed. File restore includes opening and validating the s
 With the same restore harness and alternating launch order, the previous reader (695bafb) took 308, 313, 311 and 314 ms. Reserving the validated row length took 288, 286, 289 and 291 ms. Median peak RSS fell from 571 to 522 MiB. This separate comparison ran alongside other tests.
 
 We also loaded the same bytes in each binding, saved a byte-identical copy and compared the same 3,300 rankings per backend. Single-process peak RSS during this check was 1.35 GiB for Python, 1.74 GiB for Node, 1.75 GiB for native Go, 3.05 GiB for Go Wasm, 1.89 GiB for Java FFM and 2.38 GiB for Java Wasm. Java ran with a 6 GiB heap ceiling. These observations include host buffers and runtime overhead. They are not minimum memory requirements. Prefer native execution for large snapshots.
+
+### Native snapshots over 512 MiB
+
+For a capacity test, append one copy of every MovieLens 25M history as a separate user with every item prefixed by `copy-`. The 50,000,190 events are synthetic expansion, not additional observations. Training uses the same profile and scoring. Use the build above and an unused directory per run.
+
+```sh
+bin=portable/wasm/target/release/examples/reference
+for run in 1 2 3; do
+  dir=".tools/double-$run"
+  /usr/bin/time -l "$bin" ml-25m/ratings.csv "$dir" double
+  /usr/bin/time -l "$bin" restore "$dir"
+done
+```
+
+[Three runs](five/native-snapshot.csv) produced an 894,600,289-byte v1 snapshot. File save including flush and sync took 1,665 ms and fresh-process restore took 574 ms (medians, Apple M4 Pro). The OS cache may have been warm. Restore peak RSS including query validation was 1.00 GiB. Median p95 for a 200-item history was 1.698 ms after training and 1.398 ms after file restore. Each run checked all 3,300 top-ten rankings and float32 score bits for byte and file restore.
+
+[Six paired runs](five/mapping.csv) alternated which reader went first. Each used a fresh process and the same immutable file. The mmap prototype opened a read-only mapping with memmap2 0.9.12, called `Pctm::deserialize` on the mapped slice, then dropped the mapping. The streaming reader used `Pctm::load`. Timers included opening, validation and decoding but excluded checking the 3,300 results. Median elapsed times were 592.5 ms for mmap and 589.0 ms for streaming. Median peak RSS including validation was 1.83 GiB and 1.00 GiB respectively. RSS includes file-backed pages. Neither path performs lazy ranking from disk. Streaming remains the default.
+
+We separately restored, re-saved and queried this file in native Python, Go and Java, once via file methods and once via byte arrays. All six output files matched byte for byte and each process matched all 3,300 responses. The Java file test used a 128 MiB heap with additional native memory outside the heap. Wasm retains its 512 MiB snapshot limit.

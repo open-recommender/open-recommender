@@ -2,6 +2,9 @@
 // Standalone Kani harnesses compile without the Rust 2021 prelude.
 use std::convert::{TryFrom, TryInto};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds platform or v1 format limits";
+#[cfg(target_arch = "wasm32")]
 pub(super) const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds 512 MiB";
 
 pub(super) fn append_u32(bytes: &mut Vec<u8>, value: usize) -> Result<(), &'static str> {

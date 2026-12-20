@@ -237,3 +237,9 @@ fn fuzz_snapshot_and_query_boundaries() -> Result<(), Box<dyn std::error::Error>
     assert!((1..10_000).contains(&accepted));
     Ok(())
 }
+
+#[test]
+fn native_file_length_above_wasm_limit_reaches_validation() {
+    let result = Pctm::read_from(&b"bad header"[..], (512 << 20) + 1);
+    assert_eq!(result.err().as_deref(), Some("invalid PCTM snapshot magic"));
+}
