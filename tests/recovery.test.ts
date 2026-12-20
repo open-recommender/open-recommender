@@ -126,3 +126,31 @@ await test(
     assert.deepEqual(await server.exit, [0, null])
   },
 )
+
+await test(
+  'readiness follows project availability without leaking details or charging usage',
+  { timeout: 15000 },
+  async (t) => {
+    const path = temporaryDatabase(t)
+    const { base, status } = await start(t, path)
+    const before = await status()
+    async function check(route: string, expected: number) {
+      const response = await fetch(base + route)
+      assert.equal(response.status, expected)
+      assert.equal(await response.text(), '')
+      assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    }
+    await check('/livez', 204)
+    await check('/readyz', 204)
+    assert.equal((await fetch(base + '/admin/status')).status, 401)
+    using db = new DatabaseSync(path)
+    db.exec('ALTER TABLE projects RENAME TO paused_projects')
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    await check('/readyz', 503)
+    await check('/livez', 204)
+    db.exec('ALTER TABLE paused_projects RENAME TO projects')
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    await check('/readyz', 204)
+    assert.deepEqual(await status(), before)
+  },
+)

@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { timingSafeEqual } from 'hono/utils/buffer'
 import * as input from './input.ts'
@@ -13,6 +13,7 @@ interface Local {
   store: Store
   apiKey: string
   adminKey?: string
+  middleware?: MiddlewareHandler
 }
 
 type Authenticate = (token: string) => Access | undefined | Promise<Access | undefined>
@@ -54,6 +55,10 @@ export function createApp(options: Options) {
     c.set('requestId', crypto.randomUUID())
     c.header('X-Content-Type-Options', 'nosniff')
     c.header('Cache-Control', 'private, no-store')
+    await next()
+  })
+  if ('middleware' in options) app.use('*', options.middleware)
+  app.use('*', async (c, next) => {
     const authorization = c.req.header('Authorization')
     const token = authorization?.replace(/^Bearer +/i, '')
     if (!token || token === authorization || !tokenPattern.test(token))

@@ -132,6 +132,8 @@ docker run --rm -d --name open-recommender \
 
 Keep both keys private. Use the [API guide](https://open-recommender.github.io/open-recommender/api/) to send events and request recommendations. Stop the server with `docker stop open-recommender`. The `recommender` volume keeps your database.
 
+Use `GET /livez` to check the process and `GET /readyz` to route traffic. Both return an empty 204 on success and require no key. Set `MAX_IN_FLIGHT` per instance (default 1024) after load testing. See the [operations guide](https://open-recommender.github.io/open-recommender/operations/) for overload and recovery.
+
 ### Install the TypeScript SDK
 
 Follow the [SDK walkthrough](https://open-recommender.github.io/open-recommender/sdk/) to build the package from source, record a watch and check the returned IDs. Keep both keys out of browser code.

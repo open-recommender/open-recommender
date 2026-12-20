@@ -245,6 +245,7 @@ export function openHttpSqlite(options: Options) {
 
   return {
     ...store,
+    ready: () => db.get(sql`SELECT 1 FROM projects WHERE id=${project.id}`) !== undefined,
     recommend(query: Query, now: number) {
       const reply = Promise.withResolvers<Recommendation>()
       pending.push({ query, now, reply })

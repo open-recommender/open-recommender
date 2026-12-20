@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { operations } from './api/operations.ts'
 import { listen } from './api/listen.ts'
 import { createApp } from './api/app.ts'
 import { openHttpSqlite } from './api/sqlite.ts'
@@ -36,7 +37,9 @@ async function openStore() {
 }
 const store = await openStore()
 const jobs = url === undefined && path === ':memory:' ? store : training(path, url)
+const ops = operations(store.ready, Number(process.env['MAX_IN_FLIGHT'] ?? 1024))
 const app = createApp({
+  middleware: ops.middleware,
   store: { ...store, train: (now) => jobs.train(now) },
   apiKey,
   ...(adminKey === undefined ? {} : { adminKey }),
@@ -63,6 +66,13 @@ const timer = setInterval(() => {
 timer.unref()
 
 const server = listen(app, hostname, port)
+function report() {
+  const summary = ops.snapshot()
+  if (summary.completed || summary.active || summary.rejected || summary.unready)
+    process.stdout.write(JSON.stringify(summary) + '\n')
+}
+const reporting = setInterval(report, 60_000)
+reporting.unref()
 server.once('listening', () => {
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Missing TCP address')
@@ -82,6 +92,13 @@ function stop() {
   if (stopping) return
   stopping = true
   clearInterval(timer)
+  clearInterval(reporting)
+  const idle = ops.drain()
+  const force = setTimeout(() => {
+    process.stderr.write('Shutdown deadline exceeded. Pending requests may need retry.\n')
+    process.exit(1)
+  }, 9500)
+  force.unref()
   // An incomplete HTTP request must not keep the process open indefinitely.
   const deadline = setTimeout(() => {
     if ('closeAllConnections' in server) server.closeAllConnections()
@@ -89,10 +106,16 @@ function stop() {
   deadline.unref()
   server.close(() => {
     clearTimeout(deadline)
-    void closeStorage().catch(() => {
-      process.stderr.write('Could not finish server shutdown.\n')
-      process.exitCode = 1
-    })
+    void idle
+      .then(closeStorage)
+      .catch(() => {
+        process.stderr.write('Could not finish server shutdown.\n')
+        process.exitCode = 1
+      })
+      .finally(() => {
+        report()
+        clearTimeout(force)
+      })
   })
 }
 process.on('SIGTERM', stop)
