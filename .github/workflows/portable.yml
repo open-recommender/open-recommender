@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   native:
+    name: Build ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
@@ -121,6 +122,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   verify-jar:
+    name: Verify JAR on ${{ matrix.runner }}
     needs: portable
     strategy:
       fail-fast: false
