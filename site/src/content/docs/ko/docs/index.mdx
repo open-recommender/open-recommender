@@ -7,10 +7,10 @@ import Quality from '../../docs/_Quality.astro'
 import PlayDemo from '../../docs/_Play.tsx'
 import { LinkButton } from 'starlight-theme-black/components'
 
-내 앱에 추천을 붙여 보세요. **Node.js·Python·Rust·Go·Java**에서 앱 안에 모델을 로드하고 사용자 이력으로 다음 항목을 추천할 수 있습니다.
+사용자가 선택한 순서로 다음 항목을 추천하세요. 내 앱에서 바로 실행할 수 있습니다.
 
 <LinkButton href="./embedded/" icon="right-arrow">
-  <span data-sdk-name>TypeScript / Node.js</span>로 시작하기
+  <span data-sdk-name>TypeScript / Node.js</span> 시작하기
 </LinkButton>
 
 [Docker로 HTTP 서버 실행하기](#로컬에서-실행하기) · [도입 여부 판단하기](#지금-도입해도-될까요)
@@ -57,15 +57,15 @@ import { LinkButton } from 'starlight-theme-black/components'
 | 음악        | 곡 A 재생 → 곡 B 재생               | 다음에 들을 새 곡 |
 | 동영상      | 도시 정원 시청 → 새싹 키우기 시청   | 다음에 볼 영상    |
 
-표의 이름 대신 앱에서 쓰는 ID를 전달합니다. [Python으로 상품 추천 해보기](./python/#상품-추천-실험) · [PCTM이 순서를 활용하는 방법](./ranking/)
+표의 이름 대신 앱에서 쓰는 ID를 전달합니다. [PCTM이 순서를 활용하는 방법](./ranking/)
 
 ## 내 앱에 넣으려면?
 
 앱에 사용자별 이력이 이미 있다면 **내장 엔진**에 항목 ID를 오래된 순서대로 전달하세요. **HTTP 서버**는 구매·열람·시청 등의 이벤트를 저장하고 추천할 항목 ID를 순서대로 반환합니다. 아래 실습은 영상 시청을 예로 듭니다. API 안내에서 [상품 구매 예제](./api/#상품-구매-예제)도 볼 수 있습니다.
 
 - **AI와 함께 앱을 만들고 있다면** [요청문을 복사하세요](#ai-코딩-도구로-시작하기).
-- **직접 서버를 실행하려면** [로컬 실습](#로컬에서-실행하기)에서 가짜 기록으로 추천 순위를 바꿔 보세요. [TypeScript](./sdk/)와 [HTTP API](./api/)로 연결할 수 있습니다.
-- **앱에서 직접 순위를 계산하려면** [Node.js·Python·Rust·Go·Java 안내](./embedded/)를 따라 별도 추천 서버 없이 계산할 수 있습니다.
+- **직접 서버를 실행하려면** [로컬 실습](#로컬에서-실행하기)에서 가짜 기록으로 추천 순위를 바꿔 보세요. [HTTP API](./api/)로 연결할 수 있습니다.
+- **앱에서 직접 순위를 계산하려면** [내장형 SDK 안내](./embedded/)를 따라 별도 추천 서버 없이 계산할 수 있습니다.
 
 ## AI 코딩 도구로 시작하기
 
@@ -85,7 +85,7 @@ https://open-recommender.github.io/open-recommender/ko/training/
 5. 추천이 비면 목록을 숨겨 줘. 실행·확인·종료 방법을 알려 줘. 외부 배포는 하지 마.
 ```
 
-**성공 기준**은 같은 시청자에게 보이는 순서가 **B → C**에서 **C → B**로 바뀌고, 이미 본 A가 다시 나오지 않는 것입니다. [실제 앱에 연결할 때 바꿀 부분](./integration/)도 확인하세요.
+**성공 기준**은 같은 시청자에게 보이는 순서가 **B → C**에서 **C → B**로 바뀌고, 이미 본 A가 다시 나오지 않는 것입니다. [실제 앱에 연결할 때 바꿀 부분](./api/)도 확인하세요.
 
 ## 로컬에서 실행하기
 
@@ -101,4 +101,4 @@ git clone --depth 1 https://github.com/open-recommender/open-recommender.git && 
   첫 모델 학습하기
 </LinkButton>
 
-이미 서버가 있다면 [매일 새 기록 넣기](./training/#매일-쌓이는-데이터로-학습하려면) · [앱에 연결하기](./integration/) · [문제 해결](./troubleshooting/)
+이미 서버가 있다면 [매일 새 기록 넣기](./training/#매일-쌓이는-데이터로-학습하려면) · [앱에 연결하기](./api/) · [문제 해결](./troubleshooting/)

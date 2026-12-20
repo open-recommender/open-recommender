@@ -1,20 +1,12 @@
 ---
 title: 추천 엔진 내장하기
-description: Node.js, Python, Rust, Go, Java 앱에서 이력으로 모델을 학습하고 추천을 받으세요.
+description: 앱에서 모델을 학습하고 추천을 받은 뒤 모델을 저장하고 다시 불러옵니다.
 ---
 
 import Install from '../../docs/_Install.astro'
 import Scale from '../../docs/_Scale.astro'
 
-내장 엔진은 사람별로 정리한 선택 기록을 받아 다음에 선택할 만한 항목의 ID를 순서대로 돌려줍니다. 쇼핑몰이라면 A·B·C에 상품 ID를, 뉴스 앱이라면 기사 ID를 넣으세요. 아래 예제는 영상 ID를 사용합니다. 앱에서 기록을 저장하고 재학습 시점을 정합니다.
-
-[5개 언어 내장형 SDK 응답 시간 비교](../results/#내장형-sdk-5종-비교)
-
-[모델 학습하기 · 데이터 준비부터 추천 결과 확인까지](../training/)
-
-시청 기록을 저장하고 HTTP로 추천을 제공하려면 [서버](../#로컬에서-실행하기)와 [TypeScript SDK](../sdk/)를 사용하세요.
-
-**<span data-sdk-name>TypeScript / Node.js</span>** · 화면 상단의 SDK 아이콘으로 언어를 변경하세요.
+**<span data-sdk-name>TypeScript / Node.js</span>** · 별도 서버 없이 실행합니다. 아래 예제의 영상 ID를 상품이나 기사 ID로 바꿔도 됩니다.
 
 ## 설치하기
 
@@ -214,7 +206,7 @@ class Demo {
 
 아래 예제를 `restore.mjs`로 저장하고 `node restore.mjs`를 실행하세요. `model.bin`에 모델을 저장했다가 다시 불러와 같은 추천 결과를 출력합니다.
 
-모델은 Node.js, Python, Rust에서 함께 쓸 수 있는 버전이 지정된 바이너리로 저장할 수 있습니다. 바이트 배열은 64 MiB까지, 파일은 512 MiB까지 지원합니다. Node.js와 Python에서는 새 경로에 `model.save(path)`로 저장합니다. Node.js는 `await Recommender.load(path)`, Python은 `Recommender.load(path)`로 읽습니다. Rust에서는 `write_to`와 `read_from`을 사용하세요. SHA-256 체크섬으로 무결성을 확인합니다. 체크섬은 출처를 인증하지 않으므로 신뢰할 수 있는 파일만 역직렬화하세요. 바이너리에는 시청자별 시청 기록이 포함되지 않습니다. 추천과 재학습에 필요한 기록은 별도로 보관하세요.
+바이트 배열은 64 MiB까지, 파일은 512 MiB까지 지원합니다. 새 경로에 저장하고 신뢰할 수 있는 파일만 불러오세요. 체크섬은 손상 여부만 확인합니다. 사용자 이력은 별도로 보관하세요.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'
@@ -328,3 +320,9 @@ Apple M4 Pro와 Node 26.15에서 가상 영상을 10편씩 묶어 학습했습�
 [버전별 실험 방법](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) · [측정 결과](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/scale.json)
 
 </div>
+
+[5개 언어 내장형 SDK 응답 시간 비교](../results/#내장형-sdk-5종-비교)
+
+[모델 학습하기 · 데이터 준비부터 추천 결과 확인까지](../training/)
+
+시청 기록을 저장하고 HTTP로 추천을 제공하려면 [서버](../#로컬에서-실행하기)와 [HTTP API](../api/)를 사용하세요.

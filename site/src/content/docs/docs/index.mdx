@@ -7,7 +7,7 @@ import Quality from './_Quality.astro'
 import PlayDemo from './_Play.tsx'
 import { LinkButton } from 'starlight-theme-black/components'
 
-Add recommendations inside your app. Load a model and rank the next items from a user's history in **Node.js, Python, Rust, Go or Java**.
+Recommend the next item from a user’s recent choices directly inside your app.
 
 <LinkButton href="./embedded/" icon="right-arrow">
   Start with <span data-sdk-name>TypeScript / Node.js</span>
@@ -57,15 +57,15 @@ Pick **one action to predict**. A store that trains on product clicks predicts t
 | Music     | Played track A → played track B                    | Next new track to play |
 | Video     | Watched City garden → watched Seedlings            | Next video to watch    |
 
-Use the IDs from your catalog in place of the names above. [Try product recommendations in Python](./python/#try-product-recommendations) · [How PCTM uses order](./ranking/)
+Use the IDs from your catalog in place of the names above. [How PCTM uses order](./ranking/)
 
 ## Choose a starting point
 
 Use the **embedded engine** if your app already stores one ordered history per person. Use the **HTTP server** to store events for purchases, reads, plays or other actions and request a ranked list of item IDs. The walkthrough below uses video plays. The API guide also has a [product purchase example](./api/#product-purchase-example).
 
 - **Building with an AI assistant?** [Copy the prompt](#start-with-an-ai-coding-assistant).
-- **Want to run the server yourself?** [Try the local walkthrough](#run-locally) with fictional viewers, then connect via [TypeScript](./sdk/) or [HTTP](./api/).
-- **Want to rank items in your app?** Run the engine inside [Node.js, Python, Rust, Go or Java](./embedded/) without running a recommendation server.
+- **Want to run the server yourself?** [Try the local walkthrough](#run-locally) with fictional viewers, then connect via [HTTP](./api/).
+- **Want to rank items in your app?** Use [the embedded SDK](./embedded/) without running a recommendation server.
 
 ## Start with an AI coding assistant
 
@@ -84,7 +84,7 @@ Read https://open-recommender.github.io/open-recommender/training/ and the API g
 5. Hide the row if results are empty. Explain how to start, check and stop the demo. Do not deploy.
 ```
 
-**Check the result.** The same viewer should see **B → C** change to **C → B**. A should stay hidden. [Connect the row to your own catalog](./integration/) when the demo works.
+**Check the result.** The same viewer should see **B → C** change to **C → B**. A should stay hidden. [Connect the row to your own catalog](./api/) when the demo works.
 
 ## Run locally
 
@@ -100,4 +100,4 @@ Already cloned the project? Run `bash scripts/quickstart.sh` from its root. Look
   Train your first model
 </LinkButton>
 
-Already running a server? [Send daily updates](./training/#train-on-a-daily-stream-of-data) · [Connect your app](./integration/) · [Troubleshoot](./troubleshooting/)
+Already running a server? [Send daily updates](./training/#train-on-a-daily-stream-of-data) · [Connect your app](./api/) · [Troubleshoot](./troubleshooting/)

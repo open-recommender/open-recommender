@@ -87,7 +87,7 @@ Give each interaction an `eventId` unique within the project, including repeat i
 
 `POST /v1/recommendations`
 
-Request up to 10 videos for `u7` using either curl or Node.js. Run just one example to match the usage counts below.
+Request up to ten videos for `u7`.
 
 <Tabs>
 <TabItem label="curl">
@@ -97,27 +97,6 @@ curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"userId":"u7","limit":10}'
-```
-
-</TabItem>
-<TabItem label="Node.js">
-
-Paste the whole block into the same shell with Node.js 26 installed. It uses the built-in `fetch` API.
-
-```sh
-node --input-type=module <<'JS'
-const apiKey = process.env.API_KEY
-if (!apiKey) throw new Error('Set API_KEY in the server environment')
-const response = await fetch('http://127.0.0.1:8787/v1/recommendations', {
-  method: 'POST',
-  headers: {
-    Authorization: `Bearer ${apiKey}`,
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({ userId: 'u7', limit: 10 }),
-})
-console.log(response.status, await response.json())
-JS
 ```
 
 </TabItem>
@@ -151,7 +130,11 @@ Use `strategy` to see how the server chose the results. `modelVersion` identifie
 - **`popular` or `seed`** — Without a model or history, the server ranks items by seven-day popularity and fills remaining slots from the starter list. The first item determines `strategy`.
 - **`empty`** — When the chosen method has no eligible items, `items` is `[]`.
 
+<div data-sdk="node">
+
 In the [TypeScript SDK](../sdk/), `track()` returns `{ eventId, duplicate }` and `recommend()` returns only the item IDs. Use HTTP directly for ranking details and admin operations.
+
+</div>
 
 ## Admin operations
 
