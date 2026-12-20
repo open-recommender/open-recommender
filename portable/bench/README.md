@@ -74,7 +74,7 @@ On the same M4 Pro and JDK 23, median p95 was 0.168 ms for native calls and 2.74
 
 The preceding native measurements used JSON. On the same M4 Pro with JDK 23 we compared commit `829de26` (base) with the binary Java adapter (current). Both call the same Rust PCTM implementation. Fit and snapshot formats are unchanged. The comparison includes Java input encoding, FFM, ranking and output decoding. It excludes HTTP.
 
-Four fresh JVMs per version ran in alternating order (AB, BA, AB, BA). Each warmed up on 300 MovieLens 1M queries then replayed five rounds of 300. Ordered IDs and float score bits matched the reference for all calls. [Round data](five/java-comparison.json) gives p50, p95, p99 and total nanoseconds per round. The summary uses the median of each column.
+Four fresh JVMs per version ran in alternating order (JSON first in pairs one and three, binary first in pairs two and four). Each warmed up on 300 MovieLens 1M queries then replayed five rounds of 300. Ordered IDs and float score bits matched the reference for all calls. [Round data](five/java-comparison.json) gives p50, p95, p99 and total nanoseconds per round. The summary uses the median of each column.
 
 | Adapter |      p50 |       p95 |       p99 |
 | ------- | -------: | --------: | --------: |
