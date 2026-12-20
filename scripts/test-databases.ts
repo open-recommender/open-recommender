@@ -27,6 +27,7 @@ async function connect(
   const url = process.env['TEST_DATABASE_URL']
   assert.ok(url, 'TEST_DATABASE_URL is required')
   const store = await openNetwork({ url, engine, projectId: `${run}-${projectId}`, ...options })
+  assert.equal(await store.ready(), true)
   let active: Network | undefined = store
   async function close() {
     const current = active

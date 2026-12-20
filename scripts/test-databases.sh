@@ -23,7 +23,7 @@ check_server() {
   server=$(docker run --pull never --detach --network "container:$container" \
     -e DATABASE_URL -e API_KEY -e ADMIN_KEY "${DATABASE_TEST_IMAGE:-open-recommender:local}")
   for attempt in {1..90}; do
-    if curl -s -o /dev/null "$BASE_URL/"; then
+    if curl -fs --max-time 3 -o /dev/null "$BASE_URL/readyz"; then
       node scripts/smoke.ts "$action" retries
       docker rm -fv "$server" >/dev/null
       server=

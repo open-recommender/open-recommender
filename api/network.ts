@@ -294,6 +294,10 @@ export async function openNetwork({ url, engine, projectId = 'default', limits =
   } satisfies Store
   return {
     ...store,
+    async ready() {
+      const rows = await db.execute(sql`SELECT 1 FROM reco_projects WHERE id=${id}`, 'objects')
+      return rows.length === 1
+    },
     close: async () => {
       await close()
       cache.clear()

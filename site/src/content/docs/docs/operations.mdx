@@ -20,18 +20,41 @@ A self-hosted OpenRecommender server stores one project’s watches and recommen
 
 ## Server settings
 
-| Variable       | Default                                                                | Purpose                                                      |
-| -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `API_KEY`      | Required                                                               | Record watches and request recommendations from your backend |
-| `ADMIN_KEY`    | Unset                                                                  | Enable management requests with a separate key               |
-| `DATABASE_URL` | Unset                                                                  | Connection URL for PostgreSQL, MySQL or MariaDB              |
-| `DB_PATH`      | `/data/recommender.sqlite` in Docker, `recommender.sqlite` on the host | SQLite database file when `DATABASE_URL` is unset            |
-| `HOST`         | `0.0.0.0` in Docker, `127.0.0.1` on the host                           | Server bind address                                          |
-| `PORT`         | `8787`                                                                 | Server port inside the container or on the host              |
+| Variable        | Default                                                                | Purpose                                                      |
+| --------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `API_KEY`       | Required                                                               | Record watches and request recommendations from your backend |
+| `ADMIN_KEY`     | Unset                                                                  | Enable management requests with a separate key               |
+| `DATABASE_URL`  | Unset                                                                  | Connection URL for PostgreSQL, MySQL or MariaDB              |
+| `DB_PATH`       | `/data/recommender.sqlite` in Docker, `recommender.sqlite` on the host | SQLite database file when `DATABASE_URL` is unset            |
+| `HOST`          | `0.0.0.0` in Docker, `127.0.0.1` on the host                           | Server bind address                                          |
+| `PORT`          | `8787`                                                                 | Server port inside the container or on the host              |
+| `MAX_IN_FLIGHT` | `1024`                                                                 | Maximum concurrent HTTP handlers per process                 |
 
 Generate independent random keys. Store them in a secret manager. Keep them out of client code, Git and logs. To rotate a key in Docker, recreate the container with the new keys and the existing storage settings. A database restore leaves the environment keys unchanged.
 
 Before accepting remote traffic, terminate HTTPS at a reverse proxy, restrict access to `/admin/` and set request limits. The default server tracks usage without a monthly quota. Monitor disk space and request latency during training. The server runs maintenance at startup and hourly.
+
+## Service health and recovery
+
+The self-hosted server exposes two unauthenticated, empty responses. Restrict access to monitoring clients at the external proxy.
+
+| Check           | Path          | Meaning                                                               |
+| --------------- | ------------- | --------------------------------------------------------------------- |
+| Process         | `GET /livez`  | 204 when the HTTP server responds.                                    |
+| Traffic routing | `GET /readyz` | 204 when the project row is readable. 503 on failure or during drain. |
+
+```sh
+curl -i http://127.0.0.1:8787/livez
+curl -i http://127.0.0.1:8787/readyz
+```
+
+Docker checks readiness every 30 seconds. Concurrent probes share a read and reuse its result for one second. A read that takes over a second fails the probe. Further probes report failure until that database operation settles. Readiness does not check write access or model quality.
+
+- **Live but unready.** Stop routing traffic to that instance. Check database connectivity, the project row and pool saturation. Restore traffic after readiness recovers. Restarting every replica together can overload the database.
+- **503 with `Retry-After: 1`.** The instance is draining or at its concurrency limit. Wait at least one second and stagger retries. Preserve the request body and the event's `eventId` or recommendation's `Idempotency-Key`. Also limit connections and request duration at the proxy.
+- **Rolling restart.** Remove the instance from the load balancer before sending `SIGTERM`. Remaining connections close after eight seconds. At 9.5 seconds the process exits with code 1 if cleanup or training is still pending. Allow at least 15 seconds of termination grace. A write whose response was lost might already have committed.
+
+The server prints a JSON HTTP summary to stdout each active minute and on normal shutdown for the remaining interval. The `completed` count includes `clientErrors` and `serverErrors`. Admission failures (`rejected`) and failed readiness probes (`unready`) are separate. Check in-flight work (`active`, `peak`), calls taking about a second or more (`slow`) and longest handler time (`maxMs`). Investigate sustained `serverErrors` or `rejected` alongside database latency.
 
 ## Use PostgreSQL, MySQL or MariaDB
 

@@ -50,4 +50,6 @@ ENV HOST=0.0.0.0 DB_PATH=/data/recommender.sqlite
 USER node
 VOLUME ["/data"]
 EXPOSE 8787
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/readyz',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.status===204?0:1),()=>process.exit(1))"]
 CMD ["node","server.ts"]
