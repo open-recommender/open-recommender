@@ -23,12 +23,16 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.Reco
 
 ## Java
 
-The Java library targets JDK 17 or later and uses the Chicory runtime compiler. Build the JAR with Maven. It contains the WASM resource. Resolve its JVM dependencies through the accompanying POM.
+Use JDK 17+ and Maven. Maven running on JDK 22+ with Rust 1.100.1 on Linux or macOS (arm64 or x86-64) bundles a native library for the build host with the Wasm fallback. Use a clean build when changing platforms or profiles. To skip Rust run `mvn clean install -DwasmOnly`.
+
+On JDK 22+ with a matching library and native access, an engine supports concurrent reads. Fit and load take an exclusive lock. Close the engine at shutdown. The JVM must be able to load native code from a private temporary directory. Native models use memory outside the Java heap. Grant native access only to trusted code on the classpath.
+
+Check `engine.isNative()`. Default `auto` falls back to Wasm at startup if native execution is unavailable. Set `-Dopenrecommender.backend=native` to require native execution or `-Dopenrecommender.backend=wasm` to force Wasm. JDK 17–21 use Wasm in auto mode.
 
 ```sh
 cd portable/java
-mvn install dependency:build-classpath -Dmdep.outputFile=target/classpath
-java -cp "target/test-classes:target/open-recommender-1.0.0.jar:$(cat target/classpath)" \
+mvn clean install dependency:build-classpath -Dmdep.outputFile=target/classpath
+java --enable-native-access=ALL-UNNAMED -cp "target/test-classes:target/open-recommender-1.0.0.jar:$(cat target/classpath)" \
   io.github.openrecommender.ExampleApp
 ```
 

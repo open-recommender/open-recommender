@@ -24,5 +24,5 @@ target/release/bench >Rust.txt
 python "$src/bench.py" >Python.txt
 node "$src/bench.mjs" >Node.txt
 ./go-bench >Go.txt
-java -Xms128m -Xmx1g -cp "$java/classes:$(cat "$java/classpath")" "$src/Bench.java" >Java.txt
+java --enable-native-access=ALL-UNNAMED "-Dopenrecommender.backend=${JAVA_BACKEND:-wasm}" -Xms128m -Xmx1g -cp "$java/classes:$(cat "$java/classpath")" "$src/Bench.java" >Java.txt
 python "$src/report.py" report

@@ -430,6 +430,7 @@
     "proofs/codec.rs::snapshot_edges",
     "proofs/codec.rs::truncated_word",
     "proofs/codec.rs::word_round_trip",
+    "proofs/native.rs::native_contract",
     "proofs/order.rs::dense_top",
     "proofs/order.rs::score_order",
     "proofs/ranking.rs::ranking_contract",

@@ -1,33 +1,51 @@
 package io.github.openrecommender;
 
-import com.dylibso.chicory.compiler.MachineFactoryCompiler;
-import com.dylibso.chicory.runtime.ByteArrayMemory;
-import com.dylibso.chicory.runtime.Instance;
-import com.dylibso.chicory.runtime.Machine;
-import com.dylibso.chicory.wasm.Parser;
-import com.dylibso.chicory.wasm.WasmModule;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
+import java.lang.ref.Reference;
 import java.util.List;
-import java.util.function.Function;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
-/** One in-process model. Calls that access WASM memory are serialized per instance. */
-public final class Engine {
-    private static final int MAX_BYTES = 64 * 1024 * 1024;
+/** One replaceable model. Close it to release native memory promptly. */
+public final class Engine implements AutoCloseable {
+    static final int MAX_BYTES = 64 * 1024 * 1024;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<Item>> ITEMS = new TypeReference<>() {};
 
-    private final Instance instance = Instance.builder(Module.WASM)
-            .withMachineFactory(Module.MACHINE)
-            .withMemoryFactory(ByteArrayMemory::new)
-            .build();
+    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
+    private Backend backend = Backend.open();
 
-    public Engine() {
-        if (export("abi_version") != 1) {
-            throw new IllegalStateException("Unsupported PCTM WASM ABI");
+    public boolean isNative() {
+        lock.readLock().lock();
+        try {
+            return backend != null && !(backend instanceof WasmBackend);
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    @Override
+    public void close() {
+        lock.writeLock().lock();
+        try {
+            if (backend != null) backend.close();
+            backend = null;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    private byte[] call(int operation, byte[] input) throws IOException {
+        if (input.length > MAX_BYTES) throw new IOException("PCTM input exceeds 64 MiB");
+        var guard = operation <= 2 ? lock.writeLock() : lock.readLock();
+        guard.lock();
+        try {
+            if (backend == null) throw new IOException("Engine closed");
+            return backend.call(operation, input);
+        } finally {
+            Reference.reachabilityFence(backend);
+            guard.unlock();
         }
     }
 
@@ -64,45 +82,5 @@ public final class Engine {
     public List<Item> recommend(List<String> history, int limit, List<String> excluded)
             throws IOException {
         return JSON.readValue(call(4, JSON.writeValueAsBytes(new Query(history, excluded, limit))), ITEMS);
-    }
-
-    private int export(String name, long... parameters) {
-        return (int) instance.export(name).apply(parameters)[0];
-    }
-
-    private synchronized byte[] call(int operation, byte[] input) throws IOException {
-        if (input.length > MAX_BYTES) {
-            throw new IOException("PCTM input exceeds 64 MiB");
-        }
-        int offset = export("input_buffer", input.length);
-        if (input.length != 0) {
-            instance.memory().write(offset, input);
-        }
-        int status = export("execute", operation);
-        int length = export("output_size");
-        if (length < 0 || length > MAX_BYTES) {
-            throw new IOException("Invalid PCTM output size");
-        }
-        byte[] output = instance.memory().readBytes(export("output_buffer"), length);
-        if (status != 0) {
-            throw new IOException("PCTM: " + new String(output, StandardCharsets.UTF_8));
-        }
-        return output;
-    }
-
-    private static final class Module {
-        private static final WasmModule WASM = read();
-        private static final Function<Instance, Machine> MACHINE = MachineFactoryCompiler.builder(WASM).compile();
-
-        private static WasmModule read() {
-            try (var resource = Engine.class.getResourceAsStream("/pctm.wasm")) {
-                if (resource == null) {
-                    throw new IllegalStateException("Missing PCTM WASM resource");
-                }
-                return Parser.parse(resource);
-            } catch (IOException error) {
-                throw new UncheckedIOException(error);
-            }
-        }
     }
 }

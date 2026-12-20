@@ -95,16 +95,18 @@ fn dispatch(operation: u32, input: &[u8], model: &mut Option<Pctm>) -> Result<Ve
             *model = Some(Pctm::deserialize(input)?);
             Ok(Vec::new())
         }
-        3 => model
-            .as_ref()
-            .ok_or("load or fit a model first")?
-            .serialize(),
+        _ => read(operation, input, model.as_ref()),
+    }
+}
+
+fn read(operation: u32, input: &[u8], model: Option<&Pctm>) -> Result<Vec<u8>, String> {
+    match operation {
+        3 => model.ok_or("load or fit a model first")?.serialize(),
         4 => {
             let query: Query = serde_json::from_slice(input).map_err(|error| error.to_string())?;
             let history: Vec<_> = query.history.iter().map(String::as_str).collect();
             let excluded: Vec<_> = query.excluded.iter().map(String::as_str).collect();
             let items: Vec<_> = model
-                .as_ref()
                 .ok_or("load or fit a model first")?
                 .recommend_with(&history, &excluded, query.limit)
                 .map_err(|e| e.to_string())?
@@ -119,3 +121,6 @@ fn dispatch(operation: u32, input: &[u8], model: &mut Option<Pctm>) -> Result<Ve
         _ => Err("unknown operation".into()),
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+mod native;

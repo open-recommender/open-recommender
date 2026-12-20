@@ -37,3 +37,17 @@ jobs:
       - run: sh portable/check.sh
       - run: sh portable/build-wasm.sh
       - run: sh portable/check.sh
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Compare packaged native and Wasm engines
+        working-directory: portable/java
+        run: |
+          mvn -B clean package dependency:build-classpath -Dmdep.outputFile=target/classpath
+          cp="target/test-classes:target/open-recommender-1.0.0.jar:$(cat target/classpath)"
+          for backend in native wasm; do
+            java --enable-native-access=ALL-UNNAMED "-Dopenrecommender.backend=$backend" -cp "$cp" io.github.openrecommender.ContractCheck "$RUNNER_TEMP/$backend.pctm" "$backend"
+          done
+          cmp "$RUNNER_TEMP/native.pctm" "$RUNNER_TEMP/wasm.pctm"
+          java --illegal-native-access=deny -cp "$cp" io.github.openrecommender.ContractCheck "$RUNNER_TEMP/denied.pctm" wasm
