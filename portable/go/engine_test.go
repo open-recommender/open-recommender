@@ -3,6 +3,7 @@ package recommender
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"testing"
@@ -36,6 +37,19 @@ func TestEngine(t *testing.T) {
 	snapshot, err := engine.Save(ctx)
 	if err != nil {
 		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "모델.pctm")
+	if err := engine.SaveFile(ctx, path); err != nil {
+		t.Fatal(err)
+	}
+	if engine.SaveFile(ctx, path) == nil {
+		t.Fatal("overwrote existing snapshot")
+	}
+	if err := engine.LoadFile(ctx, path); err != nil {
+		t.Fatal(err)
+	}
+	if engine.LoadFile(ctx, path+".missing") == nil {
+		t.Fatal("loaded missing file")
 	}
 	if path := os.Getenv("PCTM_TEST_SNAPSHOT"); path != "" {
 		if err := os.WriteFile(path, snapshot, 0600); err != nil {

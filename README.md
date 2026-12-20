@@ -84,7 +84,7 @@ try {
 }
 ```
 
-Save and restore the model with `model.serialize()` and `await Recommender.deserialize(bytes)`. The byte API accepts snapshots up to 512 MiB. Prefer streaming file I/O for large models. For files up to 512 MiB, use `model.save(path)` and `await Recommender.load(path)`. Both use the same v1 format and SHA-256 checksum. Load only trusted files; the checksum does not authenticate their source. Viewer histories are not included and must be stored separately. See the [core README](core/README.md#save-and-restore) for a file example.
+Prefer `model.save(path)` and `await Recommender.load(path)` for Node.js files. Wasm supports snapshots up to 512 MiB. Native Rust, Python, Go and Java can stream larger models. Both use the same v1 format and SHA-256 checksum. Load only trusted files; the checksum does not authenticate their source. Viewer histories are not included and must be stored separately. See the [core README](core/README.md#save-and-restore) for a file example.
 
 See the [embedded engine guide](https://open-recommender.github.io/open-recommender/embedded/) for scored results, the Rust example and the Git dependency fallback.
 

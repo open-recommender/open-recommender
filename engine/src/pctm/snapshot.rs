@@ -30,10 +30,11 @@ impl Pctm {
     /// Serialize the model as a portable, versioned binary snapshot.
     ///
     /// # Errors
-    /// Rejects incomplete models and snapshots larger than 512 MiB.
+    /// Rejects incomplete models and snapshots exceeding platform limits.
     pub fn serialize(&self) -> Result<Vec<u8>, String> {
         let size = self.snapshot_size()?;
-        let mut bytes = Vec::with_capacity(size);
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(size).map_err(|e| e.to_string())?;
         self.encode(&mut bytes)?;
         Ok(bytes)
     }
@@ -42,7 +43,7 @@ impl Pctm {
     ///
     /// # Errors
     /// Rejects unsupported versions, checksum failures, invalid model data,
-    /// and snapshots larger than 512 MiB.
+    /// and snapshots exceeding platform limits.
     pub fn deserialize(bytes: &[u8]) -> Result<Self, String> {
         if bytes.len() > MAX_SIZE {
             return Err(MAX_SIZE_ERROR.into());
@@ -51,6 +52,43 @@ impl Pctm {
             return Err("truncated PCTM snapshot".into());
         }
         Self::read_from(bytes, bytes.len())
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Pctm {
+    /// Stream a model to a new file. Existing files are never overwritten.
+    ///
+    /// # Errors
+    /// Returns encoding or filesystem errors.
+    pub fn save(&self, path: impl AsRef<std::path::Path>) -> std::io::Result<()> {
+        use std::io::{BufWriter, Error, Write};
+        let path = path.as_ref();
+        let file = std::fs::File::create_new(path)?;
+        let mut writer = BufWriter::with_capacity(65536, file);
+        let result = self
+            .write_to(&mut writer)
+            .map_err(Error::other)
+            .and_then(|()| writer.flush())
+            .and_then(|()| writer.get_ref().sync_all());
+        drop(writer);
+        if result.is_err() {
+            let _ = std::fs::remove_file(path);
+        }
+        result
+    }
+
+    /// Stream and validate a trusted model file.
+    ///
+    /// # Errors
+    /// Returns filesystem, length or snapshot validation errors.
+    pub fn load(path: impl AsRef<std::path::Path>) -> std::io::Result<Self> {
+        use std::io::{BufReader, Error, ErrorKind};
+        let file = std::fs::File::open(path)?;
+        let length = usize::try_from(file.metadata()?.len())
+            .map_err(|_| Error::new(ErrorKind::InvalidData, MAX_SIZE_ERROR))?;
+        Self::read_from(BufReader::with_capacity(65536, file), length)
+            .map_err(|message| Error::new(ErrorKind::InvalidData, message))
     }
 }
 
@@ -113,7 +151,7 @@ impl Pctm {
             .map_err(|e| e.to_string())
     }
 
-    /// Read one trusted v1 snapshot of the specified byte length, up to 512 MiB.
+    /// Read one trusted v1 snapshot of the specified byte length.
     ///
     /// # Errors
     /// Rejects malformed, incomplete, oversized or corrupt data.
@@ -259,12 +297,14 @@ mod stream {
 
     #[wasm_bindgen]
     impl Pctm {
-        pub fn save(&self, sink: Sink) -> Result<(), String> {
+        #[wasm_bindgen(js_name = save)]
+        pub fn save_sink(&self, sink: Sink) -> Result<(), String> {
             let mut writer = BufWriter::with_capacity(65536, sink);
             self.write_to(&mut writer)?;
             writer.flush().map_err(|e| e.to_string())
         }
-        pub fn load(source: Source, length: usize) -> Result<Self, String> {
+        #[wasm_bindgen(js_name = load)]
+        pub fn load_source(source: Source, length: usize) -> Result<Self, String> {
             Self::read_from(BufReader::with_capacity(65536, source), length)
         }
     }

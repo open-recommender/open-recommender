@@ -231,13 +231,11 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.reco
 
 ## Save and restore
 
-Model files and byte arrays support up to 512 MiB. Stream large files where possible to reduce memory use. Save to a new path and verify the new model loads before replacing the previous one.
+Save to a fresh path and check that it loads before switching models. Only load trusted files. Store histories separately.
 
 <div data-sdk="node">
 
-Save this second example as `restore.mjs` and run `node restore.mjs`. It writes `model.bin`, loads it, and prints the same two IDs.
-
-The checksum detects corruption. Load only trusted files and keep histories separately.
+Save as `restore.mjs` and run `node restore.mjs`. Node.js uses Wasm and supports snapshots up to 512 MiB.
 
 ```js
 import { Recommender } from '@open-recommender/core'
@@ -264,9 +262,7 @@ try {
 
 <div data-sdk="python">
 
-Save the model bytes and restore them later. Keep histories separately because the model omits them. Load only trusted files. The checksum detects corruption but does not authenticate their source.
-
-Save this as `restore.py` and run `python restore.py`. It saves and restores the model, then prints `['C', 'B']`.
+File I/O streams through Rust and supports snapshots over 512 MiB. Save as `restore.py` and run `python restore.py`.
 
 ```python
 from open_recommender import Recommender
@@ -281,24 +277,15 @@ print(restored.recommend(['A'], limit=2))
 
 <div data-sdk="rust">
 
-Replace `src/main.rs` with this example and run `cargo run` again. It writes `model.bin`, restores it, and prints the ranked results.
-
-Use `write_to` and `read_from` for files up to 512 MiB. The byte API returns `String` errors. Load only trusted files and keep histories separately.
+File I/O streams through Rust and supports snapshots over 512 MiB. Replace `src/main.rs` and run `cargo run`.
 
 ```rust
 use recommender_engine::Pctm;
-use std::fs::File;
-use std::io::{BufReader, BufWriter, Write};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
-    let mut writer = BufWriter::new(File::create_new("model.bin")?);
-    model.write_to(&mut writer)?;
-    writer.flush()?;
-    drop(writer);
-    let file = File::open("model.bin")?;
-    let size = file.metadata()?.len().try_into()?;
-    let restored = Pctm::read_from(BufReader::new(file), size)?;
+    model.save("model.bin")?;
+    let restored = Pctm::load("model.bin")?;
     println!("{:?}", restored.recommend(&["A"])?);
     Ok(())
 }
@@ -308,27 +295,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <div data-sdk="go">
 
-Prefer native execution for large models. With Wasm, allow additional memory for input and output copies.
-
-Insert this after fitting in the example above. Persist the bytes to a file for the next run. Load only trusted files.
+Insert this after fitting. Native builds stream files directly. Wasm buffers snapshots up to 512 MiB.
 
 ```go
-snapshot, err := engine.Save(ctx)
-if err != nil { panic(err) }
-if err := engine.Load(ctx, snapshot); err != nil { panic(err) }
+if err := engine.SaveFile(ctx, "model.bin"); err != nil { panic(err) }
+if err := engine.LoadFile(ctx, "model.bin"); err != nil { panic(err) }
 ```
 
 </div>
 
 <div data-sdk="java">
 
-Prefer native execution for large models. With Wasm, allow additional memory for input and output copies.
-
-Insert this after fitting in the example above. Persist the bytes to a file for the next run. Load only trusted files.
+Insert this after fitting. Native builds stream files directly. Wasm buffers snapshots up to 512 MiB.
 
 ```java
-byte[] snapshot = engine.save();
-engine.load(snapshot);
+var path = java.nio.file.Path.of("model.bin");
+engine.saveFile(path);
+engine.loadFile(path);
 ```
 
 </div>

@@ -28,11 +28,7 @@ func run() error {
 	}
 	defer engine.Close(ctx)
 	if path := os.Getenv("PCTM_MODEL"); path != "" {
-		file, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if err := engine.Load(ctx, file); err != nil {
+		if err := engine.LoadFile(ctx, path); err != nil {
 			return err
 		}
 	} else if err := engine.Fit(ctx, [][]string{{"A", "B"}, {"A", "C"}}); err != nil {

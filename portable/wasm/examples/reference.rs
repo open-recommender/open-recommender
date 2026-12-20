@@ -1,11 +1,5 @@
 //! Produce the MovieLens 1M fixture or measure a MovieLens 25M in-memory model.
-use std::{
-    collections::BTreeMap,
-    env, fs,
-    io::{BufReader, BufWriter, Write},
-    path::Path,
-    time::Instant,
-};
+use std::{collections::BTreeMap, env, fs, path::Path, time::Instant};
 
 use recommender_engine::{Pctm, Profile};
 use serde_json::json;
@@ -17,9 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (cases, expected): (Vec<Vec<String>>, Vec<Ranking>) =
             serde_json::from_slice(&fs::read(dir.join("validation.json"))?)?;
         let start = Instant::now();
-        let file = fs::File::open(dir.join("model.pctm"))?;
-        let length = file.metadata()?.len().try_into()?;
-        let restored = Pctm::read_from(BufReader::with_capacity(65536, file), length)?;
+        let restored = Pctm::load(dir.join("model.pctm"))?;
         eprintln!("restore_ms={}", start.elapsed().as_millis());
         assert!(measure(&restored, &cases, "file")? == expected);
         return Ok(());
@@ -40,13 +32,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         events += 1;
     }
     assert_eq!(events, if csv { 25_000_095 } else { 1_000_209 });
-    let histories: Vec<Vec<_>> = users
+    let mut histories: Vec<Vec<_>> = users
         .values_mut()
         .map(|events| {
             events.sort_by_key(|(time, _)| *time);
             events.iter().map(|(_, item)| *item).collect()
         })
         .collect();
+    // Duplicate the catalogue under distinct IDs for the large-file stress test.
+    let mut aliases = BTreeMap::new();
+    if arguments.get(3).is_some_and(|arg| arg == "double") {
+        for &id in histories.iter().flatten() {
+            aliases.entry(id).or_insert_with(|| format!("copy-{id}"));
+        }
+        let copies: Vec<Vec<_>> = histories
+            .iter()
+            .map(|h| h.iter().map(|id| aliases[id].as_str()).collect())
+            .collect();
+        histories.extend(copies);
+    }
     let start = std::time::Instant::now();
     let model = Pctm::fit_histories(Profile::Ml1m, &histories)?;
     eprintln!(
@@ -78,11 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )?;
         let path = output.join("model.pctm");
         let start = Instant::now();
-        let mut writer = BufWriter::with_capacity(65536, fs::File::create(&path)?);
-        model.write_to(&mut writer)?;
-        writer.flush()?;
-        writer.get_ref().sync_all()?;
-        drop(writer);
+        model.save(&path)?;
         eprintln!("save_ms={}", start.elapsed().as_millis());
         let start = Instant::now();
         let bytes = model.serialize()?;

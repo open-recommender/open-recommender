@@ -25,7 +25,7 @@ unsafe extern "C" fn pctm_free_v1(bytes: *mut u8, len: usize) {
 use super::contract;
 
 // SAFETY: Java supplies a live handle, non-overlapping native input and a writable
-// pointer slot. Operations 1 and 2 run on an unpublished, exclusively owned handle.
+// pointer slot. Mutations require exclusive access to the handle.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn pctm_call_v1(
     handle: *mut Model,
@@ -40,7 +40,22 @@ unsafe extern "C" fn pctm_call_v1(
         }
         // SAFETY: even empty input is backed by a live one-byte allocation.
         let data = unsafe { slice::from_raw_parts(input, len) };
-        if op == 5 {
+        if matches!(op, 6 | 7) {
+            let path = std::str::from_utf8(data).map_err(|_| "invalid UTF-8 path")?;
+            if op == 6 {
+                let replacement = Pctm::load(path).map_err(|err| err.to_string())?;
+                // SAFETY: the caller has exclusive access during replacement.
+                unsafe { *handle = Some(replacement) };
+            } else {
+                // SAFETY: the caller keeps the model alive and immutable during save.
+                unsafe { &*handle }
+                    .as_ref()
+                    .ok_or("missing model")?
+                    .save(path)
+                    .map_err(|err| err.to_string())?;
+            }
+            Ok(Vec::new())
+        } else if op == 5 {
             binary(data, unsafe { &*handle }.as_ref())
         } else if op <= 2 {
             dispatch(op, data, unsafe { &mut *handle })

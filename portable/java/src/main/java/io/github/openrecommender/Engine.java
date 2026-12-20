@@ -4,6 +4,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.lang.ref.Reference;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
@@ -43,7 +47,7 @@ public final class Engine implements AutoCloseable {
     // throughout preparation, and the write lock drains them before retirement.
     private synchronized void replace(int operation, byte[] input) throws IOException {
         if (backend == null) throw new IOException("Engine closed");
-        if (input.length > Backend.inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
+        if (operation != 2 && input.length > MAX_BYTES) throw new IOException("PCTM input exceeds operation limit");
         Backend next = backend.empty();
         try {
             next.call(operation, input);
@@ -55,7 +59,7 @@ public final class Engine implements AutoCloseable {
     }
 
     private byte[] read(int operation, byte[] input) throws IOException {
-        if (input.length > Backend.inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
+        if (operation != 2 && input.length > MAX_BYTES) throw new IOException("PCTM input exceeds operation limit");
         lock.readLock().lock();
         try {
             if (backend == null) throw new IOException("Engine closed");
@@ -77,6 +81,37 @@ public final class Engine implements AutoCloseable {
 
     public void fit(List<List<String>> histories, String profile) throws IOException {
         replace(1, JSON.writeValueAsBytes(new Fit(profile, histories)));
+    }
+
+    /** Load a trusted local file. The native backend streams it directly. */
+    public void loadFile(Path path) throws IOException {
+        if (nativeMode) {
+            replace(6, localPath(path));
+            return;
+        }
+        int limit = Backend.inputLimit(2);
+        if (Files.size(path) > limit) throw new IOException("Wasm snapshot exceeds 512 MiB");
+        try (var file = Files.newInputStream(path)) {
+            load(file.readNBytes(limit + 1));
+        }
+    }
+
+    /** Save to a new file. Never overwrite an existing model. */
+    public void saveFile(Path path) throws IOException {
+        if (nativeMode) {
+            read(7, localPath(path));
+        } else {
+            Files.write(path, save(), StandardOpenOption.CREATE_NEW);
+        }
+    }
+
+    private static byte[] localPath(Path path) throws IOException {
+        Path absolute = path.toAbsolutePath();
+        String name = absolute.toString();
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(name) || !Path.of(name).equals(absolute)) {
+            throw new IOException("Expected a local UTF-8 path");
+        }
+        return name.getBytes(StandardCharsets.UTF_8);
     }
 
     public void load(byte[] snapshot) throws IOException {

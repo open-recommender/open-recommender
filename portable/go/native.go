@@ -9,6 +9,7 @@ package recommender
 import "C"
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -43,8 +44,20 @@ func (e *Engine) Close(_ context.Context) error {
 	return nil
 }
 
+// LoadFile streams a trusted snapshot, leaving the model unchanged on error.
+func (e *Engine) LoadFile(ctx context.Context, path string) error {
+	_, err := e.call(ctx, 6, []byte(path))
+	return err
+}
+
+// SaveFile streams the current model to a new file.
+func (e *Engine) SaveFile(ctx context.Context, path string) error {
+	_, err := e.call(ctx, 7, []byte(path))
+	return err
+}
+
 func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]byte, error) {
-	if len(input) > byteLimit(operation, load) {
+	if operation != load && len(input) > 64<<20 {
 		return nil, errors.New("PCTM input exceeds operation limit")
 	}
 	e.mu.Lock()
@@ -67,10 +80,10 @@ func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]by
 		size = ^status
 	}
 	defer C.pctm_free_v1(output, C.size_t(size))
-	if uint64(size) > uint64(byteLimit(operation, save)) {
+	if uint64(size) > uint64(^uint(0)>>1) || (operation != save && size > 64<<20) {
 		return nil, errors.New("PCTM output exceeds operation limit")
 	}
-	data := C.GoBytes(unsafe.Pointer(output), C.int(size))
+	data := bytes.Clone(unsafe.Slice((*byte)(unsafe.Pointer(output)), int(size)))
 	if status < 0 {
 		return nil, fmt.Errorf("PCTM: %s", data)
 	}

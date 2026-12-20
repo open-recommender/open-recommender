@@ -156,6 +156,12 @@ Rust에서 162,541명의 별점 25,000,095건을 학습하는 데 4.25초가 걸
 
 각 수치는 3회 중앙값입니다. 매회 3,300개 요청에서 추천 10개의 ID, 순서, 점수 비트가 모두 같았습니다. 저장 파일에는 사용자별 이력이 들어 있지 않습니다. [측정 방법과 메모리 사용량](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#movielens-25m)
 
+### 512 MiB를 넘는 모델
+
+MovieLens 25M의 사용자와 영화에 새 ID를 붙인 사본을 원본에 더해 853.16 MiB 모델을 만들었습니다. 저장 용량을 시험하기 위한 데이터입니다.
+
+Rust에서 파일 저장과 동기화는 1.665초, 새 프로세스에서 복원은 574ms가 걸렸습니다. 세 번의 중앙값입니다. 매번 3,300개 요청에서 추천 순서와 점수 비트가 학습 직후와 같았습니다. Rust, Python, Go, Java 네이티브에서 파일을 다시 저장한 결과도 바이트 단위로 일치했습니다. [스트리밍과 mmap 비교](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#native-snapshots-over-512-mib)
+
 ## TypeScript SDK
 
 [SDK](../sdk/)에서 `recommend()`를 호출해 추천 ID 10개를 받기까지 걸린 시간입니다. 한 번에 한 건씩 요청하면 **95%가 0.64ms 이내**에 끝났습니다. 같은 서버에 Node.js의 `fetch`로 직접 요청해도 비슷했습니다.

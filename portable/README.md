@@ -17,7 +17,7 @@ go run ./cmd/recommend
 
 From an existing handler, call `engine.Recommend(ctx, history)` on the engine that your app created with `recommender.New(ctx)` and loaded at startup. Call `Close` during shutdown.
 
-At startup, call `engine.Fit(ctx, histories)` or restore with `engine.Load(ctx, snapshot)`. The default profile is `ml1m`. Choose another with `engine.FitWithProfile(ctx, histories, "beauty")`.
+At startup, call `engine.Fit(ctx, histories)` or restore with `engine.LoadFile(ctx, path)`. The default profile is `ml1m`. Choose another with `engine.FitWithProfile(ctx, histories, "beauty")`.
 
 The default returns up to ten unseen items with IDs and scores. Use `engine.RecommendTop(ctx, history, 3)` for three items or `engine.RecommendTop(ctx, history, 3, soldOut...)` to exclude unavailable IDs too.
 
@@ -83,7 +83,7 @@ curl -fsS http://127.0.0.1:8080/recommend \
   -d '{"history":["A"]}'
 ```
 
-The ordered IDs are C and B. For your own model, fit on oldest-first histories, save the v1 snapshot and start the app with `PCTM_MODEL` pointing at that file. Viewers' histories stay in your own database. Use trusted snapshots. Snapshots support up to 512 MiB. Other calls retain the 64 MiB limit. Each Wasm guest can grow to 1,792 MiB of linear memory. Prefer native execution for large models. Plan memory headroom for both the loaded model and training or snapshot operations. For large workloads, train separately and load the snapshot at startup.
+The ordered IDs are C and B. For your own model, fit on oldest-first histories, save the v1 snapshot and start the app with `PCTM_MODEL` pointing at that file. Viewers' histories stay in your own database. Use trusted snapshots. Use `LoadFile` and `SaveFile` in Go or `loadFile` and `saveFile` in Java. Native calls stream directly to a new file or from a trusted local path. Wasm buffers snapshots up to 512 MiB. Native byte arrays remain subject to host allocation and array limits. Other calls retain the 64 MiB limit. Each Wasm guest can grow to 1,792 MiB of linear memory. Prefer native execution for large models. Plan memory headroom for both the loaded model and training or snapshot operations. For large workloads, train separately and load the snapshot at startup.
 
 ## Build and verify
 

@@ -22,7 +22,13 @@ public final class ContractCheck {
             throw new AssertionError("Unexpected default or limited ranking");
         }
         var snapshot = engine.save();
-        Files.write(Path.of(args[0]), snapshot);
+        var path = Path.of(args[0]);
+        engine.saveFile(path);
+        expectError(() -> { engine.saveFile(path); return null; });
+        if (!java.util.Arrays.equals(Files.readAllBytes(path), snapshot)) throw new AssertionError();
+        engine.loadFile(path);
+        if (!engine.recommend(List.of("A")).equals(defaults)) throw new AssertionError();
+        expectError(() -> { engine.loadFile(path.resolve("missing")); return null; });
         engine.load(snapshot);
         var corrupt = snapshot.clone();
         corrupt[corrupt.length - 1] ^= 1;

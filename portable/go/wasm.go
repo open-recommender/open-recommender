@@ -8,6 +8,8 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"sync"
 
 	"github.com/tetratelabs/wazero"
@@ -45,6 +47,35 @@ func (e *Engine) Close(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.runtime.Close(ctx)
+}
+
+// LoadFile loads a trusted file within the Wasm snapshot limit.
+func (e *Engine) LoadFile(ctx context.Context, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	limit := int64(byteLimit(load, load))
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return err
+	}
+	return e.Load(ctx, data)
+}
+
+// SaveFile writes a Wasm snapshot to a new file.
+func (e *Engine) SaveFile(ctx context.Context, path string) error {
+	data, err := e.Save(ctx)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	return errors.Join(err, f.Close())
 }
 
 func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]byte, error) {

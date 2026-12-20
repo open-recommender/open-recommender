@@ -231,13 +231,11 @@ class Demo {
 
 ## 저장과 복원
 
-모델 파일과 바이트 배열의 한도는 512 MiB입니다. 큰 모델은 파일에서 직접 읽으면 중간 복사에 필요한 메모리를 줄일 수 있습니다. 새 경로에 저장하고 복원에 성공한 뒤 기존 모델을 교체하세요.
+새 경로에 저장하고 복원에 성공한 뒤 기존 모델을 교체하세요. 신뢰할 수 있는 파일만 불러오세요. 사용자 이력은 별도로 보관합니다.
 
 <div data-sdk="node">
 
-아래 예제를 `restore.mjs`로 저장하고 `node restore.mjs`를 실행하세요. `model.bin`에 모델을 저장했다가 다시 불러와 같은 추천 결과를 출력합니다.
-
-신뢰할 수 있는 파일만 불러오세요. 체크섬은 손상 여부만 확인합니다. 사용자 이력은 별도로 보관하세요.
+아래 코드를 `restore.mjs`로 저장하고 `node restore.mjs`를 실행하세요. Node.js는 Wasm을 사용하므로 한도는 512 MiB입니다.
 
 ```js
 import { Recommender } from '@open-recommender/core'
@@ -264,9 +262,7 @@ try {
 
 <div data-sdk="python">
 
-모델 바이트를 저장했다가 복원할 수 있습니다. 시청 기록은 모델에 포함되지 않으므로 별도로 저장하세요. 체크섬은 데이터 손상을 감지하지만 출처를 인증하지는 않으므로 신뢰하는 파일만 불러오세요.
-
-다음 코드를 `restore.py`로 따로 저장해 `python restore.py`를 실행하면 모델을 저장하고 복원한 뒤 `['C', 'B']`를 출력합니다.
+파일은 스트리밍으로 처리합니다. 512 MiB를 넘는 모델도 불러올 수 있습니다. `restore.py`로 저장하고 `python restore.py`를 실행하세요.
 
 ```python
 from open_recommender import Recommender
@@ -281,24 +277,15 @@ print(restored.recommend(['A'], limit=2))
 
 <div data-sdk="rust">
 
-아래 코드로 `src/main.rs`의 내용을 바꾸고 `cargo run`을 실행하세요. `model.bin`을 저장하고 복원한 뒤 추천 결과를 다시 출력합니다.
-
-같은 바이너리를 Rust에서도 저장하고 불러올 수 있습니다. `model.serialize()`와 `Pctm::deserialize(&bytes)`는 실패 시 `String` 오류를 반환합니다. 신뢰할 수 있는 파일만 불러오고 시청 기록은 별도로 보관하세요.
+파일은 스트리밍으로 처리합니다. 512 MiB를 넘는 모델도 불러올 수 있습니다. `src/main.rs`를 아래 코드로 바꾸고 `cargo run`을 실행하세요.
 
 ```rust
 use recommender_engine::Pctm;
-use std::fs::File;
-use std::io::{BufReader, BufWriter, Write};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
-    let mut writer = BufWriter::new(File::create_new("model.bin")?);
-    model.write_to(&mut writer)?;
-    writer.flush()?;
-    drop(writer);
-    let file = File::open("model.bin")?;
-    let size = file.metadata()?.len().try_into()?;
-    let restored = Pctm::read_from(BufReader::new(file), size)?;
+    model.save("model.bin")?;
+    let restored = Pctm::load("model.bin")?;
     println!("{:?}", restored.recommend(&["A"])?);
     Ok(())
 }
@@ -308,27 +295,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <div data-sdk="go">
 
-큰 모델에는 네이티브 실행을 권장합니다. Wasm을 사용하면 모델 외에도 입력과 출력 복사본을 위한 여유 메모리가 필요합니다.
-
-위 예제의 학습 직후에 추가하세요. 다음 실행에서도 쓰려면 반환된 바이트를 파일에 저장하세요. 신뢰할 수 있는 파일만 불러오세요.
+위 예제의 학습 직후에 추가하세요. 네이티브에서는 파일을 스트리밍합니다. Wasm은 최대 512 MiB까지 메모리에 담아 처리합니다.
 
 ```go
-snapshot, err := engine.Save(ctx)
-if err != nil { panic(err) }
-if err := engine.Load(ctx, snapshot); err != nil { panic(err) }
+if err := engine.SaveFile(ctx, "model.bin"); err != nil { panic(err) }
+if err := engine.LoadFile(ctx, "model.bin"); err != nil { panic(err) }
 ```
 
 </div>
 
 <div data-sdk="java">
 
-큰 모델에는 네이티브 실행을 권장합니다. Wasm을 사용하면 모델 외에도 입력과 출력 복사본을 위한 여유 메모리가 필요합니다.
-
-위 예제의 학습 직후에 추가하세요. 다음 실행에서도 쓰려면 반환된 바이트를 파일에 저장하세요. 신뢰할 수 있는 파일만 불러오세요.
+위 예제의 학습 직후에 추가하세요. 네이티브에서는 파일을 스트리밍합니다. Wasm은 최대 512 MiB까지 메모리에 담아 처리합니다.
 
 ```java
-byte[] snapshot = engine.save();
-engine.load(snapshot);
+var path = java.nio.file.Path.of("model.bin");
+engine.saveFile(path);
+engine.loadFile(path);
 ```
 
 </div>

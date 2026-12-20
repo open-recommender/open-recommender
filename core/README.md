@@ -29,7 +29,7 @@ Keep the model in memory across requests. Calls use the current thread, includin
 
 ## Save and restore
 
-The model can be saved as a portable, versioned binary shared between Node.js and Rust. The byte API accepts snapshots up to 512 MiB. Prefer streaming file I/O for large models. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
+The model can be saved as a portable, versioned binary shared between Node.js and Rust. The byte API accepts snapshots up to 512 MiB. Prefer streaming file I/O for large models. Node.js supports files up to 512 MiB. Native Rust and Python stream larger snapshots with `save` and `load`. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'

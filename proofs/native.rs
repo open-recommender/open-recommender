@@ -8,13 +8,13 @@ fn native_contract() {
     let failed: bool = kani::any();
     assert_eq!(
         contract::valid_input(op, len),
-        matches!(op, 1 | 2 | 3 | 4 | 5) && (len <= 67_108_864 || (op == 2 && len <= 536_870_912))
+        op > 0 && op < 8 && (len <= 67_108_864 || (op == 2 && len <= isize::MAX as usize))
     );
     assert_eq!(
         contract::valid_output(op, len),
-        len <= 67_108_864 || (op == 3 && len <= 536_870_912)
+        len <= 67_108_864 || (op == 3 && len <= isize::MAX as usize)
     );
-    kani::assume(len <= 536_870_912);
+    kani::assume(len <= isize::MAX as usize);
     let code = contract::status(len, failed);
     assert_eq!(code < 0, failed);
     assert_eq!((if code < 0 { !code } else { code }) as usize, len);
