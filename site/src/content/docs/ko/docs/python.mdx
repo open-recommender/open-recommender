@@ -6,6 +6,20 @@ description: Python에서 추천 엔진을 내장하거나 서버에 연결합�
 import Install from '../../docs/_Install.astro'
 import LocalServer from '../../docs/_LocalServer.astro'
 
+<div data-except="python" hidden>
+
+**<span data-sdk-name />** · 이 예제는 Python 패키지를 사용합니다.
+
+<button type="button" data-pick="python">
+  Python으로 전환
+</button>
+
+[내장형 SDK 보기](../embedded/) · [REST API](../api/)
+
+</div>
+
+<div data-sdk="python">
+
 구매나 시청 기록으로 모델을 학습하려면 내장 엔진 예제를 실행하세요. 실행 중인 OpenRecommender 서버에 기록을 보내려면 서버 연결 예제를 사용하세요.
 
 [모델 학습하기 · 데이터 준비부터 추천 결과 확인까지](../training/)
@@ -95,3 +109,5 @@ else:
 `track`은 항목과의 상호작용을 기록하고 `eventId`와 `duplicate`가 담긴 딕셔너리를 반환합니다. `event_id`와 `occurred_at`은 선택 키워드 인자입니다. `recommend`는 ID 리스트를 반환하며 선택적으로 `idempotency_key`를 받습니다. 클라이언트의 `timeout`으로 기본 제한 시간인 5초를 바꿀 수 있습니다. HTTP는 정확한 루프백 호스트에서만 허용되므로 원격 서버에는 HTTPS를 사용하세요. API 키는 클라이언트 코드가 아닌 백엔드 설정에 보관하세요.
 
 실제 동영상 정보를 조회하고 재생 권한을 확인하는 방법은 [동영상 서비스 연동](../integration/)을 참고하세요.
+
+</div>

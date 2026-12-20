@@ -5,6 +5,20 @@ description: 별도의 Node.js 앱에 서버용 클라이언트를 설치하고 
 
 import LocalServer from '../../docs/_LocalServer.astro'
 
+<div data-except="node" hidden>
+
+**<span data-sdk-name />** · HTTP 클라이언트 SDK는 TypeScript에서 제공합니다. 다른 언어에서는 REST API를 직접 호출할 수 있습니다.
+
+<button type="button" data-pick="node">
+  TypeScript로 전환
+</button>
+
+[내장형 SDK 보기](../embedded/) · [REST API](../api/)
+
+</div>
+
+<div data-sdk="node">
+
 OpenRecommender SDK는 백엔드에서 항목과의 상호작용을 기록하고 추천 항목 ID를 순서대로 받는 TypeScript 라이브러리입니다. 이 실습에서는 `track()`으로 영상 시청을 기록하고 `recommend()`로 다음 두 편을 받습니다. `API_KEY`는 백엔드에만 보관하세요.
 
 [5개 언어 내장형 SDK 응답 시간 비교](../results/#내장형-sdk-5종-비교)
@@ -97,3 +111,5 @@ node watch.mts
 `RecommendationError`에는 HTTP 상태인 `status`와 오류 코드인 `code`가 있습니다. 서버가 함께 보낸 경우 `requestId`와 `resetAt`도 읽을 수 있습니다. 사용량 한도에 도달했다면 `resetAt`에서 다시 요청할 수 있는 시각을 확인하세요. 네트워크 오류나 제한 시간 오류가 재시도 후에도 발생하면 원래 오류가 전달됩니다. [오류 코드 보기](../api/#오류)
 
 추천 ID를 실제 동영상으로 바꿔 화면에 표시하려면 [동영상 서비스 연동 예제](../integration/)를 따라 해 보세요.
+
+</div>

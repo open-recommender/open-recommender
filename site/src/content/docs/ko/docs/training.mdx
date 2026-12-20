@@ -3,13 +3,12 @@ title: 모델 학습하기
 description: 기록 네 건으로 PCTM을 학습하고, 같은 사용자에게 추천한 항목의 순서가 어떻게 바뀌는지 확인합니다.
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components'
 import LocalServer from '../../docs/_LocalServer.astro'
 import Flow from '../../docs/_Flow.astro'
 
 **서버에 기록을 보냈다면** 관리자 키로 `POST /admin/train`을 호출하세요. 서버가 최근 28일의 기록을 사용자별로 정렬하고, 어떤 항목 다음에 무엇을 선택했는지 계산해 모델을 저장합니다. 학습이 끝나면 다음 요청부터 새 모델을 사용합니다.
 
-**앱에 엔진을 내장했다면** [Python·Node.js·Rust 예제](#앱-안에서-학습하기)로 이동하세요. 이 경우 앱이 기록을 모아 직접 학습 함수를 호출합니다.
+**앱에 엔진을 내장했다면** [내장형 SDK 예제](#앱-안에서-학습하기)로 이동하세요. 이 경우 앱이 기록을 모아 직접 학습 함수를 호출합니다.
 
 서버의 기본 프로필은 `ml1m`입니다. 프로필을 바꾸려면 서버 시작 전에 `PCTM_PROFILE`을 설정하고 다시 학습하세요. 새 모델이 저장될 때까지 기존 모델의 설정을 사용합니다. `ml1m`과 `ml20m`은 최근 200건까지, `beauty`, `sports`, `toys`는 최근 50건까지 점수에 반영합니다.
 
@@ -133,12 +132,13 @@ docker exec -i -e TRAIN=1 open-recommender node scripts/import.ts - < daily.json
 
 ## 앱 안에서 학습하기
 
-한 사람당 하나의 목록을 만들고 오래된 ID부터 넣습니다. 아래 세 예제는 앞의 네 건으로 같은 모델을 만듭니다. 서버의 28일 제한과 재학습 일정은 내장 엔진에 적용되지 않습니다. 새 기록을 포함한 전체 목록으로 다시 학습한 뒤 앱에서 모델을 교체하세요.
+한 사람당 하나의 목록을 만들고 오래된 ID부터 넣습니다. 아래 예제는 앞의 네 건으로 같은 모델을 만듭니다. 서버의 28일 제한과 재학습 일정은 내장 엔진에 적용되지 않습니다. 새 기록을 포함한 전체 목록으로 다시 학습한 뒤 앱에서 모델을 교체하세요.
 
-<Tabs>
-<TabItem label="Python">
+**<span data-sdk-name>TypeScript / Node.js</span>** · 화면 상단의 SDK 아이콘으로 언어를 변경하세요.
 
-[Python 설치](../python/) 후 실행하세요.
+<div data-sdk="python">
+
+[Python 설치](../embedded/) 후 실행하세요.
 
 ```python
 from open_recommender import Recommender
@@ -147,10 +147,11 @@ model = Recommender.fit([['film-A'], ['film-A', 'film-C', 'film-B']])
 print(model.recommend(['film-A'], limit=2))
 ```
 
-</TabItem>
-<TabItem label="Node.js">
+</div>
 
-[Node.js 설치 및 실행](../embedded/#nodejs) · `train.mjs`
+<div data-sdk="node">
+
+[Node.js 설치 및 실행](../embedded/) · `train.mjs`
 
 ```js
 import { Recommender } from '@open-recommender/core'
@@ -163,10 +164,11 @@ try {
 }
 ```
 
-</TabItem>
-<TabItem label="Rust">
+</div>
 
-[Rust 설치 및 실행](../embedded/#rust) · `src/main.rs`
+<div data-sdk="rust">
+
+[Rust 설치 및 실행](../embedded/) · `src/main.rs`
 
 ```rust
 use recommender_engine::Pctm;
@@ -181,7 +183,54 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-</TabItem>
-</Tabs>
+</div>
 
-세 예제 모두 `film-C`, `film-B` 순서로 출력됩니다. [순위가 정해지는 원리](../ranking/)도 확인하세요.
+<div data-sdk="go">
+
+[설치 방법](../embedded/)
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    reco "github.com/open-recommender/open-recommender/portable/go"
+)
+
+func main() {
+    ctx := context.Background()
+    engine, err := reco.New(ctx)
+    if err != nil { log.Fatal(err) }
+    defer engine.Close(ctx)
+    if err := engine.Fit(ctx, [][]string{{"film-A"}, {"film-A", "film-C", "film-B"}}); err != nil { panic(err) }
+    items, err := engine.Recommend(ctx, []string{"film-A"})
+    if err != nil { panic(err) }
+    for _, item := range items { fmt.Println(item.ID) }
+}
+```
+
+</div>
+
+<div data-sdk="java">
+
+[설치 방법](../embedded/)
+
+```java
+import io.github.openrecommender.Engine;
+import java.util.List;
+
+class Demo {
+    public static void main(String[] args) throws Exception {
+        var engine = new Engine();
+        engine.fit(List.of(List.of("film-A"), List.of("film-A", "film-C", "film-B")));
+        engine.recommend(List.of("film-A")).forEach(item -> System.out.println(item.id()));
+    }
+}
+```
+
+</div>
+
+각 예제에서 `film-C`, `film-B` 순서로 출력됩니다. [순위가 정해지는 원리](../ranking/)도 확인하세요.

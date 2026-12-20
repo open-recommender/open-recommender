@@ -6,6 +6,20 @@ description: Embed the recommendation engine or connect to a server from Python.
 import Install from './_Install.astro'
 import LocalServer from './_LocalServer.astro'
 
+<div data-except="python" hidden>
+
+**<span data-sdk-name />** · This example uses the Python package.
+
+<button type="button" data-pick="python">
+  Switch to Python
+</button>
+
+[Use the embedded SDK](../embedded/) · [REST API](../api/)
+
+</div>
+
+<div data-sdk="python">
+
 Use the embedded example to fit a model from purchase or watch histories. The server example uses a video watch to show how to send an interaction to OpenRecommender.
 
 [Train a model and verify the recommendations](../training/)
@@ -95,3 +109,5 @@ On a fresh test server, expect an event ID and `duplicate: False`, followed by `
 `track` records an item interaction and returns a dictionary containing `eventId` and `duplicate`. It accepts optional `event_id` and `occurred_at` keyword arguments. `recommend` returns a list of IDs and accepts an optional `idempotency_key`. Set `timeout` on the client to change the default five-second timeout. HTTP is permitted only for exact loopback hosts; use HTTPS for remote servers. Keep the API key in backend configuration, not client code.
 
 See the [video service guide](../integration/) for the catalog lookup and access checks you can apply to these IDs.
+
+</div>

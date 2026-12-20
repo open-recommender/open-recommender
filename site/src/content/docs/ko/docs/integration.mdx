@@ -5,6 +5,20 @@ description: TypeScript SDK로 시청 완료를 기록하고 이어서 재생할
 
 import LocalServer from '../../docs/_LocalServer.astro'
 
+<div data-except="node" hidden>
+
+**<span data-sdk-name />** · HTTP 클라이언트 SDK는 TypeScript에서 제공합니다. 다른 언어에서는 REST API를 직접 호출할 수 있습니다.
+
+<button type="button" data-pick="node">
+  TypeScript로 전환
+</button>
+
+[내장형 SDK 보기](../embedded/) · [REST API](../api/)
+
+</div>
+
+<div data-sdk="node">
+
 동영상 서비스의 **다음에 볼 동영상** 목록을 OpenRecommender로 구성해 봅니다. 백엔드는 시청 완료를 기록하고, 추천 결과의 ID를 자체 카탈로그에서 조회한 뒤 시청자가 재생할 수 있는 동영상만 표시합니다.
 
 ## 쇼핑몰에 적용하려면?
@@ -88,3 +102,5 @@ SDK의 자동 재시도 후에도 전송이 실패하면, 재시도 가능한 �
 추천 요청을 SDK에 다시 보낼 때는 같은 시청자 ID, 요청 개수, 멱등성 키를 사용하세요. 서버는 같은 요청을 24시간 동안 한 번만 집계합니다. 그사이 데이터가 바뀌면 추천 순서도 달라질 수 있습니다. 예제에서 추천 요청이 끝내 실패하면 백엔드는 확인 가능한 HTTP 상태, 오류 코드, 요청 ID를 로그에 남기고 목록을 숨깁니다.
 
 클라이언트 옵션은 [SDK 가이드](../sdk/)에서, 키 관리와 배포는 [운영 가이드](../operations/)에서 확인하세요.
+
+</div>

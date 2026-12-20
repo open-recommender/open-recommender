@@ -14,11 +14,11 @@ import Scale from '../../docs/_Scale.astro'
 
 시청 기록을 저장하고 HTTP로 추천을 제공하려면 [서버](../#로컬에서-실행하기)와 [TypeScript SDK](../sdk/)를 사용하세요.
 
-[Node.js](#nodejs) · [Python](../python/) · [Rust](#rust) · [Go](#go) · [Java](#java)
+**<span data-sdk-name>TypeScript / Node.js</span>** · 화면 상단의 SDK 아이콘으로 언어를 변경하세요.
 
-## Node.js
+## 설치하기
 
-### 패키지 설치
+<div data-sdk="node">
 
 Node.js 26.15 이상과 로그인한 GitHub CLI가 있다면 앱 폴더에서 실행하세요. 검사에 통과한 임시 패키지는 30일 동안 받을 수 있습니다. 다른 컴퓨터에서도 설치하려면 내려받은 파일을 프로젝트와 함께 보관하세요.
 
@@ -46,7 +46,53 @@ npm install ./open-recommender-core-1.0.0.tgz
 
 </details>
 
-### 모델 학습 및 추천
+</div>
+
+<div data-sdk="python">
+
+Git, pip, CPython 3.10–3.14와 Rust 1.100.1 이상이 필요합니다. 가상 환경을 활성화한 뒤 실행하세요.
+
+<Install language="python" />
+
+</div>
+
+<div data-sdk="rust">
+
+Rust 1.100.1 이상에서 기존 Cargo 프로젝트 안에서 실행하세요. 새로 시작한다면 먼저 `cargo new recommender-demo && cd recommender-demo`를 실행합니다.
+
+<Install language="rust" />
+
+</div>
+
+<div data-sdk="go">
+
+Go 1.25 이상에서 `go.mod`가 있는 폴더에서 실행하세요. 빈 폴더라면 먼저 `go mod init example.org/demo`를 실행하세요.
+
+<Install language="go" />
+
+</div>
+
+<div data-sdk="java">
+
+JDK 17 이상, Maven, `--revision`을 지원하는 Git으로 로컬 Maven 저장소에 설치합니다. 이미 소스를 받았다면 저장소 루트에서 `mvn -f portable/java/pom.xml install`만 실행하세요.
+
+<Install language="java" />
+
+앱의 `pom.xml`에서 `<dependencies>` 안에 추가하세요.
+
+```xml
+<dependency>
+  <groupId>io.github.open-recommender</groupId>
+  <artifactId>open-recommender</artifactId>
+  <version>1.0.0</version>
+</dependency>
+```
+
+</div>
+
+## 학습하고 첫 추천 받기
+
+<div data-sdk="node">
 
 예제를 `recommend.mjs`로 저장하고 `node recommend.mjs`를 실행하세요. 학습 기록에서 두 시청자는 `A`를 본 뒤 각각 `B`와 `C`를 봤습니다. 예제에서는 방금 `A`를 본 시청자에게 다음 영상을 추천합니다.
 
@@ -65,50 +111,27 @@ console.log(model.recommendWithScores(['A']))
 
 한 번 학습한 모델은 여러 요청에 재사용할 수 있습니다. `using`은 코드 블록을 벗어날 때 자동으로 `dispose()`를 호출합니다. `recommendWithScores()`는 영상 ID와 순위 계산에 사용한 점수를 `[string, number][]`로 반환합니다. Wasm을 로드한 뒤에는 호출한 스레드에서 학습과 추천 순위 계산이 이루어집니다. 작업량이 많다면 워커 스레드에서 실행할 수 있습니다.
 
-### 저장과 복원
+</div>
 
-아래 예제를 `restore.mjs`로 저장하고 `node restore.mjs`를 실행하세요. `model.bin`에 모델을 저장했다가 다시 불러와 같은 추천 결과를 출력합니다.
+<div data-sdk="python">
 
-모델은 Node.js, Python, Rust에서 함께 쓸 수 있는 버전이 지정된 바이너리로 저장할 수 있습니다. 바이트 배열은 64 MiB까지, 파일은 512 MiB까지 지원합니다. Node.js와 Python에서는 새 경로에 `model.save(path)`로 저장합니다. Node.js는 `await Recommender.load(path)`, Python은 `Recommender.load(path)`로 읽습니다. Rust에서는 `write_to`와 `read_from`을 사용하세요. SHA-256 체크섬으로 무결성을 확인합니다. 체크섬은 출처를 인증하지 않으므로 신뢰할 수 있는 파일만 역직렬화하세요. 바이너리에는 시청자별 시청 기록이 포함되지 않습니다. 추천과 재학습에 필요한 기록은 별도로 보관하세요.
+아래 코드를 `recommend.py`로 저장하고 같은 터미널에서 `python recommend.py`를 실행하세요. 두 시청자가 `A`를 본 뒤 각각 `B`와 `C`를 본 기록으로 학습합니다. 기본 프로필은 MovieLens 1M 설정을 선택합니다.
 
-```js
-import { readFile, writeFile } from 'node:fs/promises'
-import { Recommender } from '@open-recommender/core'
+```python
+from open_recommender import Recommender
 
-const model = await Recommender.fit([
-  ['A', 'B'],
-  ['A', 'C'],
-])
-try {
-  const bytes = model.serialize() // Uint8Array
-  await writeFile('model.bin', bytes)
-} finally {
-  model.dispose()
-}
-
-const restored = await Recommender.deserialize(await readFile('model.bin'))
-try {
-  console.log(restored.recommend(['A'], { limit: 2 }))
-} finally {
-  restored.dispose()
-}
+model = Recommender.fit([['A', 'B'], ['A', 'C']])
+print(model.recommend(['A']))  # ['C', 'B']
+print(model.recommend_with_scores(['A']))
 ```
 
-### 추천 응답 시간
+**왜 C가 먼저 나올까요?** 이 예제에서는 A 다음에 B와 C가 각각 한 번 나와 점수가 같습니다. 동점일 때는 영상 ID로 순서를 정합니다. 첫 번째 기록을 `['A', 'B', 'C']`로 바꾸고 다시 실행하면 B의 점수가 높아져 B가 먼저 나옵니다.
 
-시청한 영상과 직접 연결된 후보가 적으면 연결이 없는 영상의 기본 순서를 재사용합니다. 예를 들어 10편을 추천할 때, 연결이 없는 영상 중 시청·차단 영상을 빼고 11위인 영상은 앞에 이미 10편이 있어 최종 10위 안에 들 수 없습니다. 연결된 후보가 많으면 전체 목록을 계산합니다.
+`recommend_with_scores`는 `(item_id, score)` 튜플의 리스트를 반환합니다. 제외할 ID는 `excluded`에 전달하세요. 모델의 수명은 Python이 자동으로 관리합니다.
 
-<Scale />
+</div>
 
-Apple M4 Pro와 Node 26.15에서 가상 영상을 10편씩 묶어 학습했습니다. 각 조건에서 20회 예열 후 100회 측정했습니다. 시청 이력 0건은 모델의 기본 순위를 계산하는 경우입니다. 실제 서비스에서는 영상 간 연결이 더 많아 추론이 느려질 수 있습니다. DB와 네트워크 시간은 제외했습니다. 최대 메모리는 학습과 복원을 포함한 Node 프로세스 전체에서 측정했습니다.
-
-[버전별 실험 방법](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) · [측정 결과](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/scale.json)
-
-## Rust
-
-Rust 1.100.1 이상에서 기존 Cargo 프로젝트 안에서 실행하세요. 새로 시작한다면 먼저 `cargo new recommender-demo && cd recommender-demo`를 실행합니다.
-
-<Install language="rust" />
+<div data-sdk="rust">
 
 `src/main.rs`에 아래 코드를 넣고 `cargo run`을 실행하세요.
 
@@ -129,40 +152,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `C`, `B` 순서로 각 영상의 점수가 함께 출력됩니다. 결과의 영상 ID는 모델이 보유한 문자열을 참조합니다.
 
-### 저장과 복원
+</div>
 
-아래 코드로 `src/main.rs`의 내용을 바꾸고 `cargo run`을 실행하세요. `model.bin`을 저장하고 복원한 뒤 추천 결과를 다시 출력합니다.
-
-같은 바이너리를 Rust에서도 저장하고 불러올 수 있습니다. `model.serialize()`와 `Pctm::deserialize(&bytes)`는 실패 시 `String` 오류를 반환합니다. 신뢰할 수 있는 파일만 불러오고 시청 기록은 별도로 보관하세요.
-
-```rust
-use recommender_engine::Pctm;
-use std::fs;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
-    let bytes = model.serialize()?;
-    fs::write("model.bin", &bytes)?;
-    let bytes = fs::read("model.bin")?;
-    let restored = Pctm::deserialize(&bytes)?;
-    println!("{:?}", restored.recommend(&["A"])?);
-    Ok(())
-}
-```
-
-## 시청 기록 준비하기
-
-- 시청자별로 오래된 영상 ID부터 최신 영상 ID 순으로 전달하세요.
-- 추천을 요청할 때마다 해당 시청자의 시청 기록을 전달하세요. 이 기록에 포함된 영상은 추천 목록에서 빠집니다. 재생할 수 없는 영상이나 요청에 포함하지 않은 과거 시청 영상도 따로 제외할 수 있습니다.
-- 추천 개수는 요청한 개수보다 적을 수 있습니다. 모델은 학습에 사용한 영상 중 추천 가능한 영상만 순위를 매깁니다. 결과가 비어 있을 때는 앱에서 기본 목록을 제공할 수 있습니다.
-
-[추천 순위를 정하는 방법](../ranking/)
-
-## Go
-
-Go 1.25 이상에서 `go.mod`가 있는 폴더에서 실행하세요. 빈 폴더라면 먼저 `go mod init example.org/demo`를 실행하세요.
-
-<Install language="go" />
+<div data-sdk="go">
 
 아래 코드를 `main.go`에 저장하고 `go run main.go`를 실행하면 C와 B가 차례로 출력됩니다.
 
@@ -193,21 +185,9 @@ func main() {
 
 기본 추천은 이미 본 항목을 빼고 최대 10개의 ID와 점수를 반환합니다. 세 개만 받으려면 `engine.RecommendTop(ctx, history, 3)`, 품절 상품도 제외하려면 `engine.RecommendTop(ctx, history, 3, soldOut...)`을 사용하세요.
 
-## Java
+</div>
 
-JDK 17 이상, Maven, `--revision`을 지원하는 Git으로 로컬 Maven 저장소에 설치합니다. 이미 소스를 받았다면 저장소 루트에서 `mvn -f portable/java/pom.xml install`만 실행하세요.
-
-<Install language="java" />
-
-앱의 `pom.xml`에서 `<dependencies>` 안에 추가하세요.
-
-```xml
-<dependency>
-  <groupId>io.github.open-recommender</groupId>
-  <artifactId>open-recommender</artifactId>
-  <version>1.0.0</version>
-</dependency>
-```
+<div data-sdk="java">
 
 ```java
 import io.github.openrecommender.Engine;
@@ -225,3 +205,126 @@ class Demo {
 시작할 때 `engine.fit(histories)`로 학습하거나 `engine.load(snapshot)`으로 복원합니다. 기본 프로필은 `ml1m`입니다. 다른 설정은 `engine.fit(histories, "beauty")`처럼 지정하세요.
 
 기본 추천은 이미 본 항목을 빼고 최대 10개의 ID와 점수를 반환합니다. 세 개만 받으려면 `engine.recommend(history, 3)`, 품절 상품도 제외하려면 `engine.recommend(history, 3, soldOut)`을 사용하세요.
+
+</div>
+
+## 저장과 복원
+
+<div data-sdk="node">
+
+아래 예제를 `restore.mjs`로 저장하고 `node restore.mjs`를 실행하세요. `model.bin`에 모델을 저장했다가 다시 불러와 같은 추천 결과를 출력합니다.
+
+모델은 Node.js, Python, Rust에서 함께 쓸 수 있는 버전이 지정된 바이너리로 저장할 수 있습니다. 바이트 배열은 64 MiB까지, 파일은 512 MiB까지 지원합니다. Node.js와 Python에서는 새 경로에 `model.save(path)`로 저장합니다. Node.js는 `await Recommender.load(path)`, Python은 `Recommender.load(path)`로 읽습니다. Rust에서는 `write_to`와 `read_from`을 사용하세요. SHA-256 체크섬으로 무결성을 확인합니다. 체크섬은 출처를 인증하지 않으므로 신뢰할 수 있는 파일만 역직렬화하세요. 바이너리에는 시청자별 시청 기록이 포함되지 않습니다. 추천과 재학습에 필요한 기록은 별도로 보관하세요.
+
+```js
+import { readFile, writeFile } from 'node:fs/promises'
+import { Recommender } from '@open-recommender/core'
+
+const model = await Recommender.fit([
+  ['A', 'B'],
+  ['A', 'C'],
+])
+try {
+  const bytes = model.serialize() // Uint8Array
+  await writeFile('model.bin', bytes)
+} finally {
+  model.dispose()
+}
+
+const restored = await Recommender.deserialize(await readFile('model.bin'))
+try {
+  console.log(restored.recommend(['A'], { limit: 2 }))
+} finally {
+  restored.dispose()
+}
+```
+
+</div>
+
+<div data-sdk="python">
+
+모델 바이트를 저장했다가 복원할 수 있습니다. 시청 기록은 모델에 포함되지 않으므로 별도로 저장하세요. 체크섬은 데이터 손상을 감지하지만 출처를 인증하지는 않으므로 신뢰하는 파일만 불러오세요.
+
+다음 코드를 `restore.py`로 따로 저장해 `python restore.py`를 실행하면 모델을 저장하고 복원한 뒤 `['C', 'B']`를 출력합니다.
+
+```python
+from pathlib import Path
+
+from open_recommender import Recommender
+
+model = Recommender.fit([['A', 'B'], ['A', 'C']])
+path = Path('model.bin')
+path.write_bytes(model.serialize())
+restored = Recommender.deserialize(path.read_bytes())
+print(restored.recommend(['A'], limit=2))
+```
+
+</div>
+
+<div data-sdk="rust">
+
+아래 코드로 `src/main.rs`의 내용을 바꾸고 `cargo run`을 실행하세요. `model.bin`을 저장하고 복원한 뒤 추천 결과를 다시 출력합니다.
+
+같은 바이너리를 Rust에서도 저장하고 불러올 수 있습니다. `model.serialize()`와 `Pctm::deserialize(&bytes)`는 실패 시 `String` 오류를 반환합니다. 신뢰할 수 있는 파일만 불러오고 시청 기록은 별도로 보관하세요.
+
+```rust
+use recommender_engine::Pctm;
+use std::fs;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
+    let bytes = model.serialize()?;
+    fs::write("model.bin", &bytes)?;
+    let bytes = fs::read("model.bin")?;
+    let restored = Pctm::deserialize(&bytes)?;
+    println!("{:?}", restored.recommend(&["A"])?);
+    Ok(())
+}
+```
+
+</div>
+
+<div data-sdk="go">
+
+위 예제의 학습 직후에 추가하세요. 다음 실행에서도 쓰려면 반환된 바이트를 파일에 저장하세요. 신뢰할 수 있는 파일만 불러오세요.
+
+```go
+snapshot, err := engine.Save(ctx)
+if err != nil { panic(err) }
+if err := engine.Load(ctx, snapshot); err != nil { panic(err) }
+```
+
+</div>
+
+<div data-sdk="java">
+
+위 예제의 학습 직후에 추가하세요. 다음 실행에서도 쓰려면 반환된 바이트를 파일에 저장하세요. 신뢰할 수 있는 파일만 불러오세요.
+
+```java
+byte[] snapshot = engine.save();
+engine.load(snapshot);
+```
+
+</div>
+
+## 시청 기록 준비하기
+
+- 시청자별로 오래된 영상 ID부터 최신 영상 ID 순으로 전달하세요.
+- 추천을 요청할 때마다 해당 시청자의 시청 기록을 전달하세요. 이 기록에 포함된 영상은 추천 목록에서 빠집니다. 재생할 수 없는 영상이나 요청에 포함하지 않은 과거 시청 영상도 따로 제외할 수 있습니다.
+- 추천 개수는 요청한 개수보다 적을 수 있습니다. 모델은 학습에 사용한 영상 중 추천 가능한 영상만 순위를 매깁니다. 결과가 비어 있을 때는 앱에서 기본 목록을 제공할 수 있습니다.
+
+[추천 순위를 정하는 방법](../ranking/)
+
+<div data-sdk="node">
+
+**추천 응답 시간**
+
+시청한 영상과 직접 연결된 후보가 적으면 연결이 없는 영상의 기본 순서를 재사용합니다. 예를 들어 10편을 추천할 때, 연결이 없는 영상 중 시청·차단 영상을 빼고 11위인 영상은 앞에 이미 10편이 있어 최종 10위 안에 들 수 없습니다. 연결된 후보가 많으면 전체 목록을 계산합니다.
+
+<Scale />
+
+Apple M4 Pro와 Node 26.15에서 가상 영상을 10편씩 묶어 학습했습니다. 각 조건에서 20회 예열 후 100회 측정했습니다. 시청 이력 0건은 모델의 기본 순위를 계산하는 경우입니다. 실제 서비스에서는 영상 간 연결이 더 많아 추론이 느려질 수 있습니다. DB와 네트워크 시간은 제외했습니다. 최대 메모리는 학습과 복원을 포함한 Node 프로세스 전체에서 측정했습니다.
+
+[버전별 실험 방법](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) · [측정 결과](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/scale.json)
+
+</div>

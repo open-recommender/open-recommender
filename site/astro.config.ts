@@ -25,6 +25,7 @@ export default defineConfig({
     react(),
     starlight({
       title: 'OpenRecommender',
+      components: { Search: './src/SdkSearch.astro' },
       head: [
         {
           tag: 'script',
@@ -55,8 +56,8 @@ export default defineConfig({
           items: [
             guide('', 'Quickstart', '빠른 시작'),
             guide('training', 'Train a model', '모델 학습하기'),
-            guide('embedded', 'Node.js and Rust', 'Node.js와 Rust'),
-            guide('python', 'Python', 'Python'),
+            guide('embedded', 'Embedded SDK', '내장형 SDK'),
+            guide('python', 'Python examples', 'Python 예제'),
             guide('ranking', 'How it works', '추천 원리'),
           ],
         },
