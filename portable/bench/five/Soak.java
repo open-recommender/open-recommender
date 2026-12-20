@@ -55,7 +55,7 @@ class Soak {
                     count += gc.getCollectionCount();
                     ms += gc.getCollectionTime();
                 }
-                var ps = new ProcessBuilder("ps", "-o", "rss=", "-p", Long.toString(ProcessHandle.current().pid())).start();
+                var ps = new ProcessBuilder("/bin/ps", "-o", "rss=", "-p", Long.toString(ProcessHandle.current().pid())).start();
                 String rss = new String(ps.getInputStream().readAllBytes()).trim();
                 if (ps.waitFor() != 0) throw new IOException("RSS unavailable");
                 System.out.printf("%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d%n", round, samples.length,

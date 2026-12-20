@@ -33,7 +33,7 @@ unsafe extern "C" fn pctm_call_v1(
     op: u32,
     input: *const u8,
     len: usize,
-    output: *mut *mut u8,
+    output: &mut *mut u8,
 ) -> i64 {
     let result = catch_unwind(|| {
         if !contract::valid_input(op, len) {
@@ -56,8 +56,7 @@ unsafe extern "C" fn pctm_call_v1(
         Err(message) => (message.into_bytes(), true),
     };
     let status = contract::status(data.len(), error);
-    // SAFETY: output points to the caller's pointer-sized return slot.
-    unsafe { output.write(Box::into_raw(data.into_boxed_slice()).cast()) };
+    *output = Box::into_raw(data.into_boxed_slice()).cast();
     status
 }
 
