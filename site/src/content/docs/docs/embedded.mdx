@@ -1,20 +1,12 @@
 ---
 title: Embed the recommendation engine
-description: Fit a model and rank items inside a Node.js, Python, Rust, Go or Java app.
+description: Train a model in your app, get recommendations and restore the saved model.
 ---
 
 import Install from './_Install.astro'
 import Scale from './_Scale.astro'
 
-The embedded engine takes one ordered history per person and ranks likely next items by ID. Use product IDs for a store or article IDs for a news app. The examples use video IDs. Your app stores histories and decides when to retrain.
-
-[Compare latency across five embedded SDKs](../results/#five-embedded-sdks)
-
-[Train a model and verify the recommendations](../training/)
-
-Use the [self-hosted server](../#run-locally) and [TypeScript SDK](../sdk/) when you want OpenRecommender to record watches and serve recommendations over HTTP.
-
-**<span data-sdk-name>TypeScript / Node.js</span>** · Use the SDK icon in the header to switch languages.
+**<span data-sdk-name>TypeScript / Node.js</span>** · Run the engine inside your app. Replace video IDs with product or article IDs for your own catalog.
 
 ## Install
 
@@ -214,7 +206,7 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.reco
 
 Save this second example as `restore.mjs` and run `node restore.mjs`. It writes `model.bin`, loads it, and prints the same two IDs.
 
-The model can be saved as a portable, versioned binary shared between Node.js and Rust. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
+The byte API supports up to 64 MiB and file I/O up to 512 MiB. Save to a new path. The checksum detects corruption. Load only trusted files and keep histories separately.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'
@@ -265,7 +257,7 @@ print(restored.recommend(['A'], limit=2))
 
 Replace `src/main.rs` with this example and run `cargo run` again. It writes `model.bin`, restores it, and prints the ranked results.
 
-The same portable, versioned binary works in Rust, Python and Node.js. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+Use `write_to` and `read_from` for files up to 512 MiB. The byte API handles up to 64 MiB and returns `String` errors. Load only trusted files and keep histories separately.
 
 ```rust
 use recommender_engine::Pctm;
@@ -328,3 +320,9 @@ We trained on synthetic groups of ten videos on an Apple M4 Pro running Node 26.
 [Comparison method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) · [Measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/scale.json)
 
 </div>
+
+[Compare latency across five embedded SDKs](../results/#five-embedded-sdks)
+
+[Train a model and verify the recommendations](../training/)
+
+Use the [self-hosted server](../#run-locally) and [HTTP API](../api/) when you want OpenRecommender to record watches and serve recommendations over HTTP.

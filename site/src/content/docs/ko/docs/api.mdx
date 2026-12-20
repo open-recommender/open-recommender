@@ -87,7 +87,7 @@ curl 예제에는 현재 UTC 시각이 자동으로 들어갑니다. JSON을 직
 
 `POST /v1/recommendations`
 
-`u7`에게 추천할 영상을 최대 10개 요청하세요. 아래 사용량 예시와 같은 결과를 보려면 curl과 Node.js 중 하나만 실행하세요.
+`u7`에게 추천할 영상을 최대 10개 요청하세요.
 
 <Tabs>
 <TabItem label="curl">
@@ -97,27 +97,6 @@ curl -fsS -w '\n' http://127.0.0.1:8787/v1/recommendations \
   -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"userId":"u7","limit":10}'
-```
-
-</TabItem>
-<TabItem label="Node.js">
-
-Node.js 26이 설치된 환경에서 아래 코드 전체를 같은 셸에 붙여 넣으세요. Node.js 내장 `fetch`를 사용합니다.
-
-```sh
-node --input-type=module <<'JS'
-const apiKey = process.env.API_KEY
-if (!apiKey) throw new Error('Set API_KEY in the server environment')
-const response = await fetch('http://127.0.0.1:8787/v1/recommendations', {
-  method: 'POST',
-  headers: {
-    Authorization: `Bearer ${apiKey}`,
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({ userId: 'u7', limit: 10 }),
-})
-console.log(response.status, await response.json())
-JS
 ```
 
 </TabItem>
@@ -153,7 +132,11 @@ JS
 - **`popular` 또는 `seed`** — 모델이나 상호작용 이력이 없으면 최근 7일 인기순으로 추천하고 남은 자리를 기본 목록에서 채웁니다. 첫 항목의 출처가 `strategy`에 표시됩니다.
 - **`empty`** — 해당 방식으로 추천할 항목이 없으면 `items`는 `[]`입니다.
 
+<div data-sdk="node">
+
 [TypeScript SDK](../sdk/)에서 `track()`은 `{ eventId, duplicate }`를, `recommend()`는 항목 ID만 반환합니다. 추천 순위에 관한 세부 정보를 확인하거나 관리 작업을 수행하려면 HTTP API를 직접 호출하세요.
+
+</div>
 
 ## 관리 작업
 

@@ -22,6 +22,7 @@ const label = Astro.currentLocale === 'ko' ? 'SDK 언어' : 'SDK language'
         height="23"
         set:html={icons.icons[icon]?.body}
       />
+      <span>{key === 'node' ? 'TS' : name}</span>
     </button>
   ))}
   <select aria-label={label}>
@@ -35,9 +36,45 @@ const label = Astro.currentLocale === 'ko' ? 'SDK 언어' : 'SDK language'
   if (!picker) throw new Error('Missing SDK selector')
   const choices = Array.from(picker.options)
   const key = 'open-recommender-sdk'
+  const pages = Array.from(document.querySelectorAll<HTMLAnchorElement>('a.entry-link'))
+  const current = pages.findIndex((link) => link.pathname === location.pathname)
+  const restricted = new Map([
+    ['python', 'python'],
+    ['sdk', 'node'],
+    ['integration', 'node'],
+  ])
+  function available(link: HTMLAnchorElement, sdk: string) {
+    const page = link.pathname.split('/').findLast(Boolean)
+    const required = restricted.get(page ?? '')
+    return !required || required === sdk
+  }
+  function updateNavigation(sdk: string) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      'a.entry-link, .mobile-nav-links a',
+    )) {
+      const item = link.closest('li') ?? link
+      item.toggleAttribute('data-sdk-hidden', !available(link, sdk))
+    }
+    if (current < 0) return
+    const before = pages.slice(0, current).findLast((link) => available(link, sdk))
+    const after = pages.slice(current + 1).find((link) => available(link, sdk))
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      '.pagination-links a, .docs-nav a',
+    )) {
+      const target = link.matches('.prev, [aria-label^="Previous"]') ? before : after
+      link.toggleAttribute('data-sdk-hidden', !target)
+      if (!target) continue
+      link.href = target.href
+      const text = Array.from(link.childNodes).find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      )
+      if (text) text.textContent = target.textContent
+    }
+  }
   function show(value: string) {
     const choice = choices.find((option) => option.value === value) ?? choices[0]
     if (!choice) return
+    updateNavigation(choice.value)
     if (picker) picker.value = choice.value
     document.querySelectorAll<HTMLElement>('[data-sdk]').forEach((panel) => {
       panel.hidden = panel.dataset['sdk'] !== choice.value
@@ -65,6 +102,8 @@ const label = Astro.currentLocale === 'ko' ? 'SDK 언어' : 'SDK language'
     show(value)
     try {
       localStorage.setItem(key, value)
+      const page = pages[current]
+      if (page && !available(page, value)) location.assign(new URL('../embedded/', page.href))
     } catch {
       // Storage can be disabled in private browsing.
     }
@@ -123,18 +162,19 @@ const label = Astro.currentLocale === 'ko' ? 'SDK 언어' : 'SDK language'
     filter: grayscale(1);
     fill: currentColor;
   }
-  :global([data-theme='dark']) button:not([aria-pressed='true']) svg {
+  :global([data-theme='dark']) button svg {
     filter: grayscale(1) brightness(1.7);
   }
   button:hover {
     background: var(--sl-color-gray-6);
   }
   button[aria-pressed='true'] {
-    background: #bafa63;
-    color: #10131a;
+    background: var(--sl-color-gray-6);
+    box-shadow: inset 0 0 0 1px var(--sl-color-gray-4);
+    color: var(--sl-color-text);
   }
-  button[aria-pressed='true'] svg {
-    filter: none;
+  button span {
+    display: none;
   }
   select {
     display: none;
@@ -144,18 +184,35 @@ const label = Astro.currentLocale === 'ko' ? 'SDK 언어' : 'SDK language'
       display: none;
     }
     button[aria-pressed='true'] {
-      display: grid;
+      display: flex;
+      width: max-content;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
       pointer-events: none;
     }
     .sdk-picker {
-      min-width: 54px;
+      flex: none;
+      width: max-content;
+      min-width: 44px;
+      white-space: nowrap;
+      border: none;
+      background: transparent;
+      padding-left: 4px;
       min-height: 44px;
       padding-right: 16px;
+    }
+    button svg {
+      display: none;
+    }
+    button span {
+      display: inline;
+      font: 600 0.875rem/1.2 var(--sl-font);
     }
     .sdk-picker::after {
       content: '';
       position: absolute;
-      right: 6px;
+      right: 2px;
       border: 4px solid transparent;
       border-top-color: currentColor;
       top: 48%;
