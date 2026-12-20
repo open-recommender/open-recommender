@@ -10,8 +10,6 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 /** One replaceable model. Close it to release native memory promptly. */
 public final class Engine implements AutoCloseable {
     static final int MAX_BYTES = 64 * 1024 * 1024;
-    static int inputLimit(int operation) { return operation == 2 ? 512 << 20 : MAX_BYTES; }
-    static int outputLimit(int operation) { return operation == 3 ? 512 << 20 : MAX_BYTES; }
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<Item>> ITEMS = new TypeReference<>() {};
 
@@ -45,7 +43,7 @@ public final class Engine implements AutoCloseable {
     // throughout preparation, and the write lock drains them before retirement.
     private synchronized void replace(int operation, byte[] input) throws IOException {
         if (backend == null) throw new IOException("Engine closed");
-        if (input.length > inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
+        if (input.length > Backend.inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
         Backend next = backend.empty();
         try {
             next.call(operation, input);
@@ -57,7 +55,7 @@ public final class Engine implements AutoCloseable {
     }
 
     private byte[] read(int operation, byte[] input) throws IOException {
-        if (input.length > inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
+        if (input.length > Backend.inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
         lock.readLock().lock();
         try {
             if (backend == null) throw new IOException("Engine closed");

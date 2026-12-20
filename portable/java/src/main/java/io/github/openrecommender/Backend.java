@@ -7,6 +7,9 @@ interface Backend {
     byte[] call(int operation, byte[] input) throws IOException;
     default void close() {}
 
+    static int inputLimit(int operation) { return operation == 2 ? 512 << 20 : Engine.MAX_BYTES; }
+    static int outputLimit(int operation) { return operation == 3 ? 512 << 20 : Engine.MAX_BYTES; }
+
     static Backend open() {
         String mode = System.getProperty("openrecommender.backend", "auto");
         if (mode.equals("wasm")) return new WasmBackend();

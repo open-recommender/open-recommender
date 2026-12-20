@@ -30,7 +30,7 @@ final class WasmBackend implements Backend {
     }
 
     public synchronized byte[] call(int operation, byte[] input) throws IOException {
-        if (input.length > Engine.inputLimit(operation)) {
+        if (input.length > Backend.inputLimit(operation)) {
             throw new IOException("PCTM input exceeds operation limit");
         }
         int offset = export(operation == 2 ? "snapshot_buffer" : "input_buffer", input.length);
@@ -40,7 +40,7 @@ final class WasmBackend implements Backend {
         }
         int status = export("execute", operation);
         int length = export("output_size");
-        if (length < 0 || length > Engine.outputLimit(operation)) {
+        if (length < 0 || length > Backend.outputLimit(operation)) {
             throw new IOException("Invalid PCTM output size");
         }
         byte[] output = instance.memory().readBytes(export("output_buffer"), length);
