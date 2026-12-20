@@ -123,32 +123,33 @@ This test checks whether the engine implements the paper’s ranking method. We 
 
 ## Five embedded SDKs
 
-**All five bindings returned the same answers.** Across 9,000 measured calls, all ten IDs in order and their scores matched the Rust reference. We timed each public embedded API through the return of ten scored items.
+**All five languages returned identical rankings and scores.** We checked 25,200 calls including warmups across seven configurations. The table measures time to receive ten scored recommendations in process.
 
-| Runtime     | p50 (ms) | p95 (ms) | p99 (ms) |
+| SDK         | p50 (ms) | p95 (ms) | p99 (ms) |
 | ----------- | -------: | -------: | -------: |
-| Rust        |    0.020 |    0.146 |    0.148 |
-| Python      |    0.022 |    0.149 |    0.152 |
-| Node.js     |    0.028 |    0.185 |    0.198 |
-| Go          |    0.069 |    0.518 |    0.532 |
-| Java (Wasm) |    0.316 |    2.749 |    2.834 |
-| Java (FFM)  |    0.034 |    0.168 |    0.176 |
+| Rust        |    0.020 |    0.140 |    0.143 |
+| Python      |    0.022 |    0.146 |    0.149 |
+| Node.js     |    0.027 |    0.175 |    0.180 |
+| Go (Wasm)   |    0.068 |    0.513 |    0.527 |
+| Go (cgo)    |    0.025 |    0.154 |    0.157 |
+| Java (Wasm) |    0.318 |    2.749 |    2.838 |
+| Java (FFM)  |    0.025 |    0.155 |    0.158 |
 
-For example, 95% of Go calls finished within 0.518 ms. Rust and Python use native code. Node.js and Go use Wasm. Java was measured separately with each backend. Timings include binding conversions and reflect these specific implementations.
+Go defaults to Wasm. When shipping a shared library is an option, cgo reduced p95 by about 70% here. Python already calls Rust directly.
 
-Each runtime loaded the same model trained on 1,000,209 MovieLens 1M ratings. Each round replayed 100 queries each with 1, 20 and 200 history items in identical order, excluding the same two films. On one Apple M4 Pro, each runtime warmed up with 300 calls and ran five rounds of 300 sequential calls. Columns show median round values for the times by which 50%, 95% and 99% of calls finished.
+On an Apple M4 Pro we ran the same MovieLens 1M model twice in opposite launch orders. Each process warmed up with 300 calls and ran five rounds with 100 histories each of lengths 1, 20 and 200 in the same order. Columns show median percentiles over ten rounds. Timings include binding conversions and exclude model loading, database access and HTTP.
 
-Timings exclude loading, database access and HTTP. They cannot predict concurrent throughput. The HTTP test below uses a different dataset and request path.
+[Install](../embedded/) · [Method](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#five-embedded-runtimes) · [Round data](https://github.com/open-recommender/open-recommender/blob/main/portable/bench/five/paired.ndjson)
 
-[Install a binding](../embedded/) · [Code and reproduction](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#five-embedded-runtimes) · [Per-round results](https://github.com/open-recommender/open-recommender/blob/main/portable/bench/five/results.json)
+### Request spacing matters
 
-After changing how Chicory stores Wasm memory, we reran Java on the same queries. Sequential embedded p95 fell from 3.460 ms to 2.749 ms, about 21%. [Comparison by JDK](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-memory-comparison)
+Without model replacement, Java native p99 was 0.193 ms back to back and 1.106 ms with a 2 ms interval. In a separate 15-minute run all 1.8 million calls matched the reference. Median window p99 was 1.120 ms with reloads and 1.109 ms without. [Load and memory observations](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-pacing-and-memory)
 
-Java calls Rust directly through FFM on the native path. On JDK 23, p95 fell from 2.749 ms with Wasm to 0.168 ms with FFM. In a separate local HTTP test with eight requests in flight, a single engine handled 25,423 requests/s over short rounds of 300 requests. [Native measurements](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-native-execution)
+### Training on MovieLens 25M
 
-The figures above used JSON. In a fresh paired comparison, binary requests reduced p95 from 0.171 ms to 0.142 ms with identical rankings and scores.
+Rust fitted 25,000,095 ratings from 162,541 users in 4.53 seconds excluding parsing and sorting. Peak process memory was 3.09 GiB. Both are medians of three runs. Top-ten p95 was 0.114, 0.262 and 1.390 ms for histories of 1, 20 and 200 items respectively.
 
-Over 15 minutes at a target of 2,000 calls/s, all 1.8 million results matched across 90 reloads. The first and last ten-second windows had p99 of 0.293 and 1.184 ms respectively. The slowest call took 69.175 ms. The cause of the slowdown is unknown. [Method and raw measurements](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-binary-requests-and-model-replacement)
+**This model exceeded the 64 MiB snapshot limit.** In-memory ranking worked, but the model could not be saved for restart. [Method and limits](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#movielens-25m)
 
 ## TypeScript SDK
 
