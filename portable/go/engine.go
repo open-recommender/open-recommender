@@ -2,20 +2,9 @@
 package recommender
 
 import (
-	"bytes"
 	"context"
-	_ "embed"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"sync"
-
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
 )
-
-//go:embed pctm.wasm
-var wasm []byte
 
 const maxBytes = 64 << 20
 
@@ -26,39 +15,9 @@ const (
 	recommend
 )
 
-// Engine owns one WASM instance. Calls on the same engine are serialized.
-type Engine struct {
-	mu                           sync.Mutex
-	runtime                      wazero.Runtime
-	module                       api.Module
-	input, output, size, execute api.Function
-}
-
 type Item struct {
 	ID    string  `json:"id"`
 	Score float32 `json:"score"`
-}
-
-// New initializes the embedded module. Call Close when finished.
-func New(ctx context.Context) (*Engine, error) {
-	r := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithMemoryLimitPages(8192))
-	m, err := r.Instantiate(ctx, wasm)
-	if err != nil {
-		_ = r.Close(ctx)
-		return nil, err
-	}
-	version, err := m.ExportedFunction("abi_version").Call(ctx)
-	if err != nil || version[0] != 1 {
-		_ = r.Close(ctx)
-		return nil, errors.New("unsupported PCTM WASM ABI")
-	}
-	return &Engine{runtime: r, module: m, input: m.ExportedFunction("input_buffer"), output: m.ExportedFunction("output_buffer"), size: m.ExportedFunction("output_size"), execute: m.ExportedFunction("execute")}, nil
-}
-
-func (e *Engine) Close(ctx context.Context) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.runtime.Close(ctx)
 }
 
 // Fit trains the default MovieLens 1M profile, one oldest-first history per user.
@@ -116,45 +75,4 @@ func (e *Engine) RecommendTop(ctx context.Context, history []string, limit int, 
 	var items []Item
 	err = json.Unmarshal(output, &items)
 	return items, err
-}
-
-func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]byte, error) {
-	if len(input) > maxBytes {
-		return nil, errors.New("PCTM input exceeds 64 MiB")
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	offset, err := e.input.Call(ctx, uint64(len(input)))
-	if err != nil {
-		return nil, err
-	}
-	if len(input) > 0 && !e.module.Memory().Write(uint32(offset[0]), input) {
-		return nil, errors.New("invalid PCTM input buffer")
-	}
-	status, err := e.execute.Call(ctx, operation)
-	if err != nil {
-		return nil, err
-	}
-	size, err := e.size.Call(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if size[0] > maxBytes {
-		return nil, errors.New("PCTM output exceeds 64 MiB")
-	}
-	offset, err = e.output.Call(ctx)
-	if err != nil {
-		return nil, err
-	}
-	output, ok := e.module.Memory().Read(uint32(offset[0]), uint32(size[0]))
-	if !ok {
-		return nil, errors.New("invalid PCTM output buffer")
-	}
-	if status[0] != 0 {
-		return nil, fmt.Errorf("PCTM: %s", output)
-	}
-	return bytes.Clone(output), nil
 }
