@@ -1,0 +1,176 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro'
+import { icons } from '@iconify-json/devicon'
+const languages = [
+  ['node', 'TypeScript / Node.js', 'typescript'],
+  ['python', 'Python', 'python'],
+  ['rust', 'Rust', 'rust'],
+  ['go', 'Go', 'go-wordmark'],
+  ['java', 'Java', 'java'],
+] as const
+const label = Astro.currentLocale === 'ko' ? 'SDK 언어' : 'SDK language'
+---
+
+{process.env['DOCS_ONLY'] === '1' && <Search />}
+<div class="sdk-picker" role="group" aria-label={label}>
+  {languages.map(([key, name, icon]) => (
+    <button type="button" data-pick={key} aria-label={name} title={name}>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 128 128"
+        width="23"
+        height="23"
+        set:html={icons.icons[icon]?.body}
+      />
+    </button>
+  ))}
+  <select aria-label={label}>
+    {languages.map(([key, name]) => (
+      <option value={key}>{name}</option>
+    ))}
+  </select>
+</div>
+<script>
+  const picker = document.querySelector<HTMLSelectElement>('.sdk-picker select')
+  if (!picker) throw new Error('Missing SDK selector')
+  const choices = Array.from(picker.options)
+  const key = 'open-recommender-sdk'
+  function show(value: string) {
+    const choice = choices.find((option) => option.value === value) ?? choices[0]
+    if (!choice) return
+    if (picker) picker.value = choice.value
+    document.querySelectorAll<HTMLElement>('[data-sdk]').forEach((panel) => {
+      panel.hidden = panel.dataset['sdk'] !== choice.value
+    })
+    document.querySelectorAll<HTMLElement>('[data-except]').forEach((panel) => {
+      panel.hidden = panel.dataset['except'] === choice.value
+    })
+    document.querySelectorAll('[data-sdk-name]').forEach((span) => {
+      span.textContent = choice.text
+    })
+    document.querySelectorAll<HTMLButtonElement>('.sdk-picker button').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset['pick'] === choice.value))
+    })
+  }
+  function read() {
+    let value = 'node'
+    try {
+      value = localStorage.getItem(key) || value
+    } catch {
+      // Storage can be disabled in private browsing.
+    }
+    show(value)
+  }
+  function choose(value: string) {
+    show(value)
+    try {
+      localStorage.setItem(key, value)
+    } catch {
+      // Storage can be disabled in private browsing.
+    }
+  }
+  picker.addEventListener('change', () => choose(picker.value))
+  document.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach((button) => {
+    button.addEventListener('click', () => {
+      choose(button.dataset['pick'] ?? 'node')
+      if (button.closest('[hidden]')) {
+        const heading = document.querySelector('h1')
+        if (heading) {
+          heading.tabIndex = -1
+          heading.focus()
+          heading.scrollIntoView()
+        }
+      }
+    })
+  })
+  const compact = window.matchMedia('(max-width: 78rem)')
+  function updateControls() {
+    document.querySelectorAll<HTMLButtonElement>('.sdk-picker button').forEach((button) => {
+      button.inert = compact.matches
+    })
+  }
+  compact.addEventListener('change', updateControls)
+  updateControls()
+  window.addEventListener('pageshow', read)
+  window.addEventListener('storage', read)
+  read()
+</script>
+<style>
+  .sdk-picker {
+    display: flex;
+    align-items: center;
+    align-self: center;
+    position: relative;
+    margin-inline-start: 0.5rem;
+    padding: 3px;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 2rem;
+    gap: 2px;
+    background: var(--sl-color-bg);
+  }
+  button {
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-text);
+    border-radius: 2rem;
+    width: 42px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  svg {
+    filter: grayscale(1);
+    fill: currentColor;
+  }
+  :global([data-theme='dark']) button:not([aria-pressed='true']) svg {
+    filter: grayscale(1) brightness(1.7);
+  }
+  button:hover {
+    background: var(--sl-color-gray-6);
+  }
+  button[aria-pressed='true'] {
+    background: #bafa63;
+    color: #10131a;
+  }
+  button[aria-pressed='true'] svg {
+    filter: none;
+  }
+  select {
+    display: none;
+  }
+  @media (max-width: 78rem) {
+    button {
+      display: none;
+    }
+    button[aria-pressed='true'] {
+      display: grid;
+      pointer-events: none;
+    }
+    .sdk-picker {
+      min-width: 54px;
+      min-height: 44px;
+      padding-right: 16px;
+    }
+    .sdk-picker::after {
+      content: '';
+      position: absolute;
+      right: 6px;
+      border: 4px solid transparent;
+      border-top-color: currentColor;
+      top: 48%;
+    }
+    select {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .sdk-picker:focus-within {
+      outline: 2px solid var(--sl-color-text);
+    }
+  }
+</style>

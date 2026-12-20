@@ -5,6 +5,20 @@ description: Install the server-side client in a separate Node.js app, track an 
 
 import LocalServer from './_LocalServer.astro'
 
+<div data-except="node" hidden>
+
+**<span data-sdk-name />** · The HTTP client SDK is available for TypeScript. Other languages can call the REST API directly.
+
+<button type="button" data-pick="node">
+  Switch to TypeScript
+</button>
+
+[Use the embedded SDK](../embedded/) · [REST API](../api/)
+
+</div>
+
+<div data-sdk="node">
+
 Use the OpenRecommender TypeScript client in your backend to record item interactions with `track()` and get ranked item IDs with `recommend()`. This walkthrough records a video watch and returns two video IDs. Keep `API_KEY` on the server.
 
 [Compare latency across five embedded SDKs](../results/#five-embedded-sdks)
@@ -97,3 +111,5 @@ For recommendations, reuse `userId`, `limit` and `idempotencyKey` to count the r
 `RecommendationError` exposes the HTTP `status` and error `code`. It also includes `requestId` and `resetAt` when the server supplies them. For a quota error, use `resetAt` to find when the quota resets. A network failure or timeout that persists after retry can surface as the original error. [See API errors](../api/#errors).
 
 Follow the [video service example](../integration/) to turn returned IDs into videos your app can display.
+
+</div>

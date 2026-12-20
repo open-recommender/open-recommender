@@ -8,6 +8,7 @@ stage=$(mktemp -d site/.tools/docs.XXXXXXXX)
 trap 'rm -r "$stage"' EXIT
 mkdir -p "$stage"/{static,src/content/docs/ko,src/styles}
 cp site/astro.config.ts "$stage/"
+cp site/src/SdkSearch.astro "$stage/src/"
 cp site/static/{logo.svg,tables.js} "$stage/static/"
 cp site/src/content.config.ts "$stage/src/"
 cp site/src/styles/{docs.css,posters.webp} "$stage/src/styles/"

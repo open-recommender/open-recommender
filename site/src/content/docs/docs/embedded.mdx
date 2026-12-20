@@ -14,11 +14,11 @@ The embedded engine takes one ordered history per person and ranks likely next i
 
 Use the [self-hosted server](../#run-locally) and [TypeScript SDK](../sdk/) when you want OpenRecommender to record watches and serve recommendations over HTTP.
 
-[Node.js](#nodejs) · [Python](../python/) · [Rust](#rust) · [Go](#go) · [Java](#java)
+**<span data-sdk-name>TypeScript / Node.js</span>** · Use the SDK icon in the header to switch languages.
 
-## Node.js
+## Install
 
-### Install the package
+<div data-sdk="node">
 
 In your app folder, use Node.js 26.15 or later and a signed-in GitHub CLI. The tested archive is available for 30 days. Keep the downloaded file with your project for installs on other machines.
 
@@ -46,7 +46,53 @@ npm install ./open-recommender-core-1.0.0.tgz
 
 </details>
 
-### Fit and rank
+</div>
+
+<div data-sdk="python">
+
+Use Git, pip, CPython 3.10–3.14 and Rust 1.100.1 or later. Run inside your active virtual environment.
+
+<Install language="python" />
+
+</div>
+
+<div data-sdk="rust">
+
+Run this inside a Cargo project with Rust 1.100.1 or later. For a new app, first run `cargo new recommender-demo && cd recommender-demo`.
+
+<Install language="rust" />
+
+</div>
+
+<div data-sdk="go">
+
+Run inside a Go 1.25+ module. In an empty directory, start with `go mod init example.org/demo`.
+
+<Install language="go" />
+
+</div>
+
+<div data-sdk="java">
+
+Install into your local Maven repository using JDK 17+, Maven and Git with `--revision` support. Already have a checkout? Run just `mvn -f portable/java/pom.xml install` at its root.
+
+<Install language="java" />
+
+Add this inside `<dependencies>` in your app’s `pom.xml`.
+
+```xml
+<dependency>
+  <groupId>io.github.open-recommender</groupId>
+  <artifactId>open-recommender</artifactId>
+  <version>1.0.0</version>
+</dependency>
+```
+
+</div>
+
+## Fit and rank
+
+<div data-sdk="node">
 
 Save the example as `recommend.mjs` and run `node recommend.mjs`. The two training histories show viewers watching `B` and `C` after `A`. The query asks for the next video for a viewer who just watched `A`.
 
@@ -65,50 +111,27 @@ console.log(model.recommendWithScores(['A']))
 
 Reuse the fitted model across queries. The `using` declaration calls `dispose()` when the model goes out of scope. `recommendWithScores()` returns `[string, number][]` with the score used to rank each item. Fitting and ranking run on the calling thread once Wasm is loaded. You can use a worker thread for larger workloads.
 
-### Save and restore
+</div>
 
-Save this second example as `restore.mjs` and run `node restore.mjs`. It writes `model.bin`, loads it, and prints the same two IDs.
+<div data-sdk="python">
 
-The model can be saved as a portable, versioned binary shared between Node.js and Rust. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
+Save this as `recommend.py` and run `python recommend.py` in the same terminal. The model learns from two viewers who watched `B` and `C` after `A`. The default profile selects the MovieLens 1M settings.
 
-```js
-import { readFile, writeFile } from 'node:fs/promises'
-import { Recommender } from '@open-recommender/core'
+```python
+from open_recommender import Recommender
 
-const model = await Recommender.fit([
-  ['A', 'B'],
-  ['A', 'C'],
-])
-try {
-  const bytes = model.serialize() // Uint8Array
-  await writeFile('model.bin', bytes)
-} finally {
-  model.dispose()
-}
-
-const restored = await Recommender.deserialize(await readFile('model.bin'))
-try {
-  console.log(restored.recommend(['A'], { limit: 2 }))
-} finally {
-  restored.dispose()
-}
+model = Recommender.fit([['A', 'B'], ['A', 'C']])
+print(model.recommend(['A']))  # ['C', 'B']
+print(model.recommend_with_scores(['A']))
 ```
 
-### Recommendation latency
+**Why does C come first?** B and C each follow A once, so their scores tie. The engine breaks ties using the item IDs. Change the first history to `['A', 'B', 'C']` and run again. B now scores higher and moves into first place.
 
-When few videos connect to the viewer’s history, the engine reuses the order of videos without connections. For a top ten, the eleventh eligible video in that group already trails ten others, so it can’t make the cut. Dense queries still use a full scan.
+`recommend_with_scores` returns a list of `(item_id, score)` tuples. Pass IDs in `excluded` to omit them. Python manages the model's lifetime automatically.
 
-<Scale />
+</div>
 
-We trained on synthetic groups of ten videos on an Apple M4 Pro running Node 26.15. Each condition used 20 warmups and 100 measurements. Zero watches measures the model’s prior ranking. More connections can make real catalogs slower. Timings exclude database and network access. Peak RSS covers the whole Node process including training and restore.
-
-[Comparison method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) · [Measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/scale.json)
-
-## Rust
-
-Run this inside a Cargo project with Rust 1.100.1 or later. For a new app, first run `cargo new recommender-demo && cd recommender-demo`.
-
-<Install language="rust" />
+<div data-sdk="rust">
 
 Save as `src/main.rs` and run `cargo run`.
 
@@ -129,40 +152,9 @@ The default calls use the `ml1m` profile and return up to ten unseen items with 
 
 This prints `C` and then `B`, each with its score. The results borrow their IDs from the model.
 
-### Save and restore
+</div>
 
-Replace `src/main.rs` with this example and run `cargo run` again. It writes `model.bin`, restores it, and prints the ranked results.
-
-The same portable, versioned binary works in Rust, Python and Node.js. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
-
-```rust
-use recommender_engine::Pctm;
-use std::fs;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
-    let bytes = model.serialize()?;
-    fs::write("model.bin", &bytes)?;
-    let bytes = fs::read("model.bin")?;
-    let restored = Pctm::deserialize(&bytes)?;
-    println!("{:?}", restored.recommend(&["A"])?);
-    Ok(())
-}
-```
-
-## Prepare watch histories
-
-- Pass item IDs from oldest to newest within each viewer's history.
-- Pass the current viewer's watch history to each query. IDs in that history are excluded from the results. Pass additional exclusions for unavailable videos or watches outside the query history.
-- Expect up to the requested limit. The model ranks eligible items from its training catalogue, so your app can choose a fallback for an empty list.
-
-[How the engine ranks items](../ranking/)
-
-## Go
-
-Run inside a Go 1.25+ module. In an empty directory, start with `go mod init example.org/demo`.
-
-<Install language="go" />
+<div data-sdk="go">
 
 Save as `main.go` and run `go run main.go`. Expect C followed by B.
 
@@ -193,21 +185,9 @@ At startup, call `engine.Fit(ctx, histories)` or restore with `engine.Load(ctx, 
 
 The default returns up to ten unseen items with IDs and scores. Use `engine.RecommendTop(ctx, history, 3)` for three items or `engine.RecommendTop(ctx, history, 3, soldOut...)` to exclude unavailable IDs too.
 
-## Java
+</div>
 
-Install into your local Maven repository using JDK 17+, Maven and Git with `--revision` support. Already have a checkout? Run just `mvn -f portable/java/pom.xml install` at its root.
-
-<Install language="java" />
-
-Add this inside `<dependencies>` in your app’s `pom.xml`.
-
-```xml
-<dependency>
-  <groupId>io.github.open-recommender</groupId>
-  <artifactId>open-recommender</artifactId>
-  <version>1.0.0</version>
-</dependency>
-```
+<div data-sdk="java">
 
 ```java
 import io.github.openrecommender.Engine;
@@ -225,3 +205,126 @@ class Demo {
 At startup, call `engine.fit(histories)` or restore with `engine.load(snapshot)`. The default profile is `ml1m`. Choose another with `engine.fit(histories, "beauty")`.
 
 The default returns up to ten unseen items with IDs and scores. Use `engine.recommend(history, 3)` for three items or `engine.recommend(history, 3, soldOut)` to exclude unavailable IDs too.
+
+</div>
+
+## Save and restore
+
+<div data-sdk="node">
+
+Save this second example as `restore.mjs` and run `node restore.mjs`. It writes `model.bin`, loads it, and prints the same two IDs.
+
+The model can be saved as a portable, versioned binary shared between Node.js and Rust. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format includes a SHA-256 checksum for integrity, not authentication. Deserialize only files from trusted sources. The binary does not contain viewer histories; retain those separately for queries and retraining.
+
+```js
+import { readFile, writeFile } from 'node:fs/promises'
+import { Recommender } from '@open-recommender/core'
+
+const model = await Recommender.fit([
+  ['A', 'B'],
+  ['A', 'C'],
+])
+try {
+  const bytes = model.serialize() // Uint8Array
+  await writeFile('model.bin', bytes)
+} finally {
+  model.dispose()
+}
+
+const restored = await Recommender.deserialize(await readFile('model.bin'))
+try {
+  console.log(restored.recommend(['A'], { limit: 2 }))
+} finally {
+  restored.dispose()
+}
+```
+
+</div>
+
+<div data-sdk="python">
+
+Save the model bytes and restore them later. Keep histories separately because the model omits them. Load only trusted files. The checksum detects corruption but does not authenticate their source.
+
+Save this as `restore.py` and run `python restore.py`. It saves and restores the model, then prints `['C', 'B']`.
+
+```python
+from pathlib import Path
+
+from open_recommender import Recommender
+
+model = Recommender.fit([['A', 'B'], ['A', 'C']])
+path = Path('model.bin')
+path.write_bytes(model.serialize())
+restored = Recommender.deserialize(path.read_bytes())
+print(restored.recommend(['A'], limit=2))
+```
+
+</div>
+
+<div data-sdk="rust">
+
+Replace `src/main.rs` with this example and run `cargo run` again. It writes `model.bin`, restores it, and prints the ranked results.
+
+The same portable, versioned binary works in Rust, Python and Node.js. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+
+```rust
+use recommender_engine::Pctm;
+use std::fs;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
+    let bytes = model.serialize()?;
+    fs::write("model.bin", &bytes)?;
+    let bytes = fs::read("model.bin")?;
+    let restored = Pctm::deserialize(&bytes)?;
+    println!("{:?}", restored.recommend(&["A"])?);
+    Ok(())
+}
+```
+
+</div>
+
+<div data-sdk="go">
+
+Insert this after fitting in the example above. Persist the bytes to a file for the next run. Load only trusted files.
+
+```go
+snapshot, err := engine.Save(ctx)
+if err != nil { panic(err) }
+if err := engine.Load(ctx, snapshot); err != nil { panic(err) }
+```
+
+</div>
+
+<div data-sdk="java">
+
+Insert this after fitting in the example above. Persist the bytes to a file for the next run. Load only trusted files.
+
+```java
+byte[] snapshot = engine.save();
+engine.load(snapshot);
+```
+
+</div>
+
+## Prepare watch histories
+
+- Pass item IDs from oldest to newest within each viewer's history.
+- Pass the current viewer's watch history to each query. IDs in that history are excluded from the results. Pass additional exclusions for unavailable videos or watches outside the query history.
+- Expect up to the requested limit. The model ranks eligible items from its training catalogue, so your app can choose a fallback for an empty list.
+
+[How the engine ranks items](../ranking/)
+
+<div data-sdk="node">
+
+**Recommendation latency**
+
+When few videos connect to the viewer’s history, the engine reuses the order of videos without connections. For a top ten, the eleventh eligible video in that group already trails ten others, so it can’t make the cut. Dense queries still use a full scan.
+
+<Scale />
+
+We trained on synthetic groups of ten videos on an Apple M4 Pro running Node 26.15. Each condition used 20 warmups and 100 measurements. Zero watches measures the model’s prior ranking. More connections can make real catalogs slower. Timings exclude database and network access. Peak RSS covers the whole Node process including training and restore.
+
+[Comparison method](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/README.md) · [Measurements](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/scale.json)
+
+</div>

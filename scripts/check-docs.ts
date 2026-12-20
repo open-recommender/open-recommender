@@ -124,6 +124,16 @@ for (const page of pages) {
   const html = readFileSync(join(root, page), 'utf8')
   const lang = page.startsWith('ko/') ? 'ko' : 'en'
   assert.ok(html.includes('<html lang="' + lang + '"'), page)
+  for (const sdk of ['node', 'python', 'rust', 'go', 'java']) {
+    assert.ok(html.includes(`data-pick="${sdk}"`), page + ' needs ' + sdk)
+    if (page.endsWith('embedded/index.html') || page.endsWith('training/index.html')) {
+      const count = html.split(`data-sdk="${sdk}"`).length - 1
+      assert.ok(
+        count >= (page.endsWith('embedded/index.html') ? 3 : 1),
+        page + ' examples for ' + sdk,
+      )
+    }
+  }
   // Each integration guide must include its own optional server setup.
   if (/^(?:ko\/)?(?:api|data|sdk|operations|integration|training)\/index\.html$/u.test(page)) {
     assert.ok(html.includes('data-local-server'), page + ' needs a local server example')

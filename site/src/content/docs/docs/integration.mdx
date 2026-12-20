@@ -5,6 +5,20 @@ description: Record a completed playback and show the next playable videos using
 
 import LocalServer from './_LocalServer.astro'
 
+<div data-except="node" hidden>
+
+**<span data-sdk-name />** · The HTTP client SDK is available for TypeScript. Other languages can call the REST API directly.
+
+<button type="button" data-pick="node">
+  Switch to TypeScript
+</button>
+
+[Use the embedded SDK](../embedded/) · [REST API](../api/)
+
+</div>
+
+<div data-sdk="node">
+
 Use OpenRecommender to rank the **Up next** row in a video service. Your backend records a completed playback, resolves the returned IDs in its own catalog, and checks which videos the viewer can play.
 
 ## Integrating a shop?
@@ -88,3 +102,5 @@ If delivery fails after the SDK’s built-in retry, keep the job for retryable e
 When retrying the same Up next request across SDK calls, reuse its viewer ID, limit, and idempotency key. The key deduplicates usage for 24 hours. The server can return a different order when the underlying data changes. In the example, if the recommendation call ultimately fails, the backend logs the status, code, and request ID when available and hides the row.
 
 See the [SDK guide](../sdk/) for client options and the [operations guide](../operations/) for key management and deployment.
+
+</div>

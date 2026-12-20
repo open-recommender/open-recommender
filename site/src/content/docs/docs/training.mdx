@@ -3,13 +3,12 @@ title: Train a model
 description: Train PCTM on four interactions and check how the recommendations change for the same user.
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components'
 import LocalServer from './_LocalServer.astro'
 import Flow from './_Flow.astro'
 
 **Already sent events to the server?** Call `POST /admin/train` with the admin key. The server orders the last 28 days of interactions by user, calculates which items followed each other and stores the model. Once training finishes, the next request can use it.
 
-**Using the embedded engine?** Skip to [Python, Node.js and Rust](#train-inside-your-app). Your app supplies the histories and calls the training function.
+**Using the embedded engine?** Skip to [your SDK example](#train-inside-your-app). Your app supplies the histories and calls the training function.
 
 The server defaults to `ml1m`. Set `PCTM_PROFILE` before starting the server and train again to switch. The active model keeps its saved profile until the next successful training run. `ml1m` and `ml20m` score up to 200 recent events. `beauty`, `sports` and `toys` score up to 50.
 
@@ -133,12 +132,13 @@ More frequent training alone does not guarantee better results. Compare a model 
 
 ## Train inside your app
 
-Supply one list per person, oldest ID first. All three examples fit the same four interactions. The server’s 28-day window and training schedule do not apply to the embedded engine. Fit again with the full updated histories and replace the model in your app.
+Supply one list per person, oldest ID first. Each example fits the same four interactions. The server’s 28-day window and training schedule do not apply to the embedded engine. Fit again with the full updated histories and replace the model in your app.
 
-<Tabs>
-<TabItem label="Python">
+**<span data-sdk-name>TypeScript / Node.js</span>** · Use the SDK icon in the header to switch languages.
 
-Run this after [installing Python support](../python/).
+<div data-sdk="python">
+
+Run this after [installing Python support](../embedded/).
 
 ```python
 from open_recommender import Recommender
@@ -147,10 +147,11 @@ model = Recommender.fit([['film-A'], ['film-A', 'film-C', 'film-B']])
 print(model.recommend(['film-A'], limit=2))
 ```
 
-</TabItem>
-<TabItem label="Node.js">
+</div>
 
-[Node.js setup](../embedded/#nodejs) · `train.mjs`
+<div data-sdk="node">
+
+[Node.js setup](../embedded/) · `train.mjs`
 
 ```js
 import { Recommender } from '@open-recommender/core'
@@ -163,10 +164,11 @@ try {
 }
 ```
 
-</TabItem>
-<TabItem label="Rust">
+</div>
 
-[Rust setup](../embedded/#rust) · `src/main.rs`
+<div data-sdk="rust">
+
+[Rust setup](../embedded/) · `src/main.rs`
 
 ```rust
 use recommender_engine::Pctm;
@@ -181,7 +183,54 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-</TabItem>
-</Tabs>
+</div>
 
-All three print `film-C` followed by `film-B`. [Explore how ranking works](../ranking/).
+<div data-sdk="go">
+
+[Setup](../embedded/)
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    reco "github.com/open-recommender/open-recommender/portable/go"
+)
+
+func main() {
+    ctx := context.Background()
+    engine, err := reco.New(ctx)
+    if err != nil { log.Fatal(err) }
+    defer engine.Close(ctx)
+    if err := engine.Fit(ctx, [][]string{{"film-A"}, {"film-A", "film-C", "film-B"}}); err != nil { panic(err) }
+    items, err := engine.Recommend(ctx, []string{"film-A"})
+    if err != nil { panic(err) }
+    for _, item := range items { fmt.Println(item.ID) }
+}
+```
+
+</div>
+
+<div data-sdk="java">
+
+[Setup](../embedded/)
+
+```java
+import io.github.openrecommender.Engine;
+import java.util.List;
+
+class Demo {
+    public static void main(String[] args) throws Exception {
+        var engine = new Engine();
+        engine.fit(List.of(List.of("film-A"), List.of("film-A", "film-C", "film-B")));
+        engine.recommend(List.of("film-A")).forEach(item -> System.out.println(item.id()));
+    }
+}
+```
+
+</div>
+
+Each example prints `film-C` followed by `film-B`. [Explore how ranking works](../ranking/).
