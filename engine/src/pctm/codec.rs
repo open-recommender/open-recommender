@@ -2,7 +2,7 @@
 // Standalone Kani harnesses compile without the Rust 2021 prelude.
 use std::convert::{TryFrom, TryInto};
 
-pub(super) const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds 64 MiB";
+pub(super) const MAX_SIZE_ERROR: &str = "PCTM snapshot exceeds 512 MiB";
 
 pub(super) fn append_u32(bytes: &mut Vec<u8>, value: usize) -> Result<(), &'static str> {
     let value = u32::try_from(value).map_err(|_| MAX_SIZE_ERROR)?;
@@ -50,7 +50,7 @@ pub(super) fn read_row(
     if !super::budget::row_fits(reader.0.len(), remaining_items, count, catalog_size) {
         return Err("invalid PCTM snapshot row size");
     }
-    let mut row = Vec::new();
+    let mut row = Vec::with_capacity(count);
     let mut previous = None;
     for _ in 0..count {
         let index = u32::from_le_bytes(reader.read()?);

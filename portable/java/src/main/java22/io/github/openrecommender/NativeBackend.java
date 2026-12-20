@@ -87,7 +87,7 @@ final class NativeBackend implements Backend {
             long size = status < 0 ? ~status : status;
             var output = slot.get(ADDRESS, 0);
             try {
-                if (size > Engine.MAX_BYTES) throw new IOException("Invalid PCTM output size");
+                if (size > Engine.outputLimit(operation)) throw new IOException("Invalid PCTM output size");
                 byte[] bytes = size == 0 ? new byte[0] : output.reinterpret(size).toArray(JAVA_BYTE);
                 if (status < 0) throw new IOException("PCTM: " + new String(bytes, StandardCharsets.UTF_8));
                 return bytes;

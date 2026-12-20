@@ -1,11 +1,29 @@
 //! Produce the MovieLens 1M fixture or measure a MovieLens 25M in-memory model.
-use std::{collections::BTreeMap, env, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    io::{BufReader, BufWriter, Write},
+    path::Path,
+    time::Instant,
+};
 
 use recommender_engine::{Pctm, Profile};
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let arguments: Vec<_> = env::args().collect();
+    if arguments[1] == "restore" {
+        let dir = Path::new(&arguments[2]);
+        let (cases, expected): (Vec<Vec<String>>, Vec<Ranking>) =
+            serde_json::from_slice(&fs::read(dir.join("validation.json"))?)?;
+        let start = Instant::now();
+        let file = fs::File::open(dir.join("model.pctm"))?;
+        let length = file.metadata()?.len().try_into()?;
+        let restored = Pctm::read_from(BufReader::with_capacity(65536, file), length)?;
+        eprintln!("restore_ms={}", start.elapsed().as_millis());
+        assert!(measure(&restored, &cases, "file")? == expected);
+        return Ok(());
+    }
     let ratings = fs::read_to_string(&arguments[1])?;
     let output = Path::new(&arguments[2]);
     fs::create_dir_all(output)?;
@@ -38,27 +56,48 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     drop(users);
     if csv {
+        let mut cases = Vec::new();
         for length in [1, 20, 200] {
             let eligible: Vec<_> = histories.iter().filter(|h| h.len() >= length).collect();
-            let mut times = Vec::new();
             for i in 0..1100 {
                 let items = eligible[i * eligible.len() / 1100];
-                let history = &items[items.len() - length..];
-                let start = std::time::Instant::now();
-                let result = model.recommend_with(history, &["1", "2"], 10)?;
-                let ns = start.elapsed().as_nanos();
-                assert_eq!(result.len(), 10);
-                if i >= 100 {
-                    times.push(ns);
-                }
+                cases.push(
+                    items[items.len() - length..]
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect::<Vec<_>>(),
+                );
             }
-            times.sort_unstable();
-            eprintln!(
-                "length={length} p50_ns={} p95_ns={} p99_ns={}",
-                times[499], times[949], times[989]
-            );
         }
-        eprintln!("snapshot={:?}", model.serialize().map(|bytes| bytes.len()));
+        drop(histories);
+        drop(ratings);
+        let expected = measure(&model, &cases, "trained")?;
+        fs::write(
+            output.join("validation.json"),
+            serde_json::to_vec(&(&cases, &expected))?,
+        )?;
+        let path = output.join("model.pctm");
+        let start = Instant::now();
+        let mut writer = BufWriter::with_capacity(65536, fs::File::create(&path)?);
+        model.write_to(&mut writer)?;
+        writer.flush()?;
+        writer.get_ref().sync_all()?;
+        drop(writer);
+        eprintln!("save_ms={}", start.elapsed().as_millis());
+        let start = Instant::now();
+        let bytes = model.serialize()?;
+        eprintln!(
+            "serialize_ms={} bytes={}",
+            start.elapsed().as_millis(),
+            bytes.len()
+        );
+        drop(model);
+        let start = Instant::now();
+        let restored = Pctm::deserialize(&bytes)?;
+        eprintln!("deserialize_ms={}", start.elapsed().as_millis());
+        assert!(measure(&restored, &cases, "bytes")? == expected);
+        drop(restored);
+        drop(bytes);
         return Ok(());
     }
     let bytes = model.serialize()?;
@@ -86,4 +125,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     fs::write(output.join("cases.json"), serde_json::to_vec(&fixtures)?)?;
     Ok(())
+}
+
+type Ranking = Vec<(String, u32)>;
+
+fn measure(
+    model: &Pctm,
+    cases: &[Vec<String>],
+    label: &str,
+) -> Result<Vec<Ranking>, Box<dyn std::error::Error>> {
+    assert_eq!(cases.len(), 3300);
+    let mut rankings = Vec::new();
+    for batch in cases.as_chunks::<1100>().0 {
+        let mut times = Vec::new();
+        for (i, history) in batch.iter().enumerate() {
+            let history: Vec<_> = history.iter().map(String::as_str).collect();
+            let start = Instant::now();
+            let result = model.recommend_with(&history, &["1", "2"], 10)?;
+            let ns = start.elapsed().as_nanos();
+            assert_eq!(result.len(), 10);
+            if i >= 100 {
+                times.push(ns);
+            }
+            rankings.push(
+                result
+                    .into_iter()
+                    .map(|item| (item.id.to_owned(), item.score.to_bits()))
+                    .collect(),
+            );
+        }
+        times.sort_unstable();
+        eprintln!(
+            "{label} length={} p50_ns={} p95_ns={} p99_ns={}",
+            batch[0].len(),
+            times[499],
+            times[949],
+            times[989]
+        );
+    }
+    Ok(rankings)
 }

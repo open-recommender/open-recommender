@@ -39,7 +39,7 @@ Run the embedded example from this repository with
 
 ## Save and restore
 
-The same portable, versioned binary works in Rust and Node.js. The byte API accepts up to 64 MiB. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
+The same portable, versioned binary works in Rust and Node.js. The byte API accepts snapshots up to 512 MiB. Prefer streaming file I/O for large models. File I/O supports up to 512 MiB with `save` and `load` in Node.js and Python, or `write_to` and `read_from` in Rust. Use a new path for each save and await `Recommender.load(path)` in Node.js. The format has a SHA-256 integrity checksum, not authentication. Deserialize only trusted files. It does not contain viewer histories; store those separately for queries and retraining. Serialization and deserialization return `String` errors.
 
 ```rust
 use recommender_engine::Pctm;

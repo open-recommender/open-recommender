@@ -3,11 +3,11 @@
 One module instance owns one PCTM model and two byte buffers. Serialize each transaction through the following steps.
 
 1. Check `abi_version() == 1`.
-2. Call `input_buffer(length)` and write exactly that many bytes to the returned linear memory offset. For zero bytes the offset may be ignored. An oversized length returns zero and clears the input.
+2. For operation 2 call `snapshot_buffer(length)`. For other operations call `input_buffer(length)` and write exactly that many bytes to the returned linear memory offset. For zero bytes the offset may be ignored. An oversized length returns zero and clears the input.
 3. Call `execute(operation)`. It consumes the input and replaces the output. Status zero means success. Status one means the output contains a UTF-8 error message.
 4. Read `output_size()` bytes from `output_buffer()` and copy them into host-owned memory before another call that mutates guest state. Discard old guest memory views after any call that can grow memory.
 
-Pointers, lengths, operation IDs and status codes are Wasm i32 values. Lengths are interpreted as unsigned and limited to 64 MiB. Linear memory is capped at 512 MiB. The guest imports no host functions. Each input is owned by the guest during execution.
+Pointers, lengths, operation IDs and status codes are Wasm i32 values. Lengths are interpreted as unsigned and limited to 512 MiB for operation 2 input and operation 3 output. All other inputs and outputs are limited to 64 MiB. Linear memory is capped at 1,792 MiB. Hosts must support the declared maximum. Budget extra room for host copies and any previous model. The guest imports no host functions. Each input is owned by the guest during execution.
 
 | Operation | Input                                          | Successful output                                      |
 | --------- | ---------------------------------------------- | ------------------------------------------------------ |

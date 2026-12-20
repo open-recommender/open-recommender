@@ -63,7 +63,12 @@ fn snapshot_rejects_corruption() -> Result<(), Box<dyn std::error::Error>> {
         Pctm::deserialize(&bytes).err().as_deref(),
         Some("PCTM snapshot checksum mismatch")
     );
-    assert!(Pctm::deserialize(&vec![0; 64 * 1024 * 1024 + 1]).is_err());
+    assert_eq!(
+        Pctm::deserialize(&vec![0; 64 * 1024 * 1024 + 1])
+            .err()
+            .as_deref(),
+        Some("invalid PCTM snapshot magic")
+    );
     Ok(())
 }
 

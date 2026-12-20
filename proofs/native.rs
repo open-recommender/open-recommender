@@ -1,4 +1,3 @@
-const MAX_BYTES: usize = 64 * 1024 * 1024;
 #[path = "../portable/wasm/src/native_contract.rs"]
 mod contract;
 
@@ -9,9 +8,13 @@ fn native_contract() {
     let failed: bool = kani::any();
     assert_eq!(
         contract::valid_input(op, len),
-        matches!(op, 1 | 2 | 3 | 4 | 5) && len <= 67_108_864
+        matches!(op, 1 | 2 | 3 | 4 | 5) && (len <= 67_108_864 || (op == 2 && len <= 536_870_912))
     );
-    kani::assume(len <= MAX_BYTES);
+    assert_eq!(
+        contract::valid_output(op, len),
+        len <= 67_108_864 || (op == 3 && len <= 536_870_912)
+    );
+    kani::assume(len <= 536_870_912);
     let code = contract::status(len, failed);
     assert_eq!(code < 0, failed);
     assert_eq!((if code < 0 { !code } else { code }) as usize, len);

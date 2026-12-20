@@ -30,11 +30,11 @@ impl Pctm {
     /// Serialize the model as a portable, versioned binary snapshot.
     ///
     /// # Errors
-    /// Rejects incomplete models and snapshots larger than 64 MiB.
+    /// Rejects incomplete models and snapshots larger than 512 MiB.
     pub fn serialize(&self) -> Result<Vec<u8>, String> {
-        let size = self.snapshot_size(MAX_SIZE)?;
+        let size = self.snapshot_size()?;
         let mut bytes = Vec::with_capacity(size);
-        self.write_to(&mut bytes)?;
+        self.encode(&mut bytes)?;
         Ok(bytes)
     }
 
@@ -42,7 +42,7 @@ impl Pctm {
     ///
     /// # Errors
     /// Rejects unsupported versions, checksum failures, invalid model data,
-    /// and snapshots larger than 64 MiB.
+    /// and snapshots larger than 512 MiB.
     pub fn deserialize(bytes: &[u8]) -> Result<Self, String> {
         if bytes.len() > MAX_SIZE {
             return Err(MAX_SIZE_ERROR.into());
@@ -55,17 +55,11 @@ impl Pctm {
 }
 
 impl Pctm {
-    fn snapshot_size(&self, limit: usize) -> Result<usize, String> {
+    fn snapshot_size(&self) -> Result<usize, String> {
         let mut size = HEADER_SIZE + CHECKSUM_SIZE;
         for (id, row) in self.catalog.iter().zip(&self.rows) {
             let row = row.as_ref().ok_or("PCTM snapshot requires every row")?;
-            size = budget::append_row(limit, size, id.len(), row.len()).ok_or(
-                if limit == MAX_SIZE {
-                    MAX_SIZE_ERROR
-                } else {
-                    "PCTM snapshot exceeds 512 MiB"
-                },
-            )?;
+            size = budget::append_row(MAX_SIZE, size, id.len(), row.len()).ok_or(MAX_SIZE_ERROR)?;
         }
 
         Ok(size)
@@ -76,7 +70,11 @@ impl Pctm {
     /// # Errors
     /// Returns an error for incomplete models or failed writes.
     pub fn write_to(&self, mut output: impl std::io::Write) -> Result<(), String> {
-        self.snapshot_size(budget::STREAM_LIMIT)?;
+        self.snapshot_size()?;
+        self.encode(&mut output)
+    }
+
+    fn encode(&self, output: &mut impl std::io::Write) -> Result<(), String> {
         let mut digest = Sha256::new();
         let mut emit = |chunk: &[u8]| -> Result<(), String> {
             output.write_all(chunk).map_err(|e| e.to_string())?;
@@ -125,8 +123,8 @@ impl Pctm {
 }
 
 fn read_model(input: &mut impl std::io::Read, length: usize) -> Result<Pctm, &'static str> {
-    if length > budget::STREAM_LIMIT {
-        return Err("PCTM snapshot exceeds 512 MiB");
+    if length > MAX_SIZE {
+        return Err(MAX_SIZE_ERROR);
     }
     let mut remaining = length
         .checked_sub(CHECKSUM_SIZE)
@@ -269,5 +267,26 @@ mod stream {
         pub fn load(source: Source, length: usize) -> Result<Self, String> {
             Self::read_from(BufReader::with_capacity(65536, source), length)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_over_64_mib_round_trips() -> Result<(), Box<dyn std::error::Error>> {
+        let ids: Vec<_> = (0..2900).map(|i| i.to_string()).collect();
+        let histories: Vec<_> = ids.iter().map(|id| [id.as_str()]).collect();
+        let mut model = Pctm::fit_histories(Profile::Ml1m, &histories)?;
+        let edges: Vec<_> = (0..2900).map(|i| (i, 1.0)).collect();
+        model.rows.fill(Some(edges));
+        let bytes = model.serialize()?;
+        assert!(bytes.len() > 64 << 20);
+        drop(model);
+        let restored = Pctm::deserialize(&bytes)?;
+        assert!(restored.serialize()? == bytes);
+        assert!(Pctm::read_from(std::io::empty(), MAX_SIZE + 1).is_err());
+        Ok(())
     }
 }

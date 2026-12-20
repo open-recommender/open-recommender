@@ -166,7 +166,7 @@
     ],
     "engine/src/pctm/codec.rs::read_row": [
       "bounded",
-      "dd5901180b41cdc85ef7b134400507f57ed7828cb4f8a315294e59cc07b4d7f9"
+      "ad4b9392a39be56057409fda8a1466f7430e1dd1651e77d441503267f52747c4"
     ],
     "engine/src/pctm/codec.rs::take": [
       "bounded",
@@ -212,6 +212,10 @@
       "tested",
       "50928fe7fd38c568080405ccf0a8d5096eead16111c742ef46740c0e98b72850"
     ],
+    "engine/src/pctm/snapshot.rs::encode": [
+      "tested",
+      "2e64c299be2475e4415b8bdce63469da3f979263d325588b3d579f806a7583f2"
+    ],
     "engine/src/pctm/snapshot.rs::flush": [
       "tested",
       "56014594af92115e35d4fcc3da8cdfb707dd8428f809109f64593d914d00254a"
@@ -238,7 +242,7 @@
     ],
     "engine/src/pctm/snapshot.rs::read_model": [
       "tested",
-      "5f11d742c74b76cbff239c7c916b52d94e09c09a7357f6d094c0bfa0e4be0f70"
+      "799a7d989819fa192d1320b9b2d52feafb8667d126575af56e0d94de3d7e4c4b"
     ],
     "engine/src/pctm/snapshot.rs::save": [
       "tested",
@@ -246,11 +250,11 @@
     ],
     "engine/src/pctm/snapshot.rs::serialize": [
       "tested",
-      "5b8f4199123829c206cb5a31ba026d4919eddb1ddbc9c1ce009228664a348461"
+      "70429d0e3a5de601e74673500a450271626c8261db03b867d51f57e7ac4b7ecd"
     ],
     "engine/src/pctm/snapshot.rs::snapshot_size": [
       "tested",
-      "08af9d18e9bb6b2124b8b44266ecb81e016d70ea038910f23f7557c01b31b502"
+      "5ad6d9993a516c6b0d129e350a7c1c35f7456af36d708598bfd24b533249e738"
     ],
     "engine/src/pctm/snapshot.rs::write": [
       "tested",
@@ -258,7 +262,7 @@
     ],
     "engine/src/pctm/snapshot.rs::write_to": [
       "tested",
-      "ed45990d9d28693b7e32ca1ad9226e72a04d2787cf3e3298b744fbe365270311"
+      "244392c8d2717cf342703b635363d42ad00d3925aa8b3b77dabda3a1decaf37e"
     ],
     "engine/src/policy.rs::valid_policy": [
       "proved",

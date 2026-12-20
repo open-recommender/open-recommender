@@ -83,7 +83,7 @@ curl -fsS http://127.0.0.1:8080/recommend \
   -d '{"history":["A"]}'
 ```
 
-The ordered IDs are C and B. For your own model, fit on oldest-first histories, save the v1 snapshot and start the app with `PCTM_MODEL` pointing at that file. Viewers' histories stay in your own database. Use trusted snapshots. The portable byte API accepts up to 64 MiB per input or snapshot, with a 512 MiB ceiling on each guest's linear memory. Plan memory headroom for both the loaded model and training or snapshot operations. For large workloads, train separately and load the snapshot at startup.
+The ordered IDs are C and B. For your own model, fit on oldest-first histories, save the v1 snapshot and start the app with `PCTM_MODEL` pointing at that file. Viewers' histories stay in your own database. Use trusted snapshots. Snapshots support up to 512 MiB. Other calls retain the 64 MiB limit. Each Wasm guest can grow to 1,792 MiB of linear memory. Prefer native execution for large models. Plan memory headroom for both the loaded model and training or snapshot operations. For large workloads, train separately and load the snapshot at startup.
 
 ## Build and verify
 

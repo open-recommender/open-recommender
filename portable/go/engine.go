@@ -6,7 +6,12 @@ import (
 	"encoding/json"
 )
 
-const maxBytes = 64 << 20
+func byteLimit(operation, snapshotOperation uint64) int {
+	if operation == snapshotOperation {
+		return 512 << 20
+	}
+	return 64 << 20
+}
 
 const (
 	fit = iota + 1
