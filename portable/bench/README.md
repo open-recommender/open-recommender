@@ -125,6 +125,23 @@ Use [MovieLens 25M](https://grouplens.org/datasets/movielens/25m/) locally. The 
 ```sh
 cargo build --release --locked --manifest-path portable/wasm/Cargo.toml --example reference
 /usr/bin/time -l portable/wasm/target/release/examples/reference ml-25m/ratings.csv .tools/large
+/usr/bin/time -l portable/wasm/target/release/examples/reference restore .tools/large
 ```
 
-[Three runs](five/large.csv) used all 25,000,095 ratings grouped by 162,541 users, sorted by timestamp with file order for ties. Fit uses the existing ml1m profile and excludes parsing. Peak RSS covers the entire process including CSV input and the snapshot attempt. For each length the benchmark samples 1,100 evenly spaced eligible users in user ID order, uses the last items of each history, excludes IDs 1 and 2, and measures 1,000 top-ten calls after 100 warmups. This measures in-memory work only. All three attempts to serialize exceeded the 64 MiB limit. The benchmark does not measure held-out recommendation quality.
+[Three snapshot runs](five/snapshot.csv) used all 25,000,095 ratings grouped by 162,541 users, sorted by timestamp with file order for ties. Fit uses the existing ml1m profile and excludes parsing. Peak RSS covers the entire process including CSV input and the snapshot attempt. For each length the benchmark samples 1,100 evenly spaced eligible users in user ID order, uses the last items of each history, excludes IDs 1 and 2, and measures 1,000 top-ten calls after 100 warmups. This measures in-memory work only. The [previous run](five/large.csv) hit the old 64 MiB byte API cap. File streaming already supported 512 MiB. The benchmark does not measure held-out recommendation quality.
+
+The model is 447,152,548 bytes (426.44 MiB), SHA-256 `735f932d8dc6d2da1f7a4964aa7380b9c44499c8bd240fa404dc637669cbf068`. The original streaming writer produced identical bytes. Use an empty private output directory. The local validation fixture contains histories and reference answers.
+
+| Operation                           | Median of three runs |
+| ----------------------------------- | -------------------: |
+| Fit                                 |             4,251 ms |
+| Buffered file write, flush and sync |               752 ms |
+| File restore in a new process       |               267 ms |
+| Encode to bytes                     |               584 ms |
+| Decode from bytes                   |               244 ms |
+
+The OS cache was not flushed. File restore includes opening and validating the snapshot. It excludes reading the test queries. Peak process RSS was 3.31 GiB for the training process including input and byte tests, and 522 MiB for the file restore process including validation. Every run checked all ten ordered IDs and float32 score bits for 3,300 queries against the trained model for both restore methods.
+
+With the same restore harness and alternating launch order, the previous reader (695bafb) took 308, 313, 311 and 314 ms. Reserving the validated row length took 288, 286, 289 and 291 ms. Median peak RSS fell from 571 to 522 MiB. This separate comparison ran alongside other tests.
+
+We also loaded the same bytes in each binding, saved a byte-identical copy and compared the same 3,300 rankings per backend. Single-process peak RSS during this check was 1.35 GiB for Python, 1.74 GiB for Node, 1.75 GiB for native Go, 3.05 GiB for Go Wasm, 1.89 GiB for Java FFM and 2.38 GiB for Java Wasm. Java ran with a 6 GiB heap ceiling. These observations include host buffers and runtime overhead. They are not minimum memory requirements. Prefer native execution for large snapshots.

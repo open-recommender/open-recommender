@@ -2,9 +2,7 @@
 const ITEM_FIELDS_SIZE: usize = 9;
 pub const MIN_ITEM_SIZE: usize = ITEM_FIELDS_SIZE + 1;
 const EDGE_SIZE: usize = 8;
-pub const MAX_SIZE: usize = 64 * 1024 * 1024;
-
-pub const STREAM_LIMIT: usize = 512 * 1024 * 1024;
+pub const MAX_SIZE: usize = 512 * 1024 * 1024;
 
 /// Include a complete row in the encoded length, or reject it before allocation.
 pub fn append_row(limit: usize, size: usize, id_bytes: usize, edges: usize) -> Option<usize> {

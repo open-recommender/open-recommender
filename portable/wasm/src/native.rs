@@ -1,6 +1,6 @@
 //! Java publishes each model only after its sole mutation, then drains readers before release.
 //! A handle owns exactly one model. No JVM buffer survives the downcall.
-use super::{MAX_BYTES, Pctm, dispatch, read};
+use super::{Pctm, dispatch, read};
 use std::{panic::catch_unwind, slice};
 
 type Model = Option<Pctm>;
@@ -22,8 +22,7 @@ unsafe extern "C" fn pctm_free_v1(bytes: *mut u8, len: usize) {
     drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(bytes, len)) });
 }
 
-#[path = "native_contract.rs"]
-mod contract;
+use super::contract;
 
 // SAFETY: Java supplies a live handle, non-overlapping native input and a writable
 // pointer slot. Operations 1 and 2 run on an unpublished, exclusively owned handle.
@@ -51,8 +50,8 @@ unsafe extern "C" fn pctm_call_v1(
     })
     .unwrap_or_else(|_| Err("native engine panic".into()));
     let (data, error) = match result {
-        Ok(bytes) if bytes.len() <= MAX_BYTES => (bytes, false),
-        Ok(_) => (b"output exceeds 64 MiB".to_vec(), true),
+        Ok(bytes) if contract::valid_output(op, bytes.len()) => (bytes, false),
+        Ok(_) => (b"output exceeds operation limit".to_vec(), true),
         Err(message) => (message.into_bytes(), true),
     };
     let status = contract::status(data.len(), error);

@@ -110,7 +110,7 @@ async function measureSnapshot(model: Model, core: Core, size: number, serving: 
     }
     return { bytes: bytes.byteLength, serializeMs, restoreMs }
   } catch (error) {
-    if (!(error instanceof Error) || error.message !== 'PCTM snapshot exceeds 64 MiB') throw error
+    if (!(error instanceof Error) || error.message !== 'PCTM snapshot exceeds 512 MiB') throw error
     return { error: error.message }
   } finally {
     model.dispose()

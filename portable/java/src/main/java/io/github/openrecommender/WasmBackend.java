@@ -30,16 +30,17 @@ final class WasmBackend implements Backend {
     }
 
     public synchronized byte[] call(int operation, byte[] input) throws IOException {
-        if (input.length > Engine.MAX_BYTES) {
-            throw new IOException("PCTM input exceeds 64 MiB");
+        if (input.length > Backend.inputLimit(operation)) {
+            throw new IOException("PCTM input exceeds operation limit");
         }
-        int offset = export("input_buffer", input.length);
+        int offset = export(operation == 2 ? "snapshot_buffer" : "input_buffer", input.length);
         if (input.length != 0) {
+            if (offset == 0) throw new IOException("Invalid input buffer");
             instance.memory().write(offset, input);
         }
         int status = export("execute", operation);
         int length = export("output_size");
-        if (length < 0 || length > Engine.MAX_BYTES) {
+        if (length < 0 || length > Backend.outputLimit(operation)) {
             throw new IOException("Invalid PCTM output size");
         }
         byte[] output = instance.memory().readBytes(export("output_buffer"), length);

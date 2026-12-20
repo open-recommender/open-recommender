@@ -84,7 +84,7 @@ void test('snapshots restore every profile and survive disposal of the original'
       }
     }),
   )
-  await assert.rejects(Recommender.deserialize(new Uint8Array(64 * 1024 * 1024 + 1)), RangeError)
+  await assert.rejects(Recommender.deserialize(new Uint8Array(512 * 1024 * 1024 + 1)), RangeError)
 })
 
 void test('v1 bytes remain readable when the encoder changes', async () => {

@@ -17,7 +17,7 @@
 (declare-const used Int)
 (declare-const idBytes Int)
 (declare-const edges Int)
-(define-fun cap () Int 67108864)
+(define-fun cap () Int 536870912)
 (define-fun header () Int (+ 9 idBytes))
 (assert (and (<= 42 used) (<= used cap) (<= 1 idBytes) (<= idBytes 128)))
 (assert (and (>= edges 0) (<= edges (div (- cap used header) 8))))

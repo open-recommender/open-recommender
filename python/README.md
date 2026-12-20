@@ -13,6 +13,6 @@ restored = Recommender.deserialize(saved)
 print(restored.recommend(["A"], limit=2))  # ['C', 'B']
 ```
 
-Use oldest-first histories. Keep your own interaction records. Only restore trusted snapshots. Use `model.save(path)` with a new file and `Recommender.load(path)` for files up to 512 MiB. The byte API accepts up to 64 MiB. The model format is shared with Rust and Node. For server-backed recommendations, see the [Python guide](https://open-recommender.github.io/open-recommender/python/).
+Use oldest-first histories. Keep your own interaction records. Only restore trusted snapshots. Use `model.save(path)` with a new file and `Recommender.load(path)` for files up to 512 MiB. The byte API accepts snapshots up to 512 MiB. Prefer streaming file I/O for large models. The model format is shared with Rust and Node. For server-backed recommendations, see the [Python guide](https://open-recommender.github.io/open-recommender/python/).
 
 The HTTP client's `track` method accepts `occurred_at` and defaults it to the current UTC time.

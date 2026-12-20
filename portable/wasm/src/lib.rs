@@ -6,7 +6,8 @@ use std::cell::RefCell;
 use recommender_engine::{Pctm, Profile};
 use serde::{Deserialize, Serialize};
 
-const MAX_BYTES: usize = 64 * 1024 * 1024;
+#[path = "native_contract.rs"]
+mod contract;
 
 #[derive(Default)]
 struct State {
@@ -45,8 +46,18 @@ extern "C" fn abi_version() -> u32 {
 
 #[unsafe(no_mangle)]
 extern "C" fn input_buffer(size: usize) -> *mut u8 {
+    reserve(1, size)
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn snapshot_buffer(size: usize) -> *mut u8 {
+    reserve(2, size)
+}
+
+fn reserve(operation: u32, size: usize) -> *mut u8 {
     STATE.with_borrow_mut(|state| {
-        if size > MAX_BYTES {
+        state.output = Vec::new();
+        if !contract::valid_input(operation, size) {
             state.input.clear();
             return std::ptr::null_mut();
         }
@@ -70,10 +81,18 @@ extern "C" fn execute(operation: u32) -> u32 {
     STATE.with_borrow_mut(|state| {
         let input = std::mem::take(&mut state.input);
         state.output = Vec::new();
+        if !contract::valid_input(operation, input.len()) {
+            state.output = b"invalid operation or input size".to_vec();
+            return 1;
+        }
         match dispatch(operation, &input, &mut state.model) {
-            Ok(output) => {
+            Ok(output) if contract::valid_output(operation, output.len()) => {
                 state.output = output;
                 0
+            }
+            Ok(_) => {
+                state.output = b"output exceeds operation limit".to_vec();
+                1
             }
             Err(error) => {
                 state.output = error.into_bytes();

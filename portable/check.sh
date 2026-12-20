@@ -10,6 +10,7 @@ node --input-type=module -e '
   assert.deepEqual(WebAssembly.Module.imports(module), [])
   const engine = new WebAssembly.Instance(module).exports
   assert.equal(engine.abi_version(), 1)
+  assert.equal(engine.snapshot_buffer((512 << 20) + 1), 0)
   assert.equal(engine.input_buffer((64 << 20) + 1), 0)
 '
 (

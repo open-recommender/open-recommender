@@ -44,8 +44,8 @@ func (e *Engine) Close(_ context.Context) error {
 }
 
 func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]byte, error) {
-	if len(input) > maxBytes {
-		return nil, errors.New("PCTM input exceeds 64 MiB")
+	if len(input) > byteLimit(operation, load) {
+		return nil, errors.New("PCTM input exceeds operation limit")
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -67,8 +67,8 @@ func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]by
 		size = ^status
 	}
 	defer C.pctm_free_v1(output, C.size_t(size))
-	if size > maxBytes {
-		return nil, errors.New("PCTM output exceeds 64 MiB")
+	if uint64(size) > uint64(byteLimit(operation, save)) {
+		return nil, errors.New("PCTM output exceeds operation limit")
 	}
 	data := C.GoBytes(unsafe.Pointer(output), C.int(size))
 	if status < 0 {

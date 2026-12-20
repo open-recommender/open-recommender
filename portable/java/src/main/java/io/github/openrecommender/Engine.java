@@ -43,7 +43,7 @@ public final class Engine implements AutoCloseable {
     // throughout preparation, and the write lock drains them before retirement.
     private synchronized void replace(int operation, byte[] input) throws IOException {
         if (backend == null) throw new IOException("Engine closed");
-        if (input.length > MAX_BYTES) throw new IOException("PCTM input exceeds 64 MiB");
+        if (input.length > Backend.inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
         Backend next = backend.empty();
         try {
             next.call(operation, input);
@@ -55,7 +55,7 @@ public final class Engine implements AutoCloseable {
     }
 
     private byte[] read(int operation, byte[] input) throws IOException {
-        if (input.length > MAX_BYTES) throw new IOException("PCTM input exceeds 64 MiB");
+        if (input.length > Backend.inputLimit(operation)) throw new IOException("PCTM input exceeds operation limit");
         lock.readLock().lock();
         try {
             if (backend == null) throw new IOException("Engine closed");

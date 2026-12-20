@@ -44,7 +44,7 @@ export class Recommender {
   /** Restore a trusted snapshot. The digest detects damage, not impersonation. */
   static async deserialize(bytes: Uint8Array) {
     if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected a Uint8Array')
-    if (bytes.byteLength > 64 * 1024 * 1024) throw new RangeError('Snapshot exceeds 64 MiB')
+    if (bytes.byteLength > 512 * 1024 * 1024) throw new RangeError('Snapshot exceeds 512 MiB')
     ready ??= initialize()
     await ready
     return new Recommender(call(() => Pctm.deserialize(bytes)))

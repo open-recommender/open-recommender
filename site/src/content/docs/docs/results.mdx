@@ -145,11 +145,17 @@ On an Apple M4 Pro we ran the same MovieLens 1M model twice in opposite launch o
 
 Without model replacement, Java native p99 was 0.193 ms back to back and 1.106 ms with a 2 ms interval. In a separate 15-minute run all 1.8 million calls matched the reference. Median window p99 was 1.120 ms with reloads and 1.109 ms without. [Load and memory observations](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-pacing-and-memory)
 
-### Training on MovieLens 25M
+### Saving and restoring MovieLens 25M
 
-Rust fitted 25,000,095 ratings from 162,541 users in 4.53 seconds excluding parsing and sorting. Peak process memory was 3.09 GiB. Both are medians of three runs. Top-ten p95 was 0.114, 0.262 and 1.390 ms for histories of 1, 20 and 200 items respectively.
+Rust fitted 25,000,095 ratings from 162,541 users in 4.25 seconds. Writing and syncing the 426.44 MiB snapshot took 752 ms. A fresh process restored it in 267 ms. The OS file cache may have been warm.
 
-**This model exceeded the 64 MiB snapshot limit.** In-memory ranking worked, but the model could not be saved for restart. [Method and limits](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#movielens-25m)
+| History items | Trained p95 | File restore p95 |
+| ------------- | ----------: | ---------------: |
+| 1             |    0.099 ms |         0.092 ms |
+| 20            |    0.225 ms |         0.183 ms |
+| 200           |    1.286 ms |         0.991 ms |
+
+Each figure is the median of three runs. For all 3,300 queries per run, every top-ten ID, position and score bit matched. Store user histories separately. [Method and memory use](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#movielens-25m)
 
 ## TypeScript SDK
 

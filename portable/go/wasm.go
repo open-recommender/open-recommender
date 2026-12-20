@@ -27,7 +27,7 @@ type Engine struct {
 
 // New initializes the embedded module. Call Close when finished.
 func New(ctx context.Context) (*Engine, error) {
-	r := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithMemoryLimitPages(8192))
+	r := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().WithMemoryLimitPages(28672))
 	m, err := r.Instantiate(ctx, wasm)
 	if err != nil {
 		_ = r.Close(ctx)
@@ -48,19 +48,23 @@ func (e *Engine) Close(ctx context.Context) error {
 }
 
 func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]byte, error) {
-	if len(input) > maxBytes {
-		return nil, errors.New("PCTM input exceeds 64 MiB")
+	if len(input) > byteLimit(operation, load) {
+		return nil, errors.New("PCTM input exceeds operation limit")
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	offset, err := e.input.Call(ctx, uint64(len(input)))
+	buffer := e.input
+	if operation == load {
+		buffer = e.module.ExportedFunction("snapshot_buffer")
+	}
+	offset, err := buffer.Call(ctx, uint64(len(input)))
 	if err != nil {
 		return nil, err
 	}
-	if len(input) > 0 && !e.module.Memory().Write(uint32(offset[0]), input) {
+	if len(input) > 0 && (offset[0] == 0 || !e.module.Memory().Write(uint32(offset[0]), input)) {
 		return nil, errors.New("invalid PCTM input buffer")
 	}
 	status, err := e.execute.Call(ctx, operation)
@@ -71,8 +75,8 @@ func (e *Engine) call(ctx context.Context, operation uint64, input []byte) ([]by
 	if err != nil {
 		return nil, err
 	}
-	if size[0] > maxBytes {
-		return nil, errors.New("PCTM output exceeds 64 MiB")
+	if size[0] > uint64(byteLimit(operation, save)) {
+		return nil, errors.New("PCTM output exceeds operation limit")
 	}
 	offset, err = e.output.Call(ctx)
 	if err != nil {

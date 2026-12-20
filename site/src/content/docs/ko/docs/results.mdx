@@ -144,11 +144,17 @@ Apple M4 Pro에서 MovieLens 1M 모델 하나로 실행 순서를 뒤집어 두 
 
 Java 네이티브로 모델 교체 없이 연속 호출했을 때 p99는 0.193ms, 2ms마다 호출했을 때는 1.106ms였습니다. 별도의 15분 시험에서 180만 건 모두 기준 결과와 일치했습니다. 모델을 교체한 구간과 유지한 구간의 p99 중앙값은 각각 1.120ms와 1.109ms였습니다. [부하 및 메모리 기록](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-pacing-and-memory)
 
-### MovieLens 25M 전체 학습
+### MovieLens 25M 저장과 복원
 
-Rust에서 162,541명의 별점 25,000,095건을 학습하는 데 4.53초가 걸렸습니다. 파일 읽기와 정렬은 제외했습니다. 전체 프로세스의 최대 메모리 사용량은 3.09GiB였습니다. 두 값 모두 3회 중앙값입니다. 이력 길이 1·20·200에서 추천 10건의 p95는 각각 0.114ms, 0.262ms, 1.390ms였습니다.
+Rust에서 162,541명의 별점 25,000,095건을 학습하는 데 4.25초가 걸렸습니다. 426.44 MiB 파일을 디스크에 동기화하기까지 752ms, 새 프로세스에서 복원하는 데 267ms가 걸렸습니다. 파일은 운영체제 캐시에 남아 있을 수 있습니다.
 
-**이 모델은 64MiB 저장 한도를 넘었습니다.** 메모리에서 추천할 수 있지만 스냅샷을 저장해 재시작할 수 없습니다. [측정 조건과 한계](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#movielens-25m)
+| 이력 길이 | 학습 직후 p95 | 파일 복원 후 p95 |
+| --------- | ------------: | ---------------: |
+| 1         |       0.099ms |          0.092ms |
+| 20        |       0.225ms |          0.183ms |
+| 200       |       1.286ms |          0.991ms |
+
+각 수치는 3회 중앙값입니다. 매회 3,300개 요청에서 추천 10개의 ID, 순서, 점수 비트가 모두 같았습니다. 저장 파일에는 사용자별 이력이 들어 있지 않습니다. [측정 방법과 메모리 사용량](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#movielens-25m)
 
 ## TypeScript SDK
 

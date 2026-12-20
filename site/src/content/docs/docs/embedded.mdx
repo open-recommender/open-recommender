@@ -231,14 +231,15 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.reco
 
 ## Save and restore
 
+Model files and byte arrays support up to 512 MiB. Stream large files where possible to reduce memory use. Save to a new path and verify the new model loads before replacing the previous one.
+
 <div data-sdk="node">
 
 Save this second example as `restore.mjs` and run `node restore.mjs`. It writes `model.bin`, loads it, and prints the same two IDs.
 
-The byte API supports up to 64 MiB and file I/O up to 512 MiB. Save to a new path. The checksum detects corruption. Load only trusted files and keep histories separately.
+The checksum detects corruption. Load only trusted files and keep histories separately.
 
 ```js
-import { readFile, writeFile } from 'node:fs/promises'
 import { Recommender } from '@open-recommender/core'
 
 const model = await Recommender.fit([
@@ -246,13 +247,12 @@ const model = await Recommender.fit([
   ['A', 'C'],
 ])
 try {
-  const bytes = model.serialize() // Uint8Array
-  await writeFile('model.bin', bytes)
+  await model.save('model.bin')
 } finally {
   model.dispose()
 }
 
-const restored = await Recommender.deserialize(await readFile('model.bin'))
+const restored = await Recommender.load('model.bin')
 try {
   console.log(restored.recommend(['A'], { limit: 2 }))
 } finally {
@@ -269,14 +269,11 @@ Save the model bytes and restore them later. Keep histories separately because t
 Save this as `restore.py` and run `python restore.py`. It saves and restores the model, then prints `['C', 'B']`.
 
 ```python
-from pathlib import Path
-
 from open_recommender import Recommender
 
 model = Recommender.fit([['A', 'B'], ['A', 'C']])
-path = Path('model.bin')
-path.write_bytes(model.serialize())
-restored = Recommender.deserialize(path.read_bytes())
+model.save('model.bin')
+restored = Recommender.load('model.bin')
 print(restored.recommend(['A'], limit=2))
 ```
 
@@ -286,18 +283,22 @@ print(restored.recommend(['A'], limit=2))
 
 Replace `src/main.rs` with this example and run `cargo run` again. It writes `model.bin`, restores it, and prints the ranked results.
 
-Use `write_to` and `read_from` for files up to 512 MiB. The byte API handles up to 64 MiB and returns `String` errors. Load only trusted files and keep histories separately.
+Use `write_to` and `read_from` for files up to 512 MiB. The byte API returns `String` errors. Load only trusted files and keep histories separately.
 
 ```rust
 use recommender_engine::Pctm;
-use std::fs;
+use std::fs::File;
+use std::io::{BufReader, BufWriter, Write};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let model = Pctm::fit(&[["A", "B"], ["A", "C"]])?;
-    let bytes = model.serialize()?;
-    fs::write("model.bin", &bytes)?;
-    let bytes = fs::read("model.bin")?;
-    let restored = Pctm::deserialize(&bytes)?;
+    let mut writer = BufWriter::new(File::create_new("model.bin")?);
+    model.write_to(&mut writer)?;
+    writer.flush()?;
+    drop(writer);
+    let file = File::open("model.bin")?;
+    let size = file.metadata()?.len().try_into()?;
+    let restored = Pctm::read_from(BufReader::new(file), size)?;
     println!("{:?}", restored.recommend(&["A"])?);
     Ok(())
 }
@@ -306,6 +307,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 </div>
 
 <div data-sdk="go">
+
+Prefer native execution for large models. With Wasm, allow additional memory for input and output copies.
 
 Insert this after fitting in the example above. Persist the bytes to a file for the next run. Load only trusted files.
 
@@ -318,6 +321,8 @@ if err := engine.Load(ctx, snapshot); err != nil { panic(err) }
 </div>
 
 <div data-sdk="java">
+
+Prefer native execution for large models. With Wasm, allow additional memory for input and output copies.
 
 Insert this after fitting in the example above. Persist the bytes to a file for the next run. Load only trusted files.
 
