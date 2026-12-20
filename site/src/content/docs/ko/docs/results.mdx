@@ -120,6 +120,26 @@ KuaiRand-Pure에서 2022년 4월 28일, 5월 1일과 5일의 시청 14,415건을
 
 [Amazon 실측 기록](https://github.com/open-recommender/open-recommender/blob/main/benchmarks/pctm-paper.json) · [논문 표 1](https://arxiv.org/html/2608.19833v1)
 
+## 내장형 SDK 5종 비교
+
+**같은 요청에 다섯 언어가 같은 답을 줬습니다.** 측정한 7,500건 모두 추천 ID 10개의 순서와 점수까지 Rust 기준값과 일치했습니다. 아래는 앱에서 내장 API를 호출해 점수가 포함된 추천 10개를 받기까지 걸린 시간입니다.
+
+| 실행 환경 | p50 (ms) | p95 (ms) | p99 (ms) |
+| --------- | -------: | -------: | -------: |
+| Rust      |    0.020 |    0.146 |    0.148 |
+| Python    |    0.022 |    0.149 |    0.152 |
+| Node.js   |    0.028 |    0.185 |    0.198 |
+| Go        |    0.069 |    0.518 |    0.532 |
+| Java      |    0.408 |    3.460 |    3.565 |
+
+예를 들어 Go에서는 요청의 95%가 0.518ms 안에 끝났습니다. Rust와 Python은 네이티브 코어를, Node.js와 Go, Java는 각 환경의 Wasm 런타임을 사용합니다. 언어별 데이터 변환 시간도 포함하므로 현재 구현을 선택할 때 참고하세요.
+
+MovieLens 1M의 별점 기록 1,000,209건으로 학습한 모델 하나를 사용했습니다. 이력 1개, 20개, 200개인 요청을 100건씩 같은 순서로 보내고 매번 같은 영화 두 편을 제외했습니다. Apple M4 Pro 한 대에서 언어별로 300건을 예열하고 한 번에 한 건씩 300건을 5회 측정했습니다. 표는 각 회차에서 50%, 95%, 99%의 요청이 끝난 시간의 중앙값입니다.
+
+모델 로딩, DB 조회, HTTP 통신은 제외했습니다. 동시 요청 처리량은 이 수치로 추정할 수 없습니다. 아래 HTTP 실험은 데이터와 요청 경로가 다릅니다.
+
+[언어별 설치](../embedded/) · [측정 코드와 재현 방법](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#five-embedded-runtimes) · [회차별 측정값](https://github.com/open-recommender/open-recommender/blob/main/portable/bench/five/results.json)
+
 ## TypeScript SDK
 
 [SDK](../sdk/)에서 `recommend()`를 호출해 추천 ID 10개를 받기까지 걸린 시간입니다. 한 번에 한 건씩 요청하면 **95%가 0.64ms 이내**에 끝났습니다. 같은 서버에 Node.js의 `fetch`로 직접 요청해도 비슷했습니다.

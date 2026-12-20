@@ -7,6 +7,8 @@ import LocalServer from './_LocalServer.astro'
 
 Use the OpenRecommender TypeScript client in your backend to record item interactions with `track()` and get ranked item IDs with `recommend()`. This walkthrough records a video watch and returns two video IDs. Keep `API_KEY` on the server.
 
+[Compare latency across five embedded SDKs](../results/#five-embedded-sdks)
+
 [Train a model and verify the recommendations](../training/)
 
 With one request at a time, ten recommendations took 0.64 ms at p95 on a local SQLite server. [Compare the SDK with direct fetch calls](../results/#typescript-sdk)
