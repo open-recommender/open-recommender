@@ -21,7 +21,7 @@ final class NativeBackend implements Backend {
 
     private static SymbolLookup load() {
         String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        String platform = os.startsWith("mac") ? "macos" : os.startsWith("linux") ? "linux" : "unsupported";
+        String platform = os.startsWith("mac") ? "macos" : os.startsWith("linux") ? "linux" : os.startsWith("windows") ? "windows" : "unsupported";
         String arch = switch (System.getProperty("os.arch")) {
             case "amd64", "x86_64" -> "x86_64";
             case "aarch64", "arm64" -> "aarch64";
@@ -49,16 +49,27 @@ final class NativeBackend implements Backend {
     private final MemorySegment model;
     private final Cleaner.Cleanable cleanup;
 
-    NativeBackend() throws Throwable {
-        var pointer = (MemorySegment) NEW.invokeExact();
-        model = pointer;
-        cleanup = CLEANER.register(this, () -> {
+    public Backend empty() throws IOException { return new NativeBackend(); }
+
+    NativeBackend() throws IOException {
+        MemorySegment pointer;
+        try {
+            pointer = (MemorySegment) NEW.invokeExact();
+        } catch (RuntimeException | Error failure) {
+            throw failure;
+        } catch (Throwable failure) {
+            throw new IOException(failure);
+        }
+        // Closing the shared arena invalidates the handle for every Java thread.
+        var lifetime = Arena.ofShared();
+        model = pointer.reinterpret(0, lifetime, ignored -> {
             try {
                 DROP.invokeExact(pointer);
             } catch (Throwable failure) {
                 throw new IllegalStateException(failure);
             }
         });
+        cleanup = CLEANER.register(this, lifetime::close);
     }
 
     @Override

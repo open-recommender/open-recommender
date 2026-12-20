@@ -66,11 +66,31 @@ Run inside a Go 1.25+ module. In an empty directory, start with `go mod init exa
 
 <div data-sdk="java">
 
-Install into your local Maven repository using JDK 17+, Maven and Git with `--revision` support. Already have a checkout? Run just `mvn -f portable/java/pom.xml install` at its root.
+One JAR runs native Rust on JDK 22+ on Linux and macOS (x86-64 and ARM64) and Windows (x86-64). Java 17–21 and hosts that cannot load a native library use Wasm automatically.
 
-On macOS or Linux (arm64 or x86-64), building with JDK 22+ and Rust 1.100.1 also bundles a native library for the build host. Java 17–21 and systems without a compatible library use Wasm.
+**Start without installing Rust.** Use Bash or Zsh with a signed-in GitHub CLI, Maven and `shasum`. This installs a successful main build into your local Maven repository. GitHub retains these preview files for 30 days.
+
+```sh
+(
+  set -e
+  repo=open-recommender/open-recommender
+  run=$(gh run list -R "$repo" -w portable.yml -b main --event push --status success --limit 1 --json databaseId -q '.[0].databaseId')
+  test -n "$run"
+  cd "$(mktemp -d)"
+  gh run download "$run" -R "$repo" -n java-preview
+  shasum -a 256 -c SHA256SUMS
+  mvn org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file -Dfile=open-recommender-1.0.0.jar -DpomFile=pom.xml
+)
+```
+
+<details>
+<summary>Build from source if the preview expired</summary>
+
+Use Maven and Git with `--revision` support. Building with JDK 22+ and Rust 1.100.1 on macOS or Linux bundles the build host’s native library. Add `-DwasmOnly` to build just the Wasm version.
 
 <Install language="java" />
+
+</details>
 
 Add this inside `<dependencies>` in your app’s `pom.xml`.
 
@@ -184,6 +204,8 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.Reco
 <div data-sdk="java">
 
 Create one engine at startup and reuse it across requests. To permit native calls on a trusted classpath, pass `--enable-native-access=ALL-UNNAMED` to the JVM. Check `engine.isNative()` to see which backend loaded. [Backend settings and troubleshooting](https://github.com/open-recommender/open-recommender/tree/main/portable#java)
+
+During `fit` or `load`, requests keep using the current model. The engine waits for active readers before swapping in the prepared model. If preparation fails, the previous model stays available. Budget memory for both models and training buffers during replacement.
 
 ```java
 import io.github.openrecommender.Engine;

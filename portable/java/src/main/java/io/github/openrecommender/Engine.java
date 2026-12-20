@@ -16,36 +16,53 @@ public final class Engine implements AutoCloseable {
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private Backend backend = Backend.open();
 
+    private final boolean nativeMode = !(backend instanceof WasmBackend);
+
     public boolean isNative() {
-        lock.readLock().lock();
-        try {
-            return backend != null && !(backend instanceof WasmBackend);
-        } finally {
-            lock.readLock().unlock();
-        }
+        return nativeMode;
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
+        publish(null);
+    }
+
+    private void publish(Backend next) {
+        Backend previous;
         lock.writeLock().lock();
         try {
-            if (backend != null) backend.close();
-            backend = null;
+            previous = backend;
+            backend = next;
         } finally {
             lock.writeLock().unlock();
         }
+        if (previous != null) previous.close();
     }
 
-    private byte[] call(int operation, byte[] input) throws IOException {
+    // Only writers synchronize on the engine. Readers use the current model
+    // throughout preparation, and the write lock drains them before retirement.
+    private synchronized void replace(int operation, byte[] input) throws IOException {
+        if (backend == null) throw new IOException("Engine closed");
         if (input.length > MAX_BYTES) throw new IOException("PCTM input exceeds 64 MiB");
-        var guard = operation <= 2 ? lock.writeLock() : lock.readLock();
-        guard.lock();
+        Backend next = backend.empty();
+        try {
+            next.call(operation, input);
+        } catch (Throwable failure) {
+            next.close();
+            throw failure;
+        }
+        publish(next);
+    }
+
+    private byte[] read(int operation, byte[] input) throws IOException {
+        if (input.length > MAX_BYTES) throw new IOException("PCTM input exceeds 64 MiB");
+        lock.readLock().lock();
         try {
             if (backend == null) throw new IOException("Engine closed");
             return backend.call(operation, input);
         } finally {
             Reference.reachabilityFence(backend);
-            guard.unlock();
+            lock.readLock().unlock();
         }
     }
 
@@ -59,15 +76,15 @@ public final class Engine implements AutoCloseable {
     }
 
     public void fit(List<List<String>> histories, String profile) throws IOException {
-        call(1, JSON.writeValueAsBytes(new Fit(profile, histories)));
+        replace(1, JSON.writeValueAsBytes(new Fit(profile, histories)));
     }
 
     public void load(byte[] snapshot) throws IOException {
-        call(2, snapshot);
+        replace(2, snapshot);
     }
 
     public byte[] save() throws IOException {
-        return call(3, new byte[0]);
+        return read(3, new byte[0]);
     }
 
     /** Return up to ten unseen items in ranking order. */
@@ -81,6 +98,7 @@ public final class Engine implements AutoCloseable {
 
     public List<Item> recommend(List<String> history, int limit, List<String> excluded)
             throws IOException {
-        return JSON.readValue(call(4, JSON.writeValueAsBytes(new Query(history, excluded, limit))), ITEMS);
+        if (nativeMode) return Binary.items(read(5, Binary.query(history, excluded, limit)));
+        return JSON.readValue(read(4, JSON.writeValueAsBytes(new Query(history, excluded, limit))), ITEMS);
     }
 }

@@ -28,6 +28,17 @@ public final class ContractCheck {
         corrupt[corrupt.length - 1] ^= 1;
         expectError(() -> { engine.load(corrupt); return null; });
         expectError(() -> engine.recommend(List.of(), 0));
+        expectError(() -> { engine.fit(List.of(List.of("A")), "invalid"); return null; });
+        if (!engine.recommend(List.of("A")).equals(defaults)) throw new AssertionError("Failed update lost model");
+        try (var unicode = new Engine()) {
+            unicode.fit(List.of(List.of("영화", "🎧"), List.of("영화", "A")));
+            var result = unicode.recommend(List.of("영화"), 10, List.of("A"));
+            if (result.size() != 1 || !result.get(0).id().equals("🎧")) throw new AssertionError(result);
+            if (!unicode.recommend(List.of("영화"), 10, List.of("A", "🎧")).isEmpty()) throw new AssertionError();
+            if (unicode.isNative()) expectError(() -> unicode.recommend(List.of("\uD800")));
+        }
+        expectError(() -> Binary.items(new byte[7]));
+        expectError(() -> Binary.items(new byte[]{-1, -1, -1, -1, 0, 0, 0, 0}));
         var pool = Executors.newFixedThreadPool(8);
         try {
             var queries = IntStream.range(0, 32).mapToObj(i -> (Callable<Void>) () -> {
@@ -45,13 +56,14 @@ public final class ContractCheck {
             }
             try (var other = new Engine()) {
                 other.fit(List.of(List.of("A", "D")));
-                var alternate = other.save();
+
                 var different = other.recommend(List.of("A"));
                 if (different.equals(defaults) || !engine.recommend(List.of("A")).equals(defaults)) {
                     throw new AssertionError("Models are not isolated");
                 }
                 var swaps = IntStream.range(0, 256).mapToObj(i -> (Callable<Void>) () -> {
-                    if (i % 4 == 0) engine.load(i % 8 == 0 ? alternate : snapshot);
+                    if (i % 8 == 0) engine.fit(List.of(List.of("A", "D")));
+                    if (i % 8 == 4) engine.load(snapshot);
                     var result = engine.recommend(List.of("A"));
                     if (!result.equals(defaults) && !result.equals(different)) {
                         throw new AssertionError("Partial model");
@@ -72,6 +84,7 @@ public final class ContractCheck {
             engine.close();
             for (var reader : readers) reader.get();
             expectError(engine::save);
+            expectError(() -> { engine.load(snapshot); return null; });
             engine.close();
         } finally {
             engine.close();

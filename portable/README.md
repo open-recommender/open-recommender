@@ -23,9 +23,24 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.Reco
 
 ## Java
 
-Use JDK 17+ and Maven. Maven running on JDK 22+ with Rust 1.100.1 on Linux or macOS (arm64 or x86-64) bundles a native library for the build host with the Wasm fallback. Use a clean build when changing platforms or profiles. To skip Rust run `mvn clean install -DwasmOnly`.
+The temporary CI bundle contains one JAR with native libraries for Linux and macOS on x86-64 and ARM64, Windows on x86-64, and the shared Wasm fallback. JDK 22+ can use the native library on matching hosts without installing Rust. JDK 17+ can run Wasm. Download a successful main build with a signed-in GitHub CLI. Run in Bash or Zsh with Maven and shasum. Artifacts expire after 30 days. This installs into your local Maven cache.
 
-On JDK 22+ with a matching library and native access, an engine supports concurrent reads. Fit and load take an exclusive lock. Close the engine at shutdown. The JVM must be able to load native code from a private temporary directory. Native models use memory outside the Java heap. Grant native access only to trusted code on the classpath.
+```sh
+(
+  set -e
+  repo=open-recommender/open-recommender
+  run=$(gh run list -R "$repo" -w portable.yml -b main --event push --status success --limit 1 --json databaseId -q '.[0].databaseId')
+  test -n "$run"
+  cd "$(mktemp -d)"
+  gh run download "$run" -R "$repo" -n java-preview
+  shasum -a 256 -c SHA256SUMS
+  mvn org.apache.maven.plugins:maven-install-plugin:3.1.4:install-file -Dfile=open-recommender-1.0.0.jar -DpomFile=pom.xml
+)
+```
+
+To build locally, use JDK 17+ and Maven. Maven running on JDK 22+ with Rust 1.100.1 on Linux or macOS (arm64 or x86-64) bundles a native library for the build host with the Wasm fallback. Use a clean build when changing platforms or profiles. To skip Rust run `mvn clean install -DwasmOnly`.
+
+On JDK 22+ with a matching library and native access, an engine supports concurrent reads. Fit and load prepare a separate engine while requests continue reading the current model. Publication waits for active readers and briefly locks the swap. Failed preparation leaves the current model in place. Allow enough memory for both models plus training buffers. Close the engine at shutdown. The JVM must be able to load native code from a private temporary directory. Native models use memory outside the Java heap. Grant native access only to trusted code on the classpath.
 
 Check `engine.isNative()`. Default `auto` falls back to Wasm at startup if native execution is unavailable. Set `-Dopenrecommender.backend=native` to require native execution or `-Dopenrecommender.backend=wasm` to force Wasm. JDK 17–21 use Wasm in auto mode.
 
