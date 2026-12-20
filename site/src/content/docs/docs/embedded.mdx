@@ -68,6 +68,8 @@ Run inside a Go 1.25+ module. In an empty directory, start with `go mod init exa
 
 Install into your local Maven repository using JDK 17+, Maven and Git with `--revision` support. Already have a checkout? Run just `mvn -f portable/java/pom.xml install` at its root.
 
+On macOS or Linux (arm64 or x86-64), building with JDK 22+ and Rust 1.100.1 also bundles a native library for the build host. Java 17–21 and systems without a compatible library use Wasm.
+
 <Install language="java" />
 
 Add this inside `<dependencies>` in your app’s `pom.xml`.
@@ -181,15 +183,18 @@ The default returns up to ten unseen items with IDs and scores. Use `engine.Reco
 
 <div data-sdk="java">
 
+Create one engine at startup and reuse it across requests. To permit native calls on a trusted classpath, pass `--enable-native-access=ALL-UNNAMED` to the JVM. Check `engine.isNative()` to see which backend loaded. [Backend settings and troubleshooting](https://github.com/open-recommender/open-recommender/tree/main/portable#java)
+
 ```java
 import io.github.openrecommender.Engine;
 import java.util.List;
 
 class Demo {
     public static void main(String[] args) throws Exception {
-        var engine = new Engine();
-        engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
-        engine.recommend(List.of("A")).forEach(item -> System.out.println(item.id()));
+        try (var engine = new Engine()) {
+            engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
+            engine.recommend(List.of("A")).forEach(item -> System.out.println(item.id()));
+        }
     }
 }
 ```

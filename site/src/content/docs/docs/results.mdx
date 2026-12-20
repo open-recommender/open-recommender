@@ -123,17 +123,18 @@ This test checks whether the engine implements the paper’s ranking method. We 
 
 ## Five embedded SDKs
 
-**All five bindings returned the same answers.** Across 7,500 measured calls, all ten IDs in order and their scores matched the Rust reference. We timed each public embedded API through the return of ten scored items.
+**All five bindings returned the same answers.** Across 9,000 measured calls, all ten IDs in order and their scores matched the Rust reference. We timed each public embedded API through the return of ten scored items.
 
-| Runtime | p50 (ms) | p95 (ms) | p99 (ms) |
-| ------- | -------: | -------: | -------: |
-| Rust    |    0.020 |    0.146 |    0.148 |
-| Python  |    0.022 |    0.149 |    0.152 |
-| Node.js |    0.028 |    0.185 |    0.198 |
-| Go      |    0.069 |    0.518 |    0.532 |
-| Java    |    0.316 |    2.749 |    2.834 |
+| Runtime     | p50 (ms) | p95 (ms) | p99 (ms) |
+| ----------- | -------: | -------: | -------: |
+| Rust        |    0.020 |    0.146 |    0.148 |
+| Python      |    0.022 |    0.149 |    0.152 |
+| Node.js     |    0.028 |    0.185 |    0.198 |
+| Go          |    0.069 |    0.518 |    0.532 |
+| Java (Wasm) |    0.316 |    2.749 |    2.834 |
+| Java (FFM)  |    0.034 |    0.168 |    0.176 |
 
-For example, 95% of Go calls finished within 0.518 ms. Rust and Python use native code. Node.js, Go and Java run Wasm. Timings include binding conversions and reflect these specific implementations.
+For example, 95% of Go calls finished within 0.518 ms. Rust and Python use native code. Node.js and Go use Wasm. Java was measured separately with each backend. Timings include binding conversions and reflect these specific implementations.
 
 Each runtime loaded the same model trained on 1,000,209 MovieLens 1M ratings. Each round replayed 100 queries each with 1, 20 and 200 history items in identical order, excluding the same two films. On one Apple M4 Pro, each runtime warmed up with 300 calls and ran five rounds of 300 sequential calls. Columns show median round values for the times by which 50%, 95% and 99% of calls finished.
 
@@ -142,6 +143,8 @@ Timings exclude loading, database access and HTTP. They cannot predict concurren
 [Install a binding](../embedded/) · [Code and reproduction](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#five-embedded-runtimes) · [Per-round results](https://github.com/open-recommender/open-recommender/blob/main/portable/bench/five/results.json)
 
 After changing how Chicory stores Wasm memory, we reran Java on the same queries. Sequential embedded p95 fell from 3.460 ms to 2.749 ms, about 21%. [Comparison by JDK](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-memory-comparison)
+
+Java calls Rust directly through FFM on the native path. On JDK 23, p95 fell from 2.749 ms with Wasm to 0.168 ms with FFM. In a separate local HTTP test with eight requests in flight, a single engine handled 25,423 requests/s over short rounds of 300 requests. [Native measurements](https://github.com/open-recommender/open-recommender/tree/main/portable/bench#java-native-execution)
 
 ## TypeScript SDK
 

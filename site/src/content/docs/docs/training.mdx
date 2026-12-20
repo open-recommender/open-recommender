@@ -224,9 +224,10 @@ import java.util.List;
 
 class Demo {
     public static void main(String[] args) throws Exception {
-        var engine = new Engine();
-        engine.fit(List.of(List.of("film-A"), List.of("film-A", "film-C", "film-B")));
-        engine.recommend(List.of("film-A")).forEach(item -> System.out.println(item.id()));
+        try (var engine = new Engine()) {
+            engine.fit(List.of(List.of("film-A"), List.of("film-A", "film-C", "film-B")));
+            engine.recommend(List.of("film-A")).forEach(item -> System.out.println(item.id()));
+        }
     }
 }
 ```

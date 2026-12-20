@@ -75,3 +75,7 @@ Run `bash scripts/check-lean.sh` with Lean 4.29.0. CI checks named theorems and 
 - Z3 checks mathematical models. The [workflow](../.github/workflows/formal.yml) separately requires the Rust harnesses, the Lean proofs and rejection of altered receipts. [Commands and trust assumptions](../engine/README.md#verification-scope).
 
 Streaming tests cover v1 byte equality, corruption and file creation. Kani checks size arithmetic for arbitrary limits. I/O, allocation, thread scheduling and checksum correctness are outside the proofs. Parallel row tests compare serial accumulation for each published profile.
+
+### Java native boundary
+
+Kani checks the production operation and input-length guard and the signed length encoding in `portable/wasm/src/native_contract.rs` for all operation codes, native lengths and failure flags with a 64 MiB output bound. This proof assumes the configured size cap. It does not prove pointer validity, foreign memory ownership, JVM locking, or the Java decoder. Contract tests exercise independent models, concurrent replacement, corrupt snapshots, closing and calls after close on both backends.

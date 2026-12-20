@@ -31,7 +31,7 @@ cargo run --locked --release --manifest-path portable/wasm/Cargo.toml --example 
 mvn -f portable/java/pom.xml package dependency:build-classpath -Dmdep.outputFile=target/classpath
 node portable/bench/http.ts .tools/portable/fixture .tools/portable/go-app
 java_dir=portable/java/target
-node portable/bench/http.ts .tools/portable/fixture java -Xms128m -Xmx1g \
+node portable/bench/http.ts .tools/portable/fixture java -Dopenrecommender.backend=wasm -Xms128m -Xmx1g \
   -cp "$java_dir/test-classes:$java_dir/open-recommender-1.0.0.jar:$(cat "$java_dir/classpath")" \
   io.github.openrecommender.ExampleApp
 ```
@@ -63,3 +63,9 @@ Java uses Chicory's compiled runtime with ByteArrayMemory. To reproduce the base
 | 27.0.1.1 |        3.381 |                2.756 |
 
 These A/B runs used compiled harness classes. The separate Java refresh in the five-runtime table used the packaged JAR and source-file launcher on JDK 23, with the same fixture and heap settings. [Previous Java measurements](https://github.com/open-recommender/open-recommender/blob/86027b8/portable/bench/five/results.json) used the default memory implementation. The other four runtime rows are unchanged.
+
+### Java native execution
+
+Build on JDK 22+ with Rust as described in the [Java guide](../README.md#java). Run `JAVA_BACKEND=native bash portable/bench/five/run.sh`. For HTTP replace `-Dopenrecommender.backend=wasm` with `--enable-native-access=ALL-UNNAMED -Dopenrecommender.backend=native`. Both benchmarks fail on startup if the requested backend is unavailable.
+
+On the same M4 Pro and JDK 23, median p95 was 0.168 ms for native calls and 2.749 ms in the earlier Wasm run. The [native rows](five/java-native.json) follow the same nanosecond schema. The [native HTTP run](java-native.ndjson) reached 25,423 requests/s with eight requests in flight and a p95 of 0.610 ms. Each round contains only 300 requests. The Wasm example serializes access to one instance. Native execution permits parallel readers on one model.

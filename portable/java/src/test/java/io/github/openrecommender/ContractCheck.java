@@ -11,6 +11,9 @@ import java.util.stream.IntStream;
 public final class ContractCheck {
     public static void main(String[] args) throws Exception {
         var engine = new Engine();
+        if (args.length > 1 && engine.isNative() != args[1].equals("native")) {
+            throw new AssertionError("Wrong backend");
+        }
         expectError(() -> engine.recommend(List.of()));
         engine.fit(List.of(List.of("A", "B"), List.of("A", "C")));
         var defaults = engine.recommend(List.of("A"));
@@ -40,7 +43,38 @@ public final class ContractCheck {
             for (var result : pool.invokeAll(queries)) {
                 result.get();
             }
+            try (var other = new Engine()) {
+                other.fit(List.of(List.of("A", "D")));
+                var alternate = other.save();
+                var different = other.recommend(List.of("A"));
+                if (different.equals(defaults) || !engine.recommend(List.of("A")).equals(defaults)) {
+                    throw new AssertionError("Models are not isolated");
+                }
+                var swaps = IntStream.range(0, 256).mapToObj(i -> (Callable<Void>) () -> {
+                    if (i % 4 == 0) engine.load(i % 8 == 0 ? alternate : snapshot);
+                    var result = engine.recommend(List.of("A"));
+                    if (!result.equals(defaults) && !result.equals(different)) {
+                        throw new AssertionError("Partial model");
+                    }
+                    return null;
+                }).toList();
+                for (var result : pool.invokeAll(swaps)) result.get();
+                if (!other.recommend(List.of("A")).equals(different)) throw new AssertionError();
+            }
+            var readers = IntStream.range(0, 64).mapToObj(i -> pool.submit(() -> {
+                try {
+                    engine.save();
+                } catch (IOException failure) {
+                    if (!"Engine closed".equals(failure.getMessage())) throw failure;
+                }
+                return null;
+            })).toList();
+            engine.close();
+            for (var reader : readers) reader.get();
+            expectError(engine::save);
+            engine.close();
         } finally {
+            engine.close();
             pool.shutdownNow();
         }
     }
