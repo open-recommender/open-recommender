@@ -40,7 +40,7 @@ The ratings archive SHA-256 was `a6898adb50b9ca05aa231689da44c217cb524e7ebd39d26
 
 ## Five embedded runtimes
 
-Use the MovieLens 1M fixture and Maven build above. From the repository root with the workspace dependencies installed, activate a Python 3.12 virtual environment and run:
+Use the MovieLens 1M fixture and Maven build above with JDK 22+, cgo and a native library for the build host. From the repository root with the workspace dependencies installed, activate a Python 3.12 virtual environment and run:
 
 ```sh
 pnpm build:engine
@@ -49,7 +49,7 @@ python -m pip install ./python
 bash portable/bench/five/run.sh
 ```
 
-The runner writes temporary inputs, local builds and output under the fixture directory. Use a fresh fixture directory. [Results](five/results.json) contain five rows per client. Each row is p50, p95, p99 and total timed duration in nanoseconds for 300 sequential calls. Use the nearest rank within each round and the median of each column across rounds. One process per language runs one full warmup round before measurement. The timer covers the public scored API, including binding conversions. Input preparation, printing, model loading and reference checks are outside the timer. The report checks all ordered IDs and float32 scores including warmups. Run Python with assertions enabled.
+The runner writes temporary inputs, local builds and output under the fixture directory. Use a fresh fixture directory. [Paired results](five/paired.ndjson) contain two JSON objects, one per launch order, with five rows per backend in each. Go and Java use Wasm in the unsuffixed columns. The Native suffix selects cgo or FFM. Each row is p50, p95, p99 and total timed duration in nanoseconds for 300 sequential calls. Use the nearest rank within each round and the median of each column across rounds. Each order starts a fresh process per backend with one full warmup round. Pool all ten rounds per backend for the table. The timer covers the public scored API, including binding conversions. Input preparation, printing, model loading and reference checks are outside the timer. The report checks all ordered IDs and float32 scores including warmups. Run Python with assertions enabled.
 
 Apple M4 Pro, macOS ARM64, Rust 1.100.1 release, CPython 3.12.16, Node.js 26.15.0, Go 1.27.5 and OpenJDK 23.0.2. The model SHA-256 was `e288214c189673fc6df028da44221e3a8d11affe015be80fc03387e151fcad3f` and cases SHA-256 was `c7c16c84f3251670ee4a7dc0772f90744d81be9575d1a23afa865ae94a39ef60`.
 
@@ -102,3 +102,29 @@ run_java 1g Bench
 run_java 1g Reload
 run_java 512m Soak 90
 ```
+
+### Java pacing and memory
+
+Repeat the Java commands above with `run_java 512m Soak 90 alternate` and `run_java 512m Pacing`. Use a fresh process for each. No model or thread settings are changed inside either run.
+
+- [Alternating load](five/control.csv) used four readers and five ten-second windows per phase, starting with no reloads. All 1.8 million recommendations matched. Median window p99 was 1.109 ms without reloads and 1.120 ms with reloads. Both reached 1.181 ms. An independent arithmetic probe also varied. The machine was shared with build and test work. A live memory inspection coincided with window 32, which recorded 2,392 of 2,475 late completions. Keep that disturbance in mind when interpreting the raw observations.
+- [Pacing](five/pacing.csv) used one reader without replacements. After 3,000 warmups it alternated paired orders for 16 rounds of 3,000 requests each. Median round p99 was 0.193 ms back to back and 1.106 ms at a 2 ms interval. Thread CPU p99 also rose, from 0.195 to 1.108 ms. Timing excludes the intentional sleep. This reproduces a reversible latency shift without model swaps. It does not identify a specific CPU state or explain the earlier 69 ms outlier.
+- Sampled RSS started at 301 MiB, peaked at 360 MiB and ended at 264 MiB. GC counters ended at 102 collections and 119 ms. A live macOS `leaks` scan reported 37,456 bytes in 814 allocations with restricted JVM visibility. Attribution remains uncertain. A separate [native lifetime probe](five/lifetime.c) reported zero leaked bytes after 10,000 cycles with both recommendation formats and a failure path. This does not cover the Java runtime. The Go process scan reported 48 bytes in the Go runtime's XPC initialization.
+
+On macOS, after building the native library, run:
+
+```sh
+cc portable/bench/five/lifetime.c -Lportable/wasm/target/release -lopen_recommender_portable -o .tools/lifetime
+leaks --atExit -- .tools/lifetime
+```
+
+### MovieLens 25M
+
+Use [MovieLens 25M](https://grouplens.org/datasets/movielens/25m/) locally. The archive MD5 was `6b51fb2759a8657d3bfcbfc42b592ada`. Extract ratings.csv and run three times on macOS after building:
+
+```sh
+cargo build --release --locked --manifest-path portable/wasm/Cargo.toml --example reference
+/usr/bin/time -l portable/wasm/target/release/examples/reference ml-25m/ratings.csv .tools/large
+```
+
+[Three runs](five/large.csv) used all 25,000,095 ratings grouped by 162,541 users, sorted by timestamp with file order for ties. Fit uses the existing ml1m profile and excludes parsing. Peak RSS covers the entire process including CSV input and the snapshot attempt. For each length the benchmark samples 1,100 evenly spaced eligible users in user ID order, uses the last items of each history, excludes IDs 1 and 2, and measures 1,000 top-ten calls after 100 warmups. This measures in-memory work only. All three attempts to serialize exceeded the 64 MiB limit. The benchmark does not measure held-out recommendation quality.

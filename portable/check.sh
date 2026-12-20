@@ -16,6 +16,14 @@ node --input-type=module -e '
   cd go
   PCTM_TEST_SNAPSHOT="$scratch/node.pctm" go test -race -count=1 ./...
   go vet ./...
+  cargo build --release --locked --manifest-path ../wasm/Cargo.toml
+  lib="$PWD/../wasm/target/release"
+  export CGO_LDFLAGS="-L$lib"
+  export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  cc -Wall -Wextra -Werror ../bench/five/lifetime.c -L"$lib" -lopen_recommender_portable -o "$scratch/lifetime"
+  "$scratch/lifetime"
+  go vet -tags pctm_native ./...
+  go test -race -tags pctm_native -count=1 ./...
 )
 mvn -B -f java/pom.xml package dependency:build-classpath -Dmdep.outputFile=target/classpath
 java -cp "java/target/test-classes:java/target/open-recommender-1.0.0.jar:$(cat java/target/classpath)" \

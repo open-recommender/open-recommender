@@ -21,6 +21,20 @@ At startup, call `engine.Fit(ctx, histories)` or restore with `engine.Load(ctx, 
 
 The default returns up to ten unseen items with IDs and scores. Use `engine.RecommendTop(ctx, history, 3)` for three items or `engine.RecommendTop(ctx, history, 3, soldOut...)` to exclude unavailable IDs too.
 
+### Native Go option
+
+The default build embeds Wasm and needs no Rust compiler. For a source checkout on Linux or macOS, use cgo to link the same native Rust library as Java. Run from the repository root with a C compiler and Rust 1.100.1 installed.
+
+```sh
+cargo build --locked --release --manifest-path portable/wasm/Cargo.toml
+lib="$PWD/portable/wasm/target/release"
+cd portable/go
+CGO_ENABLED=1 CGO_LDFLAGS="-L$lib" go build -tags pctm_native -o recommend ./cmd/recommend
+LD_LIBRARY_PATH="$lib" ./recommend
+```
+
+Keep the matching shared library available at runtime. Linux uses the loader path shown above. On macOS the linker records the library install name. Verify it with `otool -L recommend` before moving the executable. The Go module alone contains no native binary. The build tag selects the backend for the entire program. Both serialize calls per engine and support the same API. Always close native engines to release the model.
+
 ## Java
 
 The temporary CI bundle contains one JAR with native libraries for Linux and macOS on x86-64 and ARM64, Windows on x86-64, and the shared Wasm fallback. JDK 22+ can use the native library on matching hosts without installing Rust. JDK 17+ can run Wasm. Download a successful main build with a signed-in GitHub CLI. Run in Bash or Zsh with Maven and shasum. Artifacts expire after 30 days. This installs into your local Maven cache.

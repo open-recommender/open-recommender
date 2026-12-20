@@ -11,7 +11,7 @@ if sys.argv[1] == "prepare":
     sys.exit()
 
 results = {}
-for name in ["Rust", "Python", "Node", "Go", "Java"]:
+for name in ["Rust", "Python", "Node", "Go", "Java", *sys.argv[2:]]:
     lines = Path(name + ".txt").read_text().splitlines()
     times = []
     for line, case in zip(lines, cases * 6, strict=True):
