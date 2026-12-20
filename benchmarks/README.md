@@ -532,3 +532,7 @@ done
 ```
 
 [Recorded runs](sdk.json) follow the loop order. Compare orderedResultsSha256 across all runs before comparing timings. Each run excludes 100 sequential warmups, then times 1,000 calls through JSON decoding with up to n requests in flight. Throughput includes the harness checks. For each client and concurrency, take the median of each metric across four runs (average the middle two). These are warm loopback results. Neither setup time nor internet latency is included.
+
+## Storage failure drills
+
+Build the current server with `docker build -t open-recommender:local .`, then run `bash scripts/test-resilience.sh` with Docker, Bash, OpenSSL and curl. Pass a local image tag as the first argument to test another build. The script starts disposable containers on a private test network with loopback HTTP ports. It fills an 8 MiB SQLite tmpfs, kills one of two API instances, pauses PostgreSQL, disconnects its network, exhausts its connection slots and restarts it. It checks readiness, recovery and event replay against the surviving database. This tests application failover with a single PostgreSQL server. It does not promote a replica.
