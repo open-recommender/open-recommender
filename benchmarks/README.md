@@ -536,3 +536,11 @@ done
 ## Storage failure drills
 
 Build the current server with `docker build -t open-recommender:local .`, then run `bash scripts/test-resilience.sh` with Docker, Bash, OpenSSL and curl. Pass a local image tag as the first argument to test another build. The script starts disposable containers on a private test network with loopback HTTP ports. It fills an 8 MiB SQLite tmpfs, kills one of two API instances, pauses PostgreSQL, disconnects its network, exhausts its connection slots and restarts it. It checks readiness, recovery and event replay against the surviving database. This tests application failover with a single PostgreSQL server. It does not promote a replica.
+
+### Local resilience observations
+
+On macOS, a single SQLite process at commit `0af199e` served 863,270 loopback requests over 24 hours. The client sent batches of ten approximately once per second across 1,000 synthetic users and retrained every 600 batches. Across 143 retrainings there were zero HTTP errors and zero changes to each user's ordered item IDs. Sampled server RSS peaked at 217 MiB. Median RSS was 201 MiB in hour two and 148 MiB in the last hour. These samples cannot rule out a leak. The slowest sampled request took 4.0 seconds.
+
+A separate 30-second comparison on the same 10,000-item fixture sent ten requests every 50 ms when the previous batch had finished, retraining every 60 batches. Replacing SQLite's correlated popularity update with a joined update preserved all 10,000 ranks. The median of the maximum request times in complete 60-batch windows dropped from 1,476 ms (six windows) to 82 ms (nine windows). Neither run returned errors or inconsistent rankings. The 24-hour measurement predates this change.
+
+In a separate native Rust test, a reader repeatedly checked MovieLens 25M rankings and score bits against saved results while a second thread loaded the same 853 MiB snapshot and replaced the shared model under a write lock. Three runs took 605–656 ms to load, with reader p95 of 1.28–1.35 ms during loading and peak process RSS up to 2,032 MiB. Budget memory for both models during a swap. These timings exclude HTTP and database work.
