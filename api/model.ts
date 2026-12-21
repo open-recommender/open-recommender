@@ -9,14 +9,15 @@ export function current({ queries }: Project, now: number) {
 }
 
 export function refreshPopularity({ db, id }: Project, now: number) {
-  db.run(sql`WITH ordered AS MATERIALIZED (
+  db.run(sql`UPDATE items SET popular=NULL WHERE project=${id} AND popular IS NOT NULL`)
+  db.run(sql`WITH ordered AS (
     SELECT item, row_number() OVER (ORDER BY count(*) DESC, tie, item) AS rank
     FROM events e JOIN items i ON i.project=e.project AND i.id=e.item
     WHERE e.project=${id} AND e.watched>${now - WEEK} AND i.blocked=0
     GROUP BY item
   )
-  UPDATE items SET popular=(SELECT rank FROM ordered WHERE item=items.id)
-  WHERE project=${id} AND (popular IS NOT NULL OR id IN (SELECT item FROM ordered))`)
+  UPDATE items SET popular=ordered.rank FROM ordered
+  WHERE items.project=${id} AND items.id=ordered.item`)
 }
 
 function* interactions({ db, id }: Project, now: number) {

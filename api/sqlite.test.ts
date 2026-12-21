@@ -718,3 +718,19 @@ await test('short profiles load 50 recent rows and exclude older interactions', 
   assert.deepEqual(store.recommend(query, NOW).items, ['eligible'])
   assert.deepEqual(lengths, [50])
 })
+
+await test('popularity refresh clears expired ranks only in the current project', (t) => {
+  const { open } = database(t)
+  const first = open('P')
+  const second = open('Q')
+  for (const store of [first, second]) {
+    store.track(interaction('A', 6 * DAY, 'other'), NOW)
+    store.track(interaction('A', 6 * DAY + 1, 'other'), NOW)
+    store.track(interaction('B', 0, 'other'), NOW)
+    store.maintain(NOW)
+    assert.deepEqual(store.recommend(query, NOW).items, ['A', 'B'])
+  }
+  first.maintain(NOW + DAY)
+  assert.deepEqual(first.recommend(query, NOW + DAY).items, ['B'])
+  assert.deepEqual(second.recommend(query, NOW + DAY).items, ['A', 'B'])
+})

@@ -48,7 +48,7 @@ curl -i http://127.0.0.1:8787/livez
 curl -i http://127.0.0.1:8787/readyz
 ```
 
-Docker checks readiness every 30 seconds. Concurrent probes share a read and reuse its result for one second. A read that takes over a second fails the probe. Further probes report failure until that database operation settles. Readiness does not check write access or model quality.
+Docker checks readiness every 30 seconds. Concurrent probes share a read and reuse its result for one second. A read that takes over a second fails the probe. Further probes report failure until that database operation settles. For file-backed SQLite, zero available filesystem blocks also makes the instance unready. Free space on the database volume without deleting SQLite files, then retry with the same request identifiers. A successful probe cannot guarantee that a write will fit or that the model is accurate.
 
 - **Live but unready.** Stop routing traffic to that instance. Check database connectivity, the project row and pool saturation. Restore traffic after readiness recovers. Restarting every replica together can overload the database.
 - **503 with `Retry-After: 1`.** The instance is draining or at its concurrency limit. Wait at least one second and stagger retries. Preserve the request body and the event's `eventId` or recommendation's `Idempotency-Key`. Also limit connections and request duration at the proxy.
