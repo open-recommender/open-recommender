@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM rust:1.100.1-alpine@sha256:5c7584b1eeb97b488e5124358520a0d1b00925a0a54c53b00d1175b1947430ef AS engine
+FROM --platform=$BUILDPLATFORM rust:1.100.1-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS engine
 WORKDIR /app
 RUN set -eu; \
     arch="$(apk --print-arch)"; \
