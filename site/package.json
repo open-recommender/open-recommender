@@ -9,7 +9,7 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/react": "7.1.10",
+    "@astrojs/react": "7.1.11",
     "@astrojs/starlight": "0.43.3",
     "@base-ui/react": "1.9.0",
     "@iconify-json/devicon": "^1.2.93",
